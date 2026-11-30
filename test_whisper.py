@@ -1,0 +1,91 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).parent
+
+
+class WhisperStationTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.cache = self.home / ".cache" / "beatgrid" / "whisper"
+        self.cache.mkdir(parents=True)
+        self.model = self.cache / "ggml-large-v3-turbo-q5_0.bin"
+        self.model.touch()
+        self.binary = self.cache / "whisper-cli-vulkan"
+        self.output = self.home / "mix com 'aspas'"
+        self.input = self.home / 'track $() "a".wav'
+        self.input.write_bytes(b"private-audio-123")
+        self.env = {**os.environ, "HOME": str(self.home)}
+        # The final SSH argument is the same quoted command executed by sshd.
+        ssh = self.home / "ssh"
+        ssh.write_text('#!/usr/bin/env python3\nimport os,sys\nos.execl("/bin/sh", "sh", "-c", sys.argv[-1])\n')
+        ssh.chmod(0o700)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+
+    def fake_whisper(self, body):
+        self.binary.write_text("#!/usr/bin/env python3\nimport json,os,sys,time\nfrom pathlib import Path\n" + body)
+        self.binary.chmod(0o700)
+
+    def invoke(self):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "whisper_deck.py"), "-m", str(self.model),
+             "-l", "pt", "-np", "-sns", "-ml", "80", "-sow", "-f", str(self.input), "-oj", "-of", str(self.output)],
+            env=self.env, capture_output=True, timeout=8
+        )
+
+    def test_clip_returns_atomically_from_a_private_remote_job(self):
+        self.fake_whisper(
+            'assert "-sns" in sys.argv and "-sow" in sys.argv and sys.argv[sys.argv.index("-ml")+1] == "80"\n'
+            'assert Path(sys.argv[sys.argv.index("-f")+1]).read_bytes() == b"private-audio-123"\n'
+            'Path(sys.argv[sys.argv.index("-of")+1]+".json").write_text(json.dumps('
+            '{"transcription":[{"offsets":{"from":0,"to":1800},"text":"sanfoninha"}]}))\n'
+        )
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = Path(str(self.output) + ".json")
+        self.assertEqual(json.loads(output.read_text())["transcription"][0]["text"], "sanfoninha")
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(list(self.cache.glob("job-*")))
+
+    def test_failed_backend_preserves_old_result(self):
+        self.fake_whisper("sys.exit(4)\n")
+        target = Path(str(self.output) + ".json")
+        target.write_text("keep")
+        self.assertNotEqual(self.invoke().returncode, 0)
+        self.assertEqual(target.read_text(), "keep")
+        self.assertFalse(list(self.cache.glob("job-*")))
+
+    def test_offline_station_does_not_publish_an_empty_result(self):
+        (self.home / "ssh").write_text("#!/bin/sh\nexit 255\n")
+        self.assertNotEqual(self.invoke().returncode, 0)
+        self.assertFalse(Path(str(self.output) + ".json").exists())
+
+    def test_request_disconnect_stops_inference_and_cleans_private_audio(self):
+        mark = self.home / "child.pid"
+        self.fake_whisper('Path.home().joinpath("child.pid").write_text(str(os.getpid()))\ntime.sleep(60)\n')
+        worker = subprocess.Popen([sys.executable, str(ROOT / "whisper_station.py")], env=self.env,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(worker.kill)
+        data = self.input.read_bytes()
+        worker.stdin.write((json.dumps({"bytes": len(data)}) + "\n").encode() + data)
+        worker.stdin.flush()
+        for _ in range(100):
+            if mark.exists():
+                break
+            time.sleep(.02)
+        self.assertTrue(mark.exists())
+        worker.stdin.close()
+        self.assertNotEqual(worker.wait(timeout=3), 0)
+        worker.stdout.close()
+        worker.stderr.close()
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(mark.read_text()), 0)
+        self.assertFalse(list(self.cache.glob("job-*")))
