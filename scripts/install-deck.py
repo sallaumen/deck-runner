@@ -49,6 +49,7 @@ def install():
             "activity.py",
             "live.py",
             "storage.py",
+            "telemetry.py",
             "profiles.py",
             "settings.py",
             "run-project.sh",

@@ -1,0 +1,122 @@
+"""Read-only Linux hardware sample for the station and its SSH-compatible clients."""
+import json
+import os
+from pathlib import Path
+import shutil
+import time
+
+SCHEMA = "deck-runner.telemetry.v1"
+
+
+def read_text(path):
+    try:
+        return path.read_text().strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def integer(path):
+    try:
+        return int(read_text(path))
+    except ValueError:
+        return None
+
+
+def remaining_minutes(supply, status):
+    if status not in ("Charging", "Discharging"):
+        return None
+    direct = integer(supply / ("time_to_full_now" if status == "Charging" else "time_to_empty_now"))
+    if direct is not None and 0 < direct <= 48 * 3600:
+        return max(1, round(direct / 60))
+    # Use matching units (Wh/W or Ah/A). The rate is an instantaneous estimate.
+    for amount, rate in (("energy", "power"), ("charge", "current")):
+        now, speed = integer(supply / (amount + "_now")), integer(supply / (rate + "_now"))
+        if now is None or now < 0 or not speed:
+            continue
+        if status == "Charging":
+            full = integer(supply / (amount + "_full"))
+            if full is None:
+                continue
+            now = full - now
+        minutes = round(60 * now / abs(speed))
+        if 0 < minutes <= 48 * 60:
+            return minutes
+    return None
+
+
+def battery(supplies):
+    try:
+        entries = sorted(supplies.iterdir())
+    except OSError:
+        return None
+    power = []
+    batteries = []
+    for entry in entries:
+        if read_text(entry / "scope") == "Device":
+            continue
+        kind = read_text(entry / "type")
+        if kind == "Battery" and integer(entry / "present") != 0:
+            batteries.append(entry)
+        elif kind and kind != "Battery":
+            online = integer(entry / "online")
+            if online in (0, 1):
+                power.append(bool(online))
+    # Avoid selecting a paired controller when BAT0/BAT1 or a system pack exists.
+    batteries.sort(key=lambda p: (read_text(p / "scope") != "System", not p.name.startswith("BAT")))
+    if not batteries:
+        return None
+    pack = batteries[0]
+    pct, status = integer(pack / "capacity"), read_text(pack / "status")
+    states = {"Charging": "charging", "Discharging": "discharging", "Full": "full", "Not charging": "idle"}
+    return dict(percent=pct if pct is not None and 0 <= pct <= 100 else None,
+                status=states.get(status, "unknown"), external_power=any(power) if power else None,
+                minutes=remaining_minutes(pack, status))
+
+
+def memory(path):
+    fields = {}
+    for line in read_text(path).splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[0] in ("MemTotal:", "MemAvailable:") and parts[2] == "kB" and parts[1].isdigit():
+            fields[parts[0]] = int(parts[1]) * 1024
+    total, available = fields.get("MemTotal:"), fields.get("MemAvailable:")
+    if total is not None and available is not None and available > total:
+        available = None
+    return total, available
+
+
+def cpu_ticks(path="/proc/stat"):
+    with open(path) as source:
+        fields = source.readline().split()
+    if len(fields) < 6 or fields[0] != "cpu":
+        raise ValueError("Invalid aggregate CPU counter")
+    ticks = [int(value) for value in fields[1:9]]  # guest ticks are already counted in user/nice
+    return sum(ticks) - ticks[3] - ticks[4], sum(ticks)
+
+
+def brief_cpu():
+    try:
+        busy, total = cpu_ticks()
+        time.sleep(0.25)
+        end_busy, end_total = cpu_ticks()
+        if end_total > total and 0 <= end_busy - busy <= end_total - total:
+            return round(100 * (end_busy - busy) / (end_total - total))
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def sample(root, cpu=brief_cpu, meminfo=Path("/proc/meminfo"), supplies=Path("/sys/class/power_supply")):
+    total, available = memory(meminfo)
+    try:
+        disk = shutil.disk_usage(root)
+    except OSError:
+        disk = None
+    return dict(schema=SCHEMA, cpu_percent=cpu(), memory_total=total, memory_available=available,
+                disk_free=disk.free if disk else None, disk_total=disk.total if disk else None,
+                battery=battery(supplies))
+
+
+if __name__ == "__main__":
+    root = Path(os.environ.get("DECK_RUNNER_HOME", Path.home() / ".local/share/deck-runner"))
+    print(json.dumps(sample(root), allow_nan=False))

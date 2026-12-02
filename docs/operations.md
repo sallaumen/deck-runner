@@ -102,3 +102,15 @@ No clone do Deck, atualize o código e rode `python3 scripts/install-deck.py`. E
 Em seguida, atualize o clone e repita o instalador do Mac. Para uma migração de porta, configure no Deck `DECK_RUNNER_LEGACY_PORT=8767` em `~/.config/deck-runner/service.env` antes da atualização e passe `--legacy-port 8767` no instalador do Mac. URLs antigas de leitura conservam o caminho e são redirecionadas à porta 4040.
 
 Para parar só o painel, use `systemctl --user stop deck-runner-display`. Para desativar a inicialização da bancada, pause e aguarde as tarefas terminarem, desabilite o serviço com `systemctl --user disable --now deck-runner` e desative **Deck Runner** no Autostart do Plasma. Para encerrar o túnel no Mac, rode `launchctl bootout "gui/$(id -u)/io.github.deck-runner.tunnel"` e mova seu plist para fora de `~/Library/LaunchAgents`.
+
+## Monitorar a estação com a tela apagada
+
+Um monitor no Mac pode ler `GET /api/telemetry` pelo túnel existente. O campo `schema` vale `deck-runner.telemetry.v1`. O JSON traz a utilização agregada da CPU, RAM disponível e total, espaço livre e total do volume da fila e as reservas de admissão do executor. O objeto `runner` informa se o executor responde, se a fila está pausada, vagas e quantidades em execução e em espera. A rota é de leitura, tem tamanho independente do histórico e funciona com o Steam fechado.
+
+`battery.percent` vai de 0 a 100. `status` pode ser `charging`, `discharging`, `full`, `idle` ou `unknown`. `external_power` informa separadamente se há alimentação externa. Um Deck pode estar na tomada com a carga em espera. Quando o hardware fornece medidas compatíveis, `minutes` estima o tempo até carregar ou descarregar pelo consumo atual. Sensores indisponíveis retornam `null`. Quantidades de memória e disco estão em bytes.
+
+```sh
+curl --max-time 3 -fsS http://127.0.0.1:4040/api/telemetry
+```
+
+Se o Deck suspender ou perder a rede, o cliente deve marcar a leitura como indisponível até receber uma nova resposta. Apagar apenas a tela permite continuar acompanhando as métricas.

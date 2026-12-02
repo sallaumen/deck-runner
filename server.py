@@ -5,6 +5,7 @@ from collections import Counter
 import activity
 import live
 import storage
+import telemetry
 import argparse
 import contextlib
 import fcntl
@@ -27,6 +28,7 @@ import traceback
 import urllib.parse
 import uuid
 
+from telemetry import cpu_ticks
 from settings import PORT
 from profiles import (
     DEFAULT_MIB,
@@ -239,13 +241,6 @@ _cpu = None  # busy ticks, total ticks, percentage and time of the last reading
 _cpu_lock = threading.Lock()
 
 
-def cpu_ticks(path="/proc/stat"):
-    with open(path) as source:
-        # Guest time is already inside user and nice.
-        ticks = [int(x) for x in source.readline().split()[1:9]]
-    return sum(ticks) - ticks[3] - ticks[4], sum(ticks)  # Idle and iowait are free.
-
-
 def cpu_usage():
     """Busy share of all cores, in percent, between two readings of /proc/stat."""
     global _cpu
@@ -352,6 +347,19 @@ def write_log(path, destination, lines):
                 remaining -= len(chunk)
     except FileNotFoundError:
         pass  # Queued jobs and expired logs can both have no output yet available.
+
+
+def station_telemetry():
+    metrics = telemetry.sample(ROOT, cpu=cpu_usage)
+    with contextlib.closing(db()) as c:
+        c.execute("BEGIN")
+        settings = dict(c.execute("SELECT key,value FROM settings WHERE key IN ('instance_id','paused')"))
+        counts = dict(c.execute("""SELECT state,count(*) FROM jobs WHERE finished IS NULL
+                                   AND state IN ('running','queued') GROUP BY state"""))
+        metrics.update(instance=settings.get("instance_id"), disk_admit=storage.ADMIT_AT, disk_reserve=storage.RESERVE,
+                       runner=dict(alive=worker_alive(c), paused=settings.get("paused") == "1",
+                                   slots=slot_limits(c)[0], running=counts.get("running", 0), queued=counts.get("queued", 0)))
+    return metrics
 
 
 def status():
@@ -1004,6 +1012,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.server.changes.stream(self)
             if path == "/api/storage":
                 return self.send(json.dumps(self.server.inventory.view()), "application/json")
+            if path == "/api/telemetry":
+                return self.send(json.dumps(station_telemetry(), allow_nan=False), "application/json")
             if path == "/api/boot":
                 if not remote_play_ready():
                     return self.send("Aguardando o Steam Remote Play", "text/plain; charset=utf-8", 503)
