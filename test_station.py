@@ -73,6 +73,25 @@ class HttpTest(unittest.TestCase):
         )
         self.assertEqual(json.loads(self.request("/api/status")[2])["slots"], 5)
 
+    def test_telemetry_contains_only_live_counts_and_machine_measurements(self):
+        server.setting("instance_id", "bench")
+        server.setting("paused", "1")
+        with contextlib.closing(server.db()) as c, c:
+            for state in ["running", "queued", "queued", "passed"]:
+                c.execute("INSERT INTO jobs(id,meta,state,created,finished) VALUES(hex(randomblob(6)),?,?,1,?)",
+                          ('{"project":"private-project"}', state, 2 if state == "passed" else None))
+        with patch.object(server, "status", side_effect=AssertionError("full history read")), \
+                patch.object(server, "tail_log", side_effect=AssertionError("log read")):
+            code, headers, raw = self.request("/api/telemetry")
+        data = json.loads(raw)
+        self.assertEqual((code, headers["Cache-Control"], data["instance"]), (200, "no-store", "bench"))
+        self.assertEqual(data["schema"], "deck-runner.telemetry.v1")
+        self.assertEqual(data["runner"], dict(alive=False, paused=True, slots=5, running=1, queued=2))
+        self.assertEqual((data["disk_admit"], data["disk_reserve"]), (server.storage.ADMIT_AT, server.storage.RESERVE))
+        self.assertLess(len(raw), 2048)
+        self.assertNotIn(b"private-project", raw)
+        self.assertEqual(self.request("/api/telemetry", headers={"Host": "elsewhere.invalid"})[0], 403)
+
     def test_activity_is_available_with_empty_history_and_rejects_unknown_periods(self):
         for query, seconds in [("", 900), ("?hours=24", 3600)]:
             code, _, raw = self.request("/api/activity" + query)
