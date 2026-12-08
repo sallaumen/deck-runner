@@ -7,6 +7,4 @@ Wants=deck-runner.service
 [Service]
 ExecCondition=/usr/bin/flatpak info com.google.Chrome
 ExecStart=/usr/bin/python3 %h/.local/share/deck-runner/app/display.py
-ExecStop=/usr/bin/python3 %h/.local/share/deck-runner/app/display.py stop
-Restart=on-failure
-RestartSec=5
+ExecStopPost=/usr/bin/python3 %h/.local/share/deck-runner/app/display.py stop

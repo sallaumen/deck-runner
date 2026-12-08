@@ -70,15 +70,12 @@ def install():
             for f in [
                 "deck-runner.service",
                 "deck-runner-display.service",
+                "deck-runner-close-display.service",
                 "decktests.slice",
             ]
         }
     )
-    for dest in [
-        ".local/share/applications/deck-runner.desktop",
-        ".config/autostart/deck-runner.desktop",
-    ]:
-        files[HOME / dest] = SRC / "deck-runner.desktop"
+    files[HOME / ".local/share/applications/deck-runner.desktop"] = SRC / "deck-runner.desktop"
     files[HOME / ".local/share/icons/hicolor/scalable/apps/deck-runner.svg"] = (
         SRC / "web/icon.svg"
     )
@@ -87,6 +84,8 @@ def install():
     )
     paused = old("status")["paused"] if already else False
     with tempfile.TemporaryDirectory(dir=ROOT, prefix="install-") as scratch:
+        autostart = HOME / ".config/autostart/deck-runner.desktop"
+        previous_autostart = Path(scratch) / "autostart.desktop"
         backup = {}
         for dest, source in files.items():
             if not source.is_file():
@@ -108,6 +107,9 @@ def install():
                 shutil.copy2(source, new)
                 new.replace(dest)
                 touched.append(dest)
+            legacy_exec = b"Exec=/usr/bin/systemctl --user start --no-block deck-runner-display.service"
+            if autostart.is_file() and legacy_exec in autostart.read_bytes().splitlines():
+                autostart.replace(previous_autostart)
             ctl("daemon-reload")
             ctl("enable", "deck-runner.service")
             ctl("restart", "deck-runner.service")
@@ -129,6 +131,8 @@ def install():
             else:
                 raise RuntimeError("O novo executor não respondeu.")
         except BaseException:
+            if previous_autostart.exists() or previous_autostart.is_symlink():
+                previous_autostart.replace(autostart)
             for dest in reversed(touched):
                 if dest in backup:
                     shutil.copy2(backup[dest], dest)
@@ -142,13 +146,8 @@ def install():
             if already and not paused:
                 old("resume")
     print(
-        f"Deck Runner ativo em http://127.0.0.1:{PORT}/. O painel abre ao entrar no desktop."
+        f"Executor ativo em http://127.0.0.1:{PORT}/. Abra Deck Runner pelo menu de aplicativos do Plasma."
     )
-    if (
-        ctl("is-active", "--quiet", "graphical-session.target", check=False).returncode
-        == 0
-    ):
-        ctl("restart", "--no-block", "deck-runner-display.service")
 
 
 if __name__ == "__main__":

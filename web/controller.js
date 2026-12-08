@@ -255,24 +255,39 @@
     dialog.showModal();
     confirm.focus();
   }
-  leave.onclick = askLeave;
-  confirm.onclick = async () => {
+  async function closePanel() {
+    if (confirm.disabled) return;
+    if (!dialog.open) askLeave();
     confirm.disabled = true;
+    note.textContent = "Fechando o painel…";
+    const token = document.querySelector("meta[name=action-token]");
+    const sendClose = () => fetch("/display/close", {
+      method: "POST",
+      body: new URLSearchParams({ token: token.content }),
+    });
     try {
-      const res = await fetch("/display/close", {
-        method: "POST",
-        body: new URLSearchParams({
-          token: document.querySelector("meta[name=action-token]").content,
-        }),
-      });
+      let res = await sendClose();
+      if (res.status === 403) {
+        // An open panel can outlive the executor's per-process action token.
+        const page = await fetch("/", { cache: "no-store" });
+        if (!page.ok) throw Error();
+        const fresh = new DOMParser().parseFromString(await page.text(), "text/html")
+          .querySelector("meta[name=action-token]")?.content;
+        if (!fresh || fresh === token.content) throw Error();
+        token.content = fresh;
+        res = await sendClose();
+      }
       if (!res.ok) throw Error();
+      dialog.close();
     } catch {
       note.textContent =
         "O painel continua aberto. Tente de novo ou use Alt+F4.";
     } finally {
       confirm.disabled = false;
+      if (dialog.open) confirm.focus();
     }
-  };
+  }
+  leave.onclick = confirm.onclick = closePanel;
   function move(key) {
     const vertical = key === "ArrowUp" || key === "ArrowDown";
     const sign = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
