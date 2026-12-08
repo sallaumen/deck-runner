@@ -1072,8 +1072,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/display/close":
             try:
                 subprocess.run(
-                    ["systemctl", "--user", "stop", "--no-block", "deck-runner-display.service"],
-                    check=True, timeout=5,
+                    ["systemctl", "--user", "start", "deck-runner-close-display.service"],
+                    check=True, timeout=30,
                 )
             except (OSError, subprocess.SubprocessError):
                 return self.send("Display unavailable", code=503)

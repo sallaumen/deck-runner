@@ -289,7 +289,8 @@ test(
         await page.evaluate(() => document.activeElement.id),
         "leave",
       );
-      await page.keyboard.press("Enter");
+      // B/Escape offers confirmation; the explicit close button takes one press.
+      await page.keyboard.press("Escape");
       assert.equal(
         await page
           .locator("#confirm-leave")
@@ -350,23 +351,29 @@ test(
         await page.evaluate(() => document.activeElement.id),
         "leave",
       );
-      await gamepad(0);
-      assert.equal(await page.locator("#station-dialog").isVisible(), true);
-      await gamepad(1);
-      assert.equal(await page.locator("#station-dialog").isVisible(), false);
-      await gamepad(1);
-      let closed = 0;
+      const closeTokens = [];
+      let closeUnavailable = true;
+      await page.route(url.origin + "/", (route) =>
+        route.fulfill({ contentType: "text/html", body: '<meta name="action-token" content="current">' }),
+      );
       await page.route("**/display/close", (route) => {
         assert.equal(route.request().method(), "POST");
-        closed++;
-        return route.fulfill({ status: 204 });
+        const token = new URLSearchParams(route.request().postData()).get("token");
+        closeTokens.push(token);
+        return route.fulfill({ status: token !== "current" ? 403 : closeUnavailable ? 503 : 204 });
       });
-      await page.locator("#confirm-leave").click();
-      await page.waitForFunction(
-        () => !document.querySelector("#confirm-leave").disabled,
-      );
-      assert.equal(closed, 1);
-      await page.keyboard.press("Escape");
+      await gamepad(0);
+      await page.getByText(/O painel continua aberto/).waitFor();
+      assert.equal(closeTokens.length, 2);
+      assert.notEqual(closeTokens[0], "current");
+      assert.equal(closeTokens[1], "current");
+      closeUnavailable = false;
+      await page.getByRole("button", { name: "Fechar painel" }).last().click();
+      await page.locator("#station-dialog").waitFor({ state: "hidden" });
+      await page.locator("#leave").click();
+      await page.locator("#station-dialog").waitFor({ state: "hidden" });
+      assert.deepEqual(closeTokens.slice(1), ["current", "current", "current"]);
+      await page.unroute(url.origin + "/");
       await page.setViewportSize({ width: 375, height: 812 });
       [width, viewport] = await dimensions();
       assert.equal(width, viewport);

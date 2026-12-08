@@ -1,5 +1,6 @@
 import contextlib
 import http.client
+import importlib.util
 import io
 import json
 import subprocess
@@ -152,8 +153,8 @@ class HttpTest(unittest.TestCase):
             stop.assert_not_called()
             self.assertEqual(self.request("/display/close", "POST", form, headers)[0], 204)
             stop.assert_called_once_with(
-                ["systemctl", "--user", "stop", "--no-block", "deck-runner-display.service"],
-                check=True, timeout=5,
+                ["systemctl", "--user", "start", "deck-runner-close-display.service"],
+                check=True, timeout=30,
             )
             stop.side_effect = OSError("systemd unavailable")
             self.assertEqual(self.request("/display/close", "POST", form, headers)[0], 503)
@@ -244,6 +245,53 @@ class VideoStatusTest(unittest.TestCase):
 
 
 class DisplayTest(unittest.TestCase):
+    def test_install_migrates_login_entry_and_keeps_manual_launcher(self):
+        self.check_install()
+
+    def test_failed_upgrade_restores_previous_login_entry(self):
+        self.check_install(fail=True)
+
+    def check_install(self, fail=False):
+        src = Path(__file__).resolve().parent
+        spec = importlib.util.spec_from_file_location("install_deck", src / "scripts/install-deck.py")
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        root = home / ".local/share/deck-runner"
+        units = home / ".config/systemd/user"
+        self.enterContext(patch.multiple(installer, HOME=home, ROOT=root, APP=root / "app", UNITS=units))
+        self.enterContext(patch.object(installer.os, "getuid", return_value=1000))
+        self.enterContext(patch.object(installer.subprocess, "run"))
+        ctl = self.enterContext(patch.object(installer, "ctl", return_value=subprocess.CompletedProcess([], 0)))
+        station = dict(paused=False, instance="test", alive=True, jobs=[])
+        old = self.enterContext(patch.object(installer, "old", return_value=station))
+        probe = self.enterContext(patch.object(installer.urllib.request, "urlopen",
+            side_effect=lambda *a, **kw: io.BytesIO(json.dumps(station).encode())))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        entry = home / ".config/autostart/deck-runner.desktop"
+        entry.parent.mkdir(parents=True)
+        legacy = b"[Desktop Entry]\nExec=/usr/bin/systemctl --user start --no-block deck-runner-display.service\n"
+        entry.write_bytes(legacy)
+        if fail:
+            probe.side_effect = ValueError("incomplete response")
+            with self.assertRaisesRegex(ValueError, "incomplete response"):
+                installer.install()
+            self.assertEqual(entry.read_bytes(), legacy)
+        else:
+            for _ in range(2):
+                installer.install()
+                self.assertFalse(entry.exists())
+                self.assertEqual((home / ".local/share/applications/deck-runner.desktop").read_bytes(),
+                                 (src / "deck-runner.desktop").read_bytes())
+                self.assertTrue((units / "deck-runner-close-display.service").is_file())
+            entry.write_bytes(b"[Desktop Entry]\nExec=/home/deck/my-custom-command\n")
+            installer.install()
+            self.assertIn(b"my-custom-command", entry.read_bytes())
+        self.assertEqual(old.call_args.args, ("resume",))
+        for call in ctl.call_args_list:
+            if call.args[0] in ("start", "restart", "enable"):
+                self.assertEqual(call.args[1:], ("deck-runner.service",))
+
     def test_supervision_only_matches_the_main_browser_of_the_station(self):
         main = [
             b"/app/extra/chrome",

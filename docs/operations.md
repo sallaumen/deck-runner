@@ -6,7 +6,6 @@
 |---|---|---|
 | Acesso SSH ao Deck | systemd do sistema | `systemctl is-enabled sshd` |
 | Executor desde o boot | systemd do usuário e linger | `systemctl --user is-enabled deck-runner` e `loginctl show-user "$USER" -p Linger` |
-| Janela ao entrar no Plasma | Autostart do KDE e `deck-runner-display.service` | `systemctl --user status deck-runner-display` |
 | Túnel ao entrar no Mac | LaunchAgent `io.github.deck-runner.tunnel` | `~/.local/bin/deck-runner doctor --station` |
 
 ## Diagnóstico em ordem
@@ -52,7 +51,7 @@ Se a validação local estiver bloqueada, um `preflight` bem-sucedido ainda perm
 
 ## Usar o Deck sem teclado
 
-No Plasma, o atalho **Deck Runner** abre o painel. Use o direcional para mover o foco, **A** para selecionar e **B** para voltar. Fechar a janela mantém o executor em funcionamento.
+No Plasma, abra **Deck Runner** pelo menu de aplicativos. A janela abre sob demanda. Use o direcional para mover o foco e **A** para selecionar. **Fechar painel** volta direto à área de trabalho. **B** ou **Esc** na tela principal pede confirmação. As tarefas continuam em segundo plano e você pode reabrir o painel pelo mesmo atalho.
 
 Selecione uma tarefa para ler o log. A saída acompanha as novas linhas até você rolar para cima. **Ir ao fim** retoma o acompanhamento. O cronômetro congela durante a desconexão e recupera o tempo registrado quando o painel reconecta.
 
@@ -101,7 +100,7 @@ No clone do Deck, atualize o código e rode `python3 scripts/install-deck.py`. E
 
 Em seguida, atualize o clone e repita o instalador do Mac. Para uma migração de porta, configure no Deck `DECK_RUNNER_LEGACY_PORT=8767` em `~/.config/deck-runner/service.env` antes da atualização e passe `--legacy-port 8767` no instalador do Mac. URLs antigas de leitura conservam o caminho e são redirecionadas à porta 4040.
 
-Para parar só o painel, use `systemctl --user stop deck-runner-display`. Para desativar a inicialização da bancada, pause e aguarde as tarefas terminarem, desabilite o serviço com `systemctl --user disable --now deck-runner` e desative **Deck Runner** no Autostart do Plasma. Para encerrar o túnel no Mac, rode `launchctl bootout "gui/$(id -u)/io.github.deck-runner.tunnel"` e mova seu plist para fora de `~/Library/LaunchAgents`.
+Para fechar só o painel pelo terminal do Deck, use `systemctl --user start deck-runner-close-display.service`. Para desativar também o executor no boot, pause e aguarde as tarefas terminarem antes de usar `systemctl --user disable --now deck-runner`. Para encerrar o túnel no Mac, rode `launchctl bootout "gui/$(id -u)/io.github.deck-runner.tunnel"` e mova seu plist para fora de `~/Library/LaunchAgents`.
 
 ## Monitorar a estação com a tela apagada
 

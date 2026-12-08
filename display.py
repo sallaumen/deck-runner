@@ -88,6 +88,7 @@ def show():
                 "--ozone-platform=x11",
                 "--no-first-run",
                 "--no-default-browser-check",
+                "--disable-background-mode",
                 "--disable-session-crashed-bubble",
                 f"--app={URL}",
                 "--start-fullscreen",

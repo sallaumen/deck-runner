@@ -1,0 +1,9 @@
+[Unit]
+Description=Close the dedicated Deck Runner window
+Conflicts=deck-runner-display.service
+After=deck-runner-display.service
+
+[Service]
+Type=oneshot
+# Chrome can outlive the display unit in a separate Flatpak scope.
+ExecStart=/usr/bin/python3 %h/.local/share/deck-runner/app/display.py stop

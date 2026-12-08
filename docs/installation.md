@@ -32,7 +32,9 @@ python3 scripts/install-deck.py
 
 A imagem Mix também atende ao perfil Python. Para Node, prepare `podman pull docker.io/library/node:22-bookworm-slim`. Para projetos Mix de áudio, rode `podman build --pull=never -t localhost/deck-runner:audio -f Containerfile.audio .`. O build de áudio acrescenta FFmpeg e ffprobe à imagem Mix.
 
-Por padrão, o serviço inicia no boot quando o *linger* está ativo. O painel abre na sessão gráfica do Plasma. Para dedicar a máquina à bancada após ligar, versões do SteamOS com `steamosctl` oferecem `steamosctl set-default-login-mode desktop`. Consulte com `steamosctl get-default-login-mode`. Para restaurar a inicialização em modo de jogo, use `steamosctl set-default-login-mode game`. A mudança vale no próximo login.
+Com o *linger* ativo, o executor inicia no boot e atende a fila em segundo plano. Para ver o painel, abra **Deck Runner** pelo menu de aplicativos do Plasma. A atualização remove a entrada de login criada pelas versões anteriores. Você pode usar **Fechar painel** e reabri-lo pelo menu a qualquer momento.
+
+Para escolher o modo de login nas versões do SteamOS com `steamosctl`, consulte `steamosctl get-default-login-mode` e use `steamosctl set-default-login-mode desktop` ou `steamosctl set-default-login-mode game`. A escolha vale no próximo login.
 
 Em **Configurações do sistema → Energia**, ajuste apenas o perfil **na tomada** para manter a tela ligada e impedir a suspensão automática por inatividade. Com o Deck suspenso, a fila volta a avançar quando ele acorda. A inicialização após uma perda física de energia depende do dispositivo e do seu firmware.
 

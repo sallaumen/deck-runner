@@ -7,4 +7,3 @@ Icon=deck-runner
 StartupWMClass=deck-runner
 Terminal=false
 Categories=Development;Monitor;
-X-KDE-autostart-after=panel
