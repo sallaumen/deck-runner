@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ import time
 import uuid
 
 ENGINES = ("vulkan", "vaapi")
+PUBLIC = ("id", "engine", "workload", "state", "created", "updated", "waiting_at", "started", "returning_at", "finished", "input_bytes", "output_bytes")
 ACTIVE = ("uploading", "waiting", "running", "returning")
 TERMINAL = ("passed", "failed", "cancelled", "timeout", "interrupted")
 RETENTION = 7 * 86400
@@ -62,8 +64,13 @@ def read_receipts(directory=None, now=None, limit=2000):
                     row = dict(row, state="interrupted", finished=row["updated"])
             if row.get("finished") is not None and row["finished"] < now - RETENTION:
                 continue
-            # Local process attribution never leaves the station via the API.
-            rows.append({k: v for k, v in row.items() if k not in ("pid", "identity")})
+            # Only a narrow schema leaves the station. No filenames, PIDs or payloads.
+            if any(row.get(k) is not None and (type(row[k]) not in (int, float) or not math.isfinite(row[k]) or row[k] < 0)
+                   for k in ("created", "updated", "waiting_at", "started", "returning_at", "finished", "input_bytes", "output_bytes")):
+                continue
+            if not isinstance(row.get("workload"), str) or not re.fullmatch(r"[a-z0-9_-]{1,40}", row["workload"]):
+                continue
+            rows.append({k: row.get(k) for k in PUBLIC})
         except (OSError, ValueError, TypeError, KeyError):
             continue
     return sorted(rows, key=lambda row: row["created"], reverse=True)
@@ -94,6 +101,8 @@ class Receipt:
             raise ValueError("unknown accelerator phase")
         now = time.time()
         self.row.update(state=state, updated=now)
+        if state in ("waiting", "returning"):
+            self.row[state + "_at"] = now
         if state == "running" and self.row["started"] is None:
             self.row["started"] = now
         if state in TERMINAL:

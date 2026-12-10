@@ -47,6 +47,8 @@ def install():
         APP / f: SRC / f
         for f in [
             "activity.py",
+            "accelerator.py",
+            "accelerator_activity.py",
             "live.py",
             "storage.py",
             "telemetry.py",
