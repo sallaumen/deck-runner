@@ -48,6 +48,7 @@ Abra a [prévia local](http://127.0.0.1:4041/?screen=1). Use `--state idle` ou `
 |---|---|
 | Perfis Mix, Node, Python e customizados, cadastro e snapshots | [Projetos e agentes](docs/projects.md) |
 | Transcrição local de áudio em português na GPU do Deck | [Whisper por SSH](docs/whisper.md) |
+| Transcodificação H.264/AAC no motor de vídeo do Deck | [VA-API por SSH](docs/video.md) |
 | Fila, disco, reconexão, Steam Link ou atualização | [Operação e recuperação](docs/operations.md) |
 | Estados, isolamento e controles de acesso | [Arquitetura](docs/architecture.md) e [modelo de confiança](SECURITY.md) |
 | Testes da bancada e alterações na interface | [Como contribuir](CONTRIBUTING.md), [design](DESIGN.md) e [efeitos da estação](docs/motion.md) |
