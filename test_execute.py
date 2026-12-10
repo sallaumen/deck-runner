@@ -4,16 +4,18 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 import server
 
-# Stands in for podman: image inspect prints an ID, run executes $FAKE_RUN, rm succeeds.
+# Stands in for podman: image inspect prints an ID, run executes $FAKE_RUN, rm executes $FAKE_RM.
 FAKE_PODMAN = """#!/bin/sh
 case "$1" in
   image) echo 0123456789abcdef0123456789abcdef ;;
   run) eval "$FAKE_RUN" ;;
+  rm) eval "${FAKE_RM:-:}" ;;
 esac
 """
 
@@ -47,7 +49,7 @@ class ExecuteOutcomeTest(unittest.TestCase):
 
         self.commit, self.tree = rev("HEAD"), rev("HEAD^{tree}")
 
-    def run_job(self, job, fake_run, *, timeout=60, cancel=0, tree=None):
+    def run_job(self, job, fake_run, *, timeout=60, cancel=0, tree=None, fake_rm=":"):
         folder = server.ROOT / "jobs" / job
         folder.mkdir(parents=True)
         (folder / "snapshot.bundle").write_bytes(self.bundle.read_bytes())
@@ -57,7 +59,7 @@ class ExecuteOutcomeTest(unittest.TestCase):
         with contextlib.closing(server.db()) as c, c:
             c.execute("INSERT INTO jobs(id,meta,state,created,started,cancel) VALUES(?,?,?,?,?,?)",
                       (job, json.dumps(meta), "running", 1, 1, cancel))
-        with patch.dict(os.environ, FAKE_RUN=fake_run):
+        with patch.dict(os.environ, FAKE_RUN=fake_run, FAKE_RM=fake_rm):
             server.execute(job)
         return server.jobrow(job)
 
@@ -75,6 +77,16 @@ class ExecuteOutcomeTest(unittest.TestCase):
         timed_out = self.run_job("b00000000002", "sleep 3; exit 0", timeout=1)
         self.assertEqual(cancelled["state"], "cancelled")
         self.assertEqual(timed_out["state"], "timeout")
+
+    def test_slow_podman_stop_still_records_the_cancellation(self):
+        # Seen on the Deck: a cancelled job was reported as "timeout" when podman was slow.
+        with patch.object(server, "STOP_GRACE", 1):
+            started = time.monotonic()
+            lingering = self.run_job("d00000000001", "exec sleep 30", cancel=1)
+            hung_rm = self.run_job("d00000000002", "exec sleep 30", cancel=1, fake_rm="exec sleep 30")
+        self.assertEqual((lingering["state"], hung_rm["state"]), ("cancelled", "cancelled"))
+        self.assertIsNotNone(hung_rm["finished"])
+        self.assertLess(time.monotonic() - started, 15)
 
     def test_snapshot_identity_mismatch_fails_before_running(self):
         row = self.run_job("c00000000001", "exit 0", tree="f" * 40)

@@ -55,6 +55,7 @@ GIB = storage.GIB
 IMAGE = "localhost/deck-runner:mix"
 TOKEN = secrets.token_urlsafe(32)
 MAX_SLOTS = 32
+STOP_GRACE = 30  # Seconds podman gets to stop a job container.
 REMOTE_PLAY_PORT = 27036
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 DECK_SLICE = (
@@ -647,12 +648,23 @@ def cancel(job):
 
 
 def stop_container(job):
-    subprocess.run(
-        ["podman", "rm", "-f", "deck-job-" + job],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        timeout=30,
-    )
+    # A slow podman must never keep the executor from recording the job's state.
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        subprocess.run(
+            ["podman", "rm", "-f", "deck-job-" + job],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=STOP_GRACE,
+        )
+
+
+def reap(process):
+    """Exit code of `podman run`; a client still attached after the stop is killed."""
+    try:
+        return process.wait(timeout=STOP_GRACE)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return process.wait()
 
 
 def sample_memory(job):
@@ -725,9 +737,12 @@ def execute(job):
     try:
         with (folder / "output.log").open("wb", buffering=0) as log:
 
+            def remaining():
+                # Each preparation step: up to 2 minutes, never past the job's own limit.
+                return min(120, meta["timeout"] - (time.monotonic() - started))
+
             def command(argv):
-                remaining = min(120, meta["timeout"] - (time.monotonic() - started))
-                return prepare_command(argv, log, remaining)
+                return prepare_command(argv, log, remaining())
 
             repo.parent.mkdir(exist_ok=True)
             work.parent.mkdir(exist_ok=True)
@@ -783,7 +798,7 @@ def execute(job):
             image_id = (
                 subprocess.check_output(
                     ["podman", "image", "inspect", "--format", "{{.Id}}", image],
-                    timeout=10,
+                    timeout=remaining(),  # podman's storage lock is slow when jobs start together.
                 )
                 .decode()
                 .strip()
@@ -894,7 +909,7 @@ def execute(job):
                     update(job, memory=current, peak=max(peak, jobrow(job)["peak"]))
                     next_sample = time.monotonic() + 5
                 time.sleep(0.5)
-            code = process.wait(timeout=30)
+            code = reap(process)
             if not error:
                 outcome = "passed" if code == 0 else "failed"
                 if jobrow(job)["cancel"]:
@@ -914,8 +929,8 @@ def execute(job):
     finally:
         stop_container(job)
         if process and process.poll() is None:
-            process.terminate()
-            process.wait(timeout=10)
+            process.kill()
+            process.wait()
         # Keep output files for inspection for one day; dependency caches are separate.
         (folder / "snapshot.bundle").unlink(missing_ok=True)
         update(
