@@ -73,6 +73,23 @@
   shortDisplay.addEventListener("change", render);
   const mediumDisplay=matchMedia("(min-width: 720px) and (min-height: 761px) and (max-height: 900px) and (min-aspect-ratio: 6/5)");
   mediumDisplay.addEventListener("change",render);
+  // On the Deck the flow instruments otherwise have no independent space.
+  const compactFlow = matchMedia("(min-width:720px) and (max-height:900px) and (min-aspect-ratio:6/5)");
+  const flowToggle = byId("flow-toggle"), flow = byId("flow-console"), plot = byId("request-plot"), flowPeriod = byId("flow-period");
+  function showFlow(enabled) {
+    flowToggle.setAttribute("aria-pressed", String(enabled));
+    flowToggle.textContent = enabled ? "Ritmo" : "Fluxo";
+    flowToggle.setAttribute("aria-label", enabled ? "Mostrar ritmo por projeto" : "Mostrar fluxo global da estação");
+    byId("requests-title").textContent = enabled ? "Fluxo da estação" : "Ritmo por projeto";
+    plot.hidden = enabled;
+    for (const el of document.querySelectorAll(".combined-figure .chart-key, .combined-figure .activity-unit")) el.hidden = enabled;
+    (enabled ? plot.parentElement : document.querySelector(".command-deck")).append(flow);
+    if (enabled) flowToggle.before(flowPeriod);
+    else flow.querySelector(".flow-heading").append(flowPeriod);
+  }
+  flowToggle.addEventListener("click", () => showFlow(flowToggle.getAttribute("aria-pressed") !== "true"));
+  compactFlow.addEventListener("change", () => { if (!compactFlow.matches) showFlow(false); });
+  showFlow(false);
   let order = "count";
   const choices = document.querySelectorAll("[data-order]");
   for (const button of choices)

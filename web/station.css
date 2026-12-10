@@ -2129,3 +2129,42 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 @media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
   body:not(.display) main { gap:4px; }
 }
+
+/* At native Deck sizes the historical flow and project chart share one instrument bay. */
+#flow-toggle { display:none; }
+@media (min-width:720px) and (max-height:900px) and (min-aspect-ratio:6/5) {
+  #flow-toggle { display:block; min-height:24px; padding:2px 7px; font:600 11px/1 var(--sans); white-space:nowrap; }
+  #flow-toggle[aria-pressed=true] { color:var(--mint); border-color:var(--mint); }
+  .combined-figure .flow-console { display:grid; grid-column:auto; grid-row:auto; align-content:stretch; grid-template-rows:auto minmax(0,1fr); padding:4px 7px; min-height:0; gap:3px; background:transparent; border:1px solid #465754; }
+  .combined-figure .flow-console .flow-heading strong { font-size:11px; }
+  .combined-figure .flow-grid { margin:0; min-height:0; }
+  .combined-figure .flow-card { grid-template-rows:auto minmax(0,1fr) auto; }
+  .combined-figure .flow-card svg { height:100%; min-height:12px; }
+  .combined-figure .flow-scale { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .combined-figure #request-plot[hidden], .combined-figure .chart-key[hidden], .combined-figure .activity-unit[hidden] { display:none; }
+}
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  #flow-toggle { min-height:20px; font-size:10px; padding:2px 5px; }
+  .combined-figure .flow-console { padding:2px 4px; gap:2px; }
+  .combined-figure .flow-card b { font-size:14px; }
+  .combined-figure .flow-card figcaption { font-size:10px; min-height:0; }
+  .combined-figure .flow-heading span, .combined-figure .flow-scale { font-size:9px; }
+}
+@media (min-width:720px) and (max-height:900px) and (min-aspect-ratio:6/5) {
+  .combined-figure .flow-grid { grid-template-rows:minmax(0,1fr); }
+  .combined-figure .flow-card { min-height:0; margin:0; overflow:hidden; gap:1px; }
+  .combined-figure .flow-card figcaption { min-height:0; margin:0; }
+  .combined-figure .flow-card svg { min-height:0; height:100%; overflow:hidden; }
+  .combined-figure .flow-card .flow-scale { line-height:1.1; }
+}
+
+@media (min-width:720px) and (max-height:900px) and (min-aspect-ratio:6/5) {
+  .combined-figure .flow-console { grid-template-rows:minmax(0,1fr); }
+  .combined-figure .flow-console .flow-heading { display:none; }
+  .combined-figure #flow-period { margin-left:auto; color:var(--muted); font:10px/1.2 var(--mono); white-space:nowrap; }
+}
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  .combined-figure .flow-card { grid-template-rows:auto minmax(0,1fr); }
+  .combined-figure .flow-card .flow-scale { display:none; }
+  .combined-figure #flow-period { font-size:9px; }
+}
