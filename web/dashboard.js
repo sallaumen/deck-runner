@@ -676,17 +676,23 @@ function projectEmblem(name){
 // Derive a readable category from the submitted argv, never from a
 // project name or by executing the command. Ambiguous wrappers stay generic.
 function packetKind(job){
-  const argv=Array.isArray(job.meta?.command)?job.meta.command.map(String):[];
-  const executable=(argv[0]||'').split('/').at(-1).toLowerCase();
+  let argv=Array.isArray(job.meta?.command)?job.meta.command.map(String):[];
+  const basename=value=>(value||'').split('/').at(-1).toLowerCase();
+  const entry=basename(argv[0]);
+  // Explicit argv interfaces only; shell scripts and ambiguous wrappers remain generic.
+  if(/^python(?:3(?:\.\d+)?)?$/.test(entry)&&argv[1]==='-m'&&argv[2])argv=argv.slice(2);
+  else if(entry==='node'&&argv[1]==='--test')argv=['test',...argv.slice(2)];
+  else if(entry==='npx'&&argv[1]&&!argv[1].startsWith('-'))argv=argv.slice(1);
+  const executable=basename(argv[0]);
   let task=(argv[1]||'').toLowerCase(),rest=argv.slice(2);
   if(['npm','pnpm','yarn','bun'].includes(executable)&&task==='run'){task=(argv[2]||'').toLowerCase();rest=argv.slice(3);}
-  if(!['mix','npm','pnpm','yarn','bun','cargo','go','make','just','task','ruff'].includes(executable)){task=executable;rest=argv.slice(1);}
+  if(!['mix','npm','pnpm','yarn','bun','cargo','go','make','just','task','ruff','playwright'].includes(executable)){task=executable;rest=argv.slice(1);}
   if(executable==='ruff'&&task==='check')task='lint';
   const target=rest.some(x=>!x.startsWith('-')&&(/[/.]/.test(x)||x.includes(':')));
   const plain=rest.length===0;
   if(/^(lint|clippy|eslint|pylint|flake8|golangci-lint|checkstyle|rubocop)$/.test(task))return {id:'lint',code:'LINT',label:plain?'Lint geral':target?'Lint direcionado':'Lint'};
   if(/^(test|pytest|vitest|jest|rspec|unittest)$/.test(task))return {id:'test',code:'TESTE',label:plain?'Testes gerais':target?'Testes direcionados':'Testes'};
-  if(/^(build|compile|tsc|esbuild|webpack|cmake)$/.test(task))return {id:'build',code:'BUILD',label:'Compilação'};
+  if(/^(build|compile|compileall|tsc|esbuild|webpack|cmake)$/.test(task))return {id:'build',code:'BUILD',label:'Compilação'};
   if(/^(format|fmt|prettier|black|gofmt)$/.test(task))return {id:'format',code:'FMT',label:'Formatação'};
   if(/^(docs|doc|typedoc|sphinx-build)$/.test(task))return {id:'docs',code:'DOC',label:'Documentação'};
   return {id:'generic',code:'TASK',label:'Tarefa'};
