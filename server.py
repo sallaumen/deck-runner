@@ -37,6 +37,7 @@ from profiles import (
     GLOBAL_LIMIT,
     MIB,
     POOL_MIB,
+    POOL_CPUS,
     PROJECT_LIMIT,
     check_command,
     validate_project,
@@ -122,6 +123,24 @@ def kernel_headroom():
     except (OSError, ValueError):
         return None
     return min(remaining) if remaining else None
+
+
+def cpu_pool_limit():
+    """Report the effective finite quota, including any ancestor ceiling."""
+    limits = []
+    path = DECK_SLICE
+    try:
+        while path != CGROUP_ROOT:
+            quota, period = (path / "cpu.max").read_text().split()
+            if quota != "max":
+                cores = int(quota) / int(period)
+                if cores <= 0:
+                    return None
+                limits.append(cores)
+            path = path.parent
+    except (OSError, ValueError, ZeroDivisionError):
+        return None
+    return min(limits) if limits else None
 
 
 def pool_budget(slots):
@@ -474,6 +493,7 @@ def status():
         jobs.append(j)
     reason = gate() or admission_reason
     pool = admission["nominal_pool_mib"]
+    effective_cpu_pool = cpu_pool_limit()
     return dict(
         instance=setting("instance_id"),
         observed_at=observed_at,
@@ -496,7 +516,8 @@ def status():
         scheduler=admission,
         reserve_mib=DESKTOP_MIB,
         cpu_limit=3,
-        pool_cpus=5,
+        pool_cpus=effective_cpu_pool if effective_cpu_pool is not None else POOL_CPUS,
+        pool_cpu_quota_measured=effective_cpu_pool is not None,
     )
 
 

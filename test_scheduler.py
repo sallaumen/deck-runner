@@ -140,6 +140,21 @@ class KernelSignalsTest(unittest.TestCase):
                 (leaf / "memory.current").unlink()
                 self.assertIsNone(server.kernel_headroom())
 
+    def test_cpu_pool_reports_effective_ancestor_quota(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            parent = root / "parent"
+            leaf = parent / "tests"
+            leaf.mkdir(parents=True)
+            (leaf / "cpu.max").write_text("600000 100000")
+            (parent / "cpu.max").write_text("450000 100000")
+            with patch.object(server, "CGROUP_ROOT", root), patch.object(server, "DECK_SLICE", leaf):
+                self.assertEqual(server.cpu_pool_limit(), 4.5)
+                (parent / "cpu.max").write_text("max 100000")
+                self.assertEqual(server.cpu_pool_limit(), 6)
+                (leaf / "cpu.max").write_text("malformed")
+                self.assertIsNone(server.cpu_pool_limit())
+
     def test_pressure_parser_fails_closed(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "cpu"
