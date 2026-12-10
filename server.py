@@ -1056,24 +1056,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         try:
             assets = Path(__file__).parent / "web"
-            if path in (
-                "/assets/dashboard.css",
-                "/assets/accelerators.css",
-                "/assets/accelerators.js",
-                "/assets/dashboard.js",
-                "/assets/motion.js",
-                "/assets/motion.css",
-                "/assets/station.css",
-                "/assets/gantry.webp",
-                "/assets/cargo.webp",
-                "/assets/controller.js",
-                "/assets/activity.js",
-                "/assets/limits.js",
-                "/assets/storage.js",
-                "/assets/icon.svg",
-                "/assets/pilot.png",
-            ):
-                asset = assets / path.split("/")[-1]
+            # Any static file shipped in web/; the name pattern rules out paths and HTML.
+            name = path.removeprefix("/assets/")
+            if (path.startswith("/assets/") and re.fullmatch(r"[a-z]+\.(?:css|js|svg|png|webp)", name)
+                    and (assets / name).is_file()):
+                asset = assets / name
                 mime = {
                     ".css": "text/css",
                     ".js": "application/javascript",

@@ -64,8 +64,9 @@ def install():
     }
     files.update(
         {
-            APP / "web" / f: SRC / "web" / f
-            for f in ["icon.svg", "dashboard.css", "dashboard.js", "controller.js", "activity.js", "limits.js", "storage.js", "motion.js", "motion.css", "station.css", "gantry.webp", "cargo.webp", "pilot.png", "dashboard.html", "accelerators.html", "accelerators.css", "accelerators.js"]
+            APP / "web" / f.name: f
+            for f in sorted((SRC / "web").iterdir())
+            if f.is_file() and not f.name.startswith(".")
         }
     )
     files.update(
