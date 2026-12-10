@@ -54,6 +54,11 @@ class WhisperStationTest(unittest.TestCase):
         self.assertEqual(json.loads(output.read_text())["transcription"][0]["text"], "sanfoninha")
         self.assertEqual(output.stat().st_mode & 0o777, 0o600)
         self.assertFalse(list(self.cache.glob("job-*")))
+        receipts = list((self.home / ".local/share/deck-runner/accelerators").glob("*.json"))
+        self.assertEqual(len(receipts), 1)
+        row = json.loads(receipts[0].read_text())
+        self.assertEqual((row["engine"], row["state"], row["input_bytes"]), ("vulkan", "passed", len(self.input.read_bytes())))
+        self.assertGreater(row["output_bytes"], 0)
 
     def test_beatgrid_alignment_flags_preserve_token_json(self):
         self.fake_whisper(
