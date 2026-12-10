@@ -37,6 +37,13 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     // The selector refreshes data rather than implying a different period locally.
     for(let i=0;i<30&&lastHours!=='6';i++)await new Promise(resolve=>setTimeout(resolve,100));
     assert.equal(lastHours,'6');
+    for(const [width,height] of [[1280,800],[800,500],[1920,1080]]){
+      await page.setViewportSize({width,height});
+      const geometry=await page.evaluate(()=>({width:document.documentElement.scrollWidth, height:document.documentElement.scrollHeight, viewWidth:innerWidth,viewHeight:innerHeight, panels:document.querySelector('.workspace').getBoundingClientRect().bottom, values:[...document.querySelectorAll('.meter strong')].every(el=>el.scrollWidth<=el.clientWidth+1)}));
+      assert.equal(geometry.width,geometry.viewWidth);
+      assert.ok(geometry.panels<=geometry.viewHeight+1, `instrument workspace fits ${width}x${height}`);
+      assert.ok(geometry.values, 'readouts fit');
+    }
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     assert.deepEqual(errors,[]);
