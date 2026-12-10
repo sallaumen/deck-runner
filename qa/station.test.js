@@ -111,6 +111,25 @@ test(
       const period = page.getByRole("combobox", {
         name: "Período dos gráficos",
       });
+      // A newly selected period waits behind a slow request instead of racing it.
+      const reply24 = await (await context.request.get(url.origin + '/api/activity?hours=24')).json();
+      const reply6 = await (await context.request.get(url.origin + '/api/activity?hours=6')).json();
+      let releaseSlow, startedSlow, seen6 = 0;
+      const slow = new Promise(resolve=>{releaseSlow=resolve;});
+      const started = new Promise(resolve=>{startedSlow=resolve;});
+      await page.route('**/api/activity?hours=24', async route=>{startedSlow();await slow;return route.fulfill({json:reply24});});
+      await page.route('**/api/activity?hours=6', route=>{seen6++;return route.fulfill({json:reply6});});
+      try {
+        await period.selectOption('24');
+        await Promise.race([started, new Promise((_,reject)=>setTimeout(()=>reject(Error('Activity request did not start')),5000))]);
+        await period.selectOption('6');
+        await page.waitForTimeout(100);
+        assert.equal(seen6,0,'the selected period waits for the in-flight request');
+      } finally { releaseSlow(); }
+      await page.getByText('por 15 min',{exact:true}).waitFor();
+      assert.ok(seen6>0,'the newest selection is eventually requested');
+      await page.unroute('**/api/activity?hours=24');
+      await page.unroute('**/api/activity?hours=6');
       await period.selectOption("24");
       await page.getByText("por 60 min", { exact: true }).waitFor();
       await page.route("**/api/activity?hours=6", (route) => route.fulfill({status:503, body:"Unavailable"}));
