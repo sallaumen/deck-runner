@@ -39,3 +39,5 @@ e um único ciclo do reator, independente do número de tarefas. O painel
 continua respeitando movimento reduzido e as opções de efeitos.
 
 A bancada tem chapas de metal escuras, luzes de estado, ícones pixel art e um operador contextual. Nas duas resoluções do Deck, as listas e gráficos mantêm seus espaços; visualizações maiores exibem também a série de fluxo. A quantidade de pacotes corresponde às tarefas reais, com contador explícito para excedentes.
+
+Nos tamanhos do Deck, **Fluxo** alterna o gráfico de ritmo por projeto com os três instrumentos globais da fila. O quadro mantém o mesmo espaço e os filtros não alteram a série global; **Ritmo** retorna ao comparativo de projetos.

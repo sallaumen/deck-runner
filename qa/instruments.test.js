@@ -70,6 +70,21 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#waiting-packs .rail-more").innerText(), "+" + (76 - parcels));
     assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
     assert.equal(await page.locator("#flow-running").innerText(), "32");
+    // Both Deck landscape sizes expose the real global flow without moving tasks.
+    for (const [width,height] of [[1280,800],[800,500]]) {
+      await page.setViewportSize({width,height});
+      const before = await page.locator('#work-space').boundingBox();
+      await page.getByRole('button',{name:'Mostrar fluxo global da estação'}).click();
+      assert.equal(await page.locator('#flow-console').isVisible(),true);
+      assert.equal(await page.locator('#request-plot').isVisible(),false);
+      assert.equal(await page.locator('#flow-running').innerText(),'32');
+      assert.ok(await page.locator('#flow-console svg').evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().height >= 16)), 'flow traces remain visible at '+width);
+      assert.deepEqual(await page.locator('#work-space').boundingBox(),before);
+      await page.getByRole('button',{name:'Mostrar ritmo por projeto'}).click();
+      assert.equal(await page.locator('#request-plot').isVisible(),true);
+      assert.equal(await page.locator('#flow-console').isVisible(),false);
+    }
+
     assert.equal(await page.locator("#cpu-instrument").getAttribute("data-tone"), "critical");
     assert.equal(await page.locator("#gpu-instrument").getAttribute("data-tone"), "warning");
     assert.equal(await page.locator("#ram-instrument").getAttribute("data-tone"), "critical");

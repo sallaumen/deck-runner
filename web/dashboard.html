@@ -127,7 +127,7 @@
           </div>
         </div>
         <div class="aux-instruments" aria-label="Sensores auxiliares"><a class="aux-meter" href="/accelerators" title="Abrir detalhes dos aceleradores reais" id="vcn-readout"><span>Vídeo · VCN</span><b id="vcn-value">—</b><i id="vcn-meter"></i></a><div class="aux-meter"><span>GPU °C</span><b id="thermal-value">—</b><i id="thermal-meter"></i></div><div class="aux-meter"><span>Bateria</span><b id="battery-value">—</b><i id="battery-meter"></i></div></div>
-        <section class="flow-console" aria-label="Histórico de fluxo da estação">
+        <section id="flow-console" class="flow-console" aria-label="Histórico de fluxo da estação">
           <div class="flow-heading">
             <strong>Fluxo de tarefas</strong><span id="flow-period">Sessão · até 30 min</span>
           </div>
@@ -277,7 +277,7 @@
             aria-label="Páginas de totais por projeto"
           ></div>
         </div>
-        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><strong id="requests-title">Ritmo por projeto</strong><span class="chart-key"><i></i> Envios <i class="dashed"></i> Minutos</span><span class="activity-unit"></span></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
+        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><strong id="requests-title">Ritmo por projeto</strong><span class="chart-key"><i></i> Envios <i class="dashed"></i> Minutos</span><span class="activity-unit"></span><button type="button" id="flow-toggle" aria-pressed="false" aria-controls="flow-console request-plot" title="Alternar entre ritmo por projeto e fluxo global">Fluxo</button></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
         <div class="activity-notice">
           <p id="activity-status" role="status">Carregando atividade…</p>
         </div>
