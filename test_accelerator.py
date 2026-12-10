@@ -46,3 +46,24 @@ class ReceiptsTest(unittest.TestCase):
         self.assertEqual(accelerator.read_receipts(self.root, now=time.time()+accelerator.RETENTION+5), [])
         (self.root / ('f'*32+'.json')).write_text("bad json")
         self.assertEqual(len(accelerator.read_receipts(self.root)), 1)
+
+    def test_shared_memory_admission_waits_without_resetting_queue_time(self):
+        with accelerator.track("vulkan", "whisper", 1, self.root) as receipt:
+            receipt.phase("waiting", waiting_reason="engine")
+            queued_at = receipt.row["waiting_at"]
+            values = iter([1024**3, 2*1024**3, 4*1024**3])
+            observed = []
+            accelerator.wait_for_headroom(receipt, lambda: observed.append(receipt.row["waiting_reason"]),
+                                           time.monotonic()+1, lambda: next(values))
+            self.assertEqual(observed, ["shared_memory", "shared_memory"])
+            self.assertEqual(receipt.row["waiting_at"], queued_at)
+            receipt.phase("running")
+            self.assertIsNone(receipt.row["waiting_reason"])
+
+    def test_memory_wait_remains_cancelable(self):
+        with self.assertRaises(InterruptedError):
+            with accelerator.track("vaapi", "video", 1, self.root) as receipt:
+                def cancelled():
+                    raise InterruptedError()
+                accelerator.wait_for_headroom(receipt, cancelled, time.monotonic()+2, lambda: 0)
+        self.assertEqual(accelerator.read_receipts(self.root)[0]["state"], "cancelled")

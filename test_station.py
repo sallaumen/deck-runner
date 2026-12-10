@@ -46,6 +46,24 @@ class HttpTest(unittest.TestCase):
             r = c.getresponse()
             return r.status, dict(r.getheaders()), r.read()
 
+    def test_accelerator_console_and_api_are_read_only_and_host_checked(self):
+        from accelerator import Receipt
+        receipt = Receipt("vulkan", "whisper_alignment", 123, server.ROOT / "accelerators")
+        receipt.phase("running")
+        receipt.phase("returning", output_bytes=51)
+        receipt.finish()
+        code, _, raw = self.request("/api/accelerators?hours=6")
+        self.assertEqual(code, 200)
+        data = json.loads(raw)
+        self.assertEqual(data["recent"][0]["output_bytes"], 51)
+        self.assertEqual(data["recent"][0]["state"], "passed")
+        self.assertNotIn("pid", data["recent"][0])
+        self.assertEqual(self.request("/api/accelerators?hours=7")[0], 400)
+        self.assertEqual(self.request("/api/accelerators?hours=6&hours=24")[0], 400)
+        self.assertEqual(self.request("/api/accelerators", headers={"Host": "elsewhere.invalid"})[0], 403)
+        for url in ("/accelerators", "/assets/accelerators.js", "/assets/accelerators.css"):
+            self.assertEqual(self.request(url)[0], 200)
+
     def test_assets_and_status_are_served_only_on_expected_host(self):
         for url in [
             "/",

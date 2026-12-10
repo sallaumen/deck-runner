@@ -12,7 +12,7 @@ import time
 import uuid
 
 ENGINES = ("vulkan", "vaapi")
-PUBLIC = ("id", "engine", "workload", "state", "created", "updated", "waiting_at", "started", "returning_at", "finished", "input_bytes", "output_bytes")
+PUBLIC = ("id", "engine", "workload", "state", "created", "updated", "waiting_at", "started", "returning_at", "finished", "input_bytes", "output_bytes", "waiting_reason")
 ACTIVE = ("uploading", "waiting", "running", "returning")
 TERMINAL = ("passed", "failed", "cancelled", "timeout", "interrupted")
 RETENTION = 7 * 86400
@@ -70,7 +70,10 @@ def read_receipts(directory=None, now=None, limit=2000):
                 continue
             if not isinstance(row.get("workload"), str) or not re.fullmatch(r"[a-z0-9_-]{1,40}", row["workload"]):
                 continue
-            rows.append({k: row.get(k) for k in PUBLIC})
+            public = {k: row.get(k) for k in PUBLIC}
+            if public["waiting_reason"] not in (None, "engine", "shared_memory"):
+                public["waiting_reason"] = None
+            rows.append(public)
         except (OSError, ValueError, TypeError, KeyError):
             continue
     return sorted(rows, key=lambda row: row["created"], reverse=True)
@@ -96,12 +99,13 @@ class Receipt:
             # Observability must not interrupt the underlying workload.
             print(f"accelerator receipt unavailable: {error.__class__.__name__}", file=sys.stderr)
 
-    def phase(self, state, *, output_bytes=None):
+    def phase(self, state, *, output_bytes=None, waiting_reason=None):
         if state not in ACTIVE + TERMINAL:
             raise ValueError("unknown accelerator phase")
         now = time.time()
-        self.row.update(state=state, updated=now)
-        if state in ("waiting", "returning"):
+        old_state = self.row["state"]
+        self.row.update(state=state, updated=now, waiting_reason=waiting_reason if state == "waiting" else None)
+        if state in ("waiting", "returning") and old_state != state:
             self.row[state + "_at"] = now
         if state == "running" and self.row["started"] is None:
             self.row["started"] = now
@@ -136,6 +140,38 @@ class Receipt:
                     path.unlink(missing_ok=True)
             except (OSError, ValueError, TypeError):
                 continue
+
+
+def available_memory(path=Path("/proc/meminfo")):
+    try:
+        for line in path.read_text().splitlines():
+            fields = line.split()
+            if len(fields) == 3 and fields[0] == "MemAvailable:" and fields[2] == "kB":
+                return int(fields[1]) * 1024
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def wait_for_headroom(receipt, check_lease, deadline, read=available_memory):
+    """Do not launch another allocation with the shared APU memory exhausted.
+
+    Floors are conservative admission checks, not GPU allocation estimates. A
+    missing sensor is unknown; the existing engine lock remains the fallback.
+    The CPU test scheduler keeps its own admission policy.
+    """
+    floor = (3 if receipt.row["engine"] == "vulkan" else 2) * 1024**3
+    waiting = False
+    while True:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("accelerator memory admission timed out")
+        available = read()
+        if available is None or available >= floor:
+            return
+        if not waiting:
+            receipt.phase("waiting", waiting_reason="shared_memory")
+            waiting = True
+        check_lease()
 
 
 @contextlib.contextmanager

@@ -46,6 +46,6 @@ def snapshot(directory, hours=24, now=None):
                             mean_queue_seconds=round(sum(waiting)/len(waiting), 2) if waiting else None,
                             execution_seconds=[round(v, 2) for v in buckets]))
     active = [r for r in rows if r["state"] in ACTIVE]
-    recent = [r for r in rows if r["state"] in TERMINAL and r.get("finished", 0) >= start][:50]
+    recent = [r for r in rows if r["state"] in TERMINAL and r.get("finished") is not None and r["finished"] >= start][:50]
     return dict(schema=SCHEMA, observed_at=now, hours=hours, start=start, bucket_seconds=width,
                 engines=engines, active=active, recent=recent)
