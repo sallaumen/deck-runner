@@ -3,6 +3,8 @@ import http.client
 import importlib.util
 import io
 import json
+import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -218,6 +220,22 @@ class HttpTest(unittest.TestCase):
         for value in ["", "-F", "with space", "ssh://host"]:
             with self.assertRaises(ValueError):
                 settings.valid_host(value)
+
+
+class TunnelTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ssh"), "OpenSSH client not installed")
+    def test_tunnel_recovers_from_a_socket_left_by_a_crashed_master(self):
+        spec = importlib.util.spec_from_file_location(
+            "install_mac", Path(__file__).resolve().parent / "scripts/install-mac.py")
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        stale = Path(self.enterContext(tempfile.TemporaryDirectory())) / "link"
+        with socket.socket(socket.AF_UNIX) as orphan:
+            orphan.bind(str(stale))  # Closed without unlinking, like a killed master.
+        argv = [("ControlPath=" + str(stale)) if arg.startswith("ControlPath=") else arg
+                for arg in installer.tunnel("deck@host.invalid", None)["ProgramArguments"]]
+        subprocess.run(argv, capture_output=True, timeout=30)
+        self.assertFalse(stale.exists())
 
 
 class RemotePlayTest(unittest.TestCase):
