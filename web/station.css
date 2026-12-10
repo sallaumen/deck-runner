@@ -1109,7 +1109,7 @@ main { gap: 9px; }
 }
 @media (min-width: 720px) and (min-aspect-ratio: 6/5) and (max-height: 600px) {
   .overview, .display .overview { block-size: 84px; }
-  .project-activity { block-size: 124px; }
+  .project-activity { block-size: 130px; }
   .display .capacity { padding-block: 2px; }
   .station-load { margin-inline-start: 0; font-size: 9px; }
   .instrument-name, .flow-card figcaption { font-size: 10px; }
@@ -1163,4 +1163,12 @@ main { gap: 9px; }
     margin-inline-start: 0;
     flex: none;
   }
+}
+
+@media (min-width: 720px) and (min-aspect-ratio: 6/5) and (max-height: 600px) {
+  .activity-heading { min-height: 27px; height: 27px; }
+  .activity-heading h2 { font-size: 12px; white-space: nowrap; }
+  #activity-period { min-height: 27px; max-width: 93px; font-size: 10px; }
+  .activity-key th, .activity-key td { line-height: 1.22; }
+  #legend-pages button { min-height: 24px; }
 }
