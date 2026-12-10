@@ -112,6 +112,12 @@ test(
       assert.equal(await page.locator("#used-count").innerText(), "1");
       assert.equal(await page.locator("#running-packs [data-package]").count(), 1);
       assert.match(await page.locator("#pet-title").innerText(), /Iniciei/);
+      await page.getByRole('button',{name:/Abrir log:/}).click();
+      assert.equal(await page.locator('#station-dialog').isVisible(),true);
+      await page.getByText(/resultado é fictício/).waitFor();
+      await page.keyboard.press('Escape');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'pet-action');
+      await page.locator('#switch').focus();
       const pilot = page.locator(".bay-runner .fx-pilot");
       const stride = () =>
         pilot.evaluate((el) => getComputedStyle(el).animationName);
@@ -149,8 +155,10 @@ test(
         "switch",
       );
       assert.deepEqual(await geometry(), before);
-      await update([...jobs, job(3, "failed", 1)]);
+      await update([...jobs, job(3, "failed", 1), job(6, "passed", 2)]);
       assert.equal(await page.locator("#fx-verdict").textContent(), "Falhou");
+      assert.equal(await page.locator('#pet-title').textContent(),'O teste falhou');
+      assert.equal(await page.locator('#pet-action').getAttribute('data-log-id'),job(3,'failed').id);
       assert.ok(await page.locator("#fx-combo").isHidden());
       await update([...jobs, job(4, "passed", 2)]);
       assert.ok(await result.isHidden());

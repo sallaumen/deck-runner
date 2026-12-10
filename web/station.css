@@ -2184,3 +2184,6 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 @media (prefers-reduced-motion:reduce) {
   :root[data-effects=arcade] .display .running-rail[data-moving=true]::before { animation:none!important; }
 }
+
+/* Terminal states that do not have a dedicated sprite still have distinct text. */
+.display[data-pet-art=ready] .pet-console:is([data-expression=cancelled],[data-expression=interrupted]) .pet-portrait { background-position:0 100%; }
