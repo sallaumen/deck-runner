@@ -177,6 +177,16 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(self.request(route, "POST", form, headers)[0], 303)
             self.assertIs(json.loads(self.request("/api/status")[2])["paused"], flag)
 
+    def test_malformed_posts_get_an_answer_instead_of_a_dropped_connection(self):
+        headers = {"Origin": f"http://127.0.0.1:{self.http.server_port}"}
+        form = urllib.parse.urlencode({"token": server.TOKEN})
+        self.assertEqual(self.request("/pause", "POST", form, {**headers, "Content-Length": "abc"})[0], 400)
+        self.assertEqual(self.request("/pause", "POST", b"token=\xff", headers)[0], 400)
+        for job in ("not-a-job", "0" * 12):
+            code, _, body = self.request("/cancel/" + job, "POST", form, headers)
+            self.assertEqual(code, 404, body)
+        self.assertIs(json.loads(self.request("/api/status")[2])["paused"], False)
+
     def test_close_only_stops_display_and_requires_same_origin_and_token(self):
         headers = {"Origin": f"http://127.0.0.1:{self.http.server_port}"}
         form = urllib.parse.urlencode({"token": server.TOKEN})

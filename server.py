@@ -1118,10 +1118,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "Origin"
         ) != "http://" + self.headers.get("Host", ""):
             return self.send("Forbidden", code=403)
-        size = int(self.headers.get("Content-Length", "0"))
-        if not 0 < size < 4096:
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size < 4096:
+                raise ValueError
+            form = urllib.parse.parse_qs(self.rfile.read(size).decode())
+        except ValueError:  # Also a body that is not UTF-8.
             return self.send("Invalid request", code=400)
-        form = urllib.parse.parse_qs(self.rfile.read(size).decode())
         if not secrets.compare_digest(form.get("token", [""])[0], TOKEN):
             return self.send("Invalid token; reload the page", code=403)
         if self.path == "/storage/clean":
@@ -1150,7 +1153,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send("Display unavailable", code=503)
             return self.send("", code=204)
         elif self.path.startswith("/cancel/"):
-            cancel(self.path.removeprefix("/cancel/"))
+            try:
+                cancel(self.path.removeprefix("/cancel/"))
+            except ValueError as e:
+                return self.send(str(e), code=404)
         else:
             return self.send("Not found", code=404)
         self.send_response(303)
