@@ -51,6 +51,12 @@ class AdaptiveAdmissionTest(unittest.TestCase):
         self.assertEqual(self.estimate(dict(meta, command=["mix", "test", "--cover"])), 5120)
         self.assertEqual(self.estimate(dict(meta, project="other")), 5120)
 
+    def test_history_matches_commands_with_accents(self):
+        # Rows store the default JSON escapes; the lookup must use the same form.
+        command = ["mix", "test", "--only", "describe:ação"]
+        self.history(command=command)
+        self.assertEqual(self.estimate(self.insert("queued", command=command)), 2432)
+
     def test_fallback_for_insufficient_stale_failed_or_unmeasured_history(self):
         self.history(peaks=(1000, 1000))
         meta = self.insert("queued")

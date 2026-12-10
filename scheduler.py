@@ -39,7 +39,7 @@ def estimate(connection, meta, now=None):
           AND json_extract(meta,'$.command') = ?
           AND finished >= ?
         ORDER BY finished DESC, id DESC LIMIT ?
-    """, (meta["project"], json.dumps(meta["command"], separators=(",", ":"), ensure_ascii=False),
+    """, (meta["project"], json.dumps(meta["command"], separators=(",", ":")),
           cutoff, HISTORY_LIMIT)).fetchall()
     if len(rows) < MIN_SAMPLES or any(state != "passed" or peak <= 0 for state, peak in rows):
         return budget
