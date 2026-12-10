@@ -61,6 +61,10 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.request("/api/accelerators?hours=7")[0], 400)
         self.assertEqual(self.request("/api/accelerators?hours=6&hours=24")[0], 400)
         self.assertEqual(self.request("/api/accelerators", headers={"Host": "elsewhere.invalid"})[0], 403)
+        code, _, raw = self.request("/api/hardware-history?hours=1")
+        self.assertEqual(code, 200)
+        self.assertEqual(len(json.loads(raw)["series"]["gpu_percent"]["mean"]), 60)
+        self.assertEqual(self.request("/api/hardware-history?hours=2")[0], 400)
         for url in ("/accelerators", "/assets/accelerators.js", "/assets/accelerators.css"):
             self.assertEqual(self.request(url)[0], 200)
 

@@ -19,8 +19,14 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     const summary={observed_at:now, engines:[{engine:'vulkan',active:{waiting:1},completed:{passed:1},execution_seconds:Array(24).fill(0),mean_execution_seconds:.6,mean_queue_seconds:1.2,input_bytes:2048,output_bytes:1200}],active:[{engine:'vulkan',workload:'whisper',state:'waiting',waiting_reason:'shared_memory',created:now-5,input_bytes:2048}],recent:[{engine:'vaapi',workload:'video_h264',state:'passed',created:now-3,finished:now-2.4,input_bytes:2048,output_bytes:1200}]};
     let lastHours='';await page.route('**/api/accelerators?*',route=>{lastHours=new URL(route.request().url()).searchParams.get('hours');return route.fulfill({json:summary});});
     await page.route('**/api/telemetry',route=>route.fulfill({json:{cpu_percent:47,gpu_percent:0,vcn_percent:null,gpu_temperature_c:64,runner:{running:2,queued:3}}}));
+    const metric={mean:Array(60).fill(null),peak:Array(60).fill(null),count:Array(60).fill(0)};
+    const measured={mean:[...Array(59).fill(null),27],peak:[...Array(59).fill(null),80],count:[...Array(59).fill(0),3]};
+    await page.route('**/api/hardware-history?*',route=>route.fulfill({json:{sample_counts:[...Array(59).fill(0),3],start:now-3600,bucket_seconds:60,series:{cpu_percent:measured,gpu_percent:metric,vcn_percent:metric,queued:metric}}}));
     await page.goto(url.origin+'/accelerators');
     await page.getByText('Concluído no Deck',{exact:true}).waitFor();
+    await page.getByText('3 amostras',{exact:true}).waitFor();
+    assert.equal(await page.locator('#hardware-history article').count(),4);
+    assert.match(await page.locator('#hardware-history').innerText(),/Pico observado: 80%/);
     assert.equal(await page.locator('#cpu').innerText(),'47%');
     assert.equal(await page.locator('#gpu').innerText(),'0%');
     assert.equal(await page.locator('#vcn').innerText(),'—');
