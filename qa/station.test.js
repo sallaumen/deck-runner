@@ -113,7 +113,7 @@ test(
       });
       await period.selectOption("24");
       await page.getByText("por 60 min", { exact: true }).waitFor();
-      await page.route("**/api/activity?hours=6", (route) => route.abort());
+      await page.route("**/api/activity?hours=6", (route) => route.fulfill({status:503, body:"Unavailable"}));
       await period.selectOption("6");
       await page.getByText(/Atividade indisponível/).waitFor();
       assert.equal(await page.locator("#activity-totals tr").count(), 0);
