@@ -1092,10 +1092,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 values = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True).get("hours", ["24"])
                 if len(values) != 1 or values[0] not in ("6", "24", "168"):
                     return self.send("Unsupported period", code=400)
-                history = getattr(self.server, "hardware_history", None)
-                if history is None:
-                    history = hardware_history.History(ROOT / "hardware-history.sqlite")
-                return self.send(json.dumps(history.snapshot(int(values[0])), allow_nan=False), "application/json")
+                try:
+                    history = getattr(self.server, "hardware_history", None) or hardware_history.History(ROOT / "hardware-history.sqlite")
+                    return self.send(json.dumps(history.snapshot(int(values[0])), allow_nan=False), "application/json")
+                except (OSError, sqlite3.Error):
+                    return self.send("History unavailable", code=503)
             if path == "/api/accelerators":
                 values = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True).get("hours", ["24"])
                 if len(values) != 1 or values[0] not in ("6", "24", "168"):
@@ -1225,8 +1226,11 @@ def serve():
                 threading.Thread(target=redirect.serve_forever, daemon=True).start()
             except OSError as err:
                 print(f"Old bookmarks unavailable: {err}", file=sys.stderr)
-        httpd.hardware_history = hardware_history.History(ROOT / "hardware-history.sqlite")
-        threading.Thread(target=httpd.hardware_history.collect, args=(station_telemetry, threading.Event()), daemon=True).start()
+        try:
+            httpd.hardware_history = hardware_history.History(ROOT / "hardware-history.sqlite")
+            threading.Thread(target=httpd.hardware_history.collect, args=(station_telemetry, threading.Event()), daemon=True).start()
+        except (OSError, sqlite3.Error) as error:
+            print(f"Hardware history unavailable: {error.__class__.__name__}", file=sys.stderr)
         httpd.inventory = storage.Inventory(ROOT, db)
         httpd.changes = live.Changes()
         threading.Thread(target=httpd.changes.observe, args=(db,), daemon=True).start()
