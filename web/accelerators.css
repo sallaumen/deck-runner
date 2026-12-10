@@ -3,3 +3,5 @@
 progress[data-known=false]{opacity:.28}.bar[title="0.00 s"]{opacity:0;min-height:0}
 
 .history-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.hardware-chart{gap:1px;height:96px;--history-color:#5dd0fa}.hardware-chart.gpu{--history-color:#a58aff}.hardware-chart.vcn{--history-color:#62e0ad}.hardware-chart.queue{--history-color:#ffbd72}.history-slot{position:relative;flex:1;height:100%;min-width:0;border-bottom:2px solid var(--history-color)}.history-slot.unknown{border-color:transparent}.history-peak,.history-mean{position:absolute;inset:auto 0 0;background:var(--history-color)}.history-peak{opacity:.25}.history-mean{opacity:.9}@media(max-width:1000px){.history-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:550px){.history-grid{grid-template-columns:1fr}}
+
+.history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.history-heading h2{margin:0}.history-heading label{font-size:13px;color:var(--muted)}

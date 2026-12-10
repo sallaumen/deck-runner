@@ -61,8 +61,8 @@ class LivePreview(Handler):
                     return self.send('Unsupported period', code=400)
                 return self.send(json.dumps(self.server.source.status(int(values[0])), allow_nan=False), 'application/json')
             if url.path == '/api/hardware-history':
-                values = urllib.parse.parse_qs(url.query, keep_blank_values=True).get('hours', ['24'])
-                if len(values) != 1 or values[0] not in ('6', '24', '168'):
+                values = urllib.parse.parse_qs(url.query, keep_blank_values=True).get('hours', ['1'])
+                if len(values) != 1 or values[0] not in ('1', '6', '24', '168'):
                     return self.send('Unsupported period', code=400)
                 return self.send(json.dumps(self.server.source.history.snapshot(int(values[0]))), 'application/json')
             if url.path == '/api/telemetry':

@@ -6,7 +6,7 @@ import sqlite3
 import time
 
 FIELDS = ('cpu_percent', 'gpu_percent', 'vcn_percent', 'gpu_temperature_c', 'running', 'queued')
-HOURS = (6, 24, 168)
+HOURS = (1, 6, 24, 168)
 RETENTION = 7 * 3600 * 24
 STEP = 10
 
