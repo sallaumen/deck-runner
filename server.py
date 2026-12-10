@@ -3,6 +3,7 @@
 
 from collections import Counter
 import activity
+import accelerator
 import accelerator_activity
 import hardware_history
 import live
@@ -52,15 +53,6 @@ ROOT = Path(
 )
 GIB = storage.GIB
 IMAGE = "localhost/deck-runner:mix"
-TERMINAL = (
-    "passed",
-    "failed",
-    "cancelled",
-    "interrupted",
-    "timeout",
-    "output_limit",
-    "disk_limit",
-)
 TOKEN = secrets.token_urlsafe(32)
 MAX_SLOTS = 32
 REMOTE_PLAY_PORT = 27036
@@ -275,10 +267,7 @@ def jobrow(job):
 
 
 def available_memory():
-    for line in Path("/proc/meminfo").read_text().splitlines():
-        if line.startswith("MemAvailable:"):
-            return int(line.split()[1]) * 1024
-    return 0
+    return accelerator.available_memory() or 0
 
 
 _cpu = None  # busy ticks, total ticks, percentage and time of the last reading
@@ -327,10 +316,8 @@ def capacity_bytes(active, pool_mib, available=None):
 
 def admission_plan(c, active, queue, slots, project_slots):
     """One decision for claim and status. Keep FIFO within each project."""
-    pool = pool_budget(slots)
+    pool = pool_budget(slots)  # Already within the kernel ceiling.
     kernel = kernel_pool_budget()
-    if kernel is not None:
-        pool = min(pool, kernel)
     hard_pool = pool if kernel is None else kernel
     available = available_memory()
     nominal = capacity_bytes(active, pool, available)
