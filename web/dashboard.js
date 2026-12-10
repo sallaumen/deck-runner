@@ -344,7 +344,7 @@ function renderPet(title,detail,tone){
   pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   byId('pet-action').title=speechDetail;byId('pet-action').setAttribute('aria-label','Operador: '+speechDetail);
-  if(petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     pet.querySelector('.pet-speech').animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:330,easing:'ease-out'});
     const pose=pet.dataset.expression,head=pet.querySelector('.pet-portrait');
     head.getAnimations().filter(a=>a.id==='pet-gesture').forEach(a=>a.cancel());
@@ -844,7 +844,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   if(target.dataset.signature===signature)return;
   const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
   const order=JSON.stringify(jobs.map(j=>j.id));
-  const animate=!!target.dataset.signature&&target.dataset.order!==order&&target.dataset.scope===scope&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!stale;
+  const animate=!!target.dataset.signature&&target.dataset.order!==order&&target.dataset.scope===scope&&!!dispatchScene&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!stale;
   target.dataset.scope=scope;target.dataset.order=order;target.dataset.moving=String(running&&jobs.length>0&&!stale);target.dataset.signature=signature;target.replaceChildren();
   target.dataset.empty=String(!jobs.length);target.dataset.stale=String(stale);
   for(let i=0;i<displayed;i++){
@@ -1241,6 +1241,10 @@ async function refresh() {
     flowPrevious = null;
     hardware = null;
     hardwareRead = 0;
+    acceleratorSnapshot = null;
+    acceleratorRead = 0;
+    petEvent = null;
+    window.dispatchMotion?.stop();
     if (data) render();
     else showOffline();
   } finally {
@@ -1351,7 +1355,7 @@ function signalChanges(previous) {
     (previous && changed.length > 1 ? "  +" + (changed.length - 1) : "");
   note.title = latest.meta.label;
   note.dataset.state = latest.state;
-  if (!previous) return;
+  if (!previous) { petEvent = null; return; }
   const petTitle={queued:'Recebi um pacote',running:'Iniciei um teste',passed:'Teste concluído!',failed:'O teste falhou'}[latest.state]||'Atualização da tarefa';
   petEvent={title:petTitle,state:latest.state,detail:latest.meta.project+' · '+packetKind(latest).label,until:Date.now()+8500};
   const strip=byId('station-attention');
@@ -1432,5 +1436,40 @@ setInterval(() => {
     fromStream();
 }, 4000);
 
-// Prototype-only daily aggregates from the read-only preview server.
-(async()=>{try{const result=await fetch('/api/weekly-preview',{cache:'no-store'});if(!result.ok)throw Error();const {today,start,first,days}=await result.json();const target=byId('weekly-days');target.replaceChildren();const date=new Date(start+'T12:00:00Z');let total=0,active=0;for(let i=0;i<84;i++){const formatted=date.toISOString().slice(0,10),count=first&&formatted>=first?(days[formatted]||0):null;const cell=document.createElement('i');cell.className='weekly-cell';cell.dataset.level=count===null?'unknown':String(count===0?0:count<25?1:count<75?2:count<125?3:4);cell.title=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(date)+' · '+(count===null?'Sem histórico disponível':count+' envios');if(date.getUTCDate()===1)cell.classList.add('month-start');if(date.getUTCDay()===1)cell.classList.add('week-start');target.append(cell);if(count!==null){total+=count;if(count>0)active++;}date.setUTCDate(date.getUTCDate()+1);}byId('weekly-summary').textContent=active+' dias ativos · '+total+' envios';}catch{byId('weekly-summary').textContent='Histórico indisponível';}})();
+// Daily receipt counts are global and come from the durable executor ledger.
+let weeklyRead = 0, weeklyPending = false;
+async function refreshWeekly() {
+  if (document.hidden || weeklyPending || Date.now() - weeklyRead < 60000) return;
+  weeklyPending = true;
+  weeklyRead = Date.now();
+  try {
+    const response = await fetch('/api/weekly', {cache:'no-store', signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw Error();
+    const {start, first, days} = await response.json();
+    const date = new Date(start + 'T12:00:00Z');
+    const cells = [];
+    const formatter = new Intl.DateTimeFormat('pt-BR', {weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
+    let total = 0, active = 0;
+    for (let i = 0; i < 84; i++) {
+      const day = date.toISOString().slice(0,10);
+      const count = first && day >= first ? (days[day] || 0) : null;
+      const cell = document.createElement('i');
+      cell.className = 'weekly-cell';
+      cell.dataset.level = count === null ? 'unknown' : String(count === 0 ? 0 : count < 25 ? 1 : count < 75 ? 2 : count < 125 ? 3 : 4);
+      cell.title = formatter.format(date) + ' · ' + (count === null ? 'Sem histórico disponível' : count + ' envios');
+      if (date.getUTCDate() === 1) cell.classList.add('month-start');
+      if (date.getUTCDay() === 1) cell.classList.add('week-start');
+      cells.push(cell);
+      if (count !== null) { total += count; if (count > 0) active++; }
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
+    byId('weekly-days').replaceChildren(...cells);
+    byId('weekly-summary').textContent = first ? active + ' dias ativos · ' + total + ' envios' : 'Sem histórico disponível';
+  } catch {
+    byId('weekly-summary').textContent = byId('weekly-days').childElementCount ? 'Histórico · sem sinal' : 'Histórico indisponível';
+  } finally {
+    weeklyPending = false;
+  }
+}
+refreshWeekly();
+setInterval(refreshWeekly, 60000);

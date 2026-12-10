@@ -5,7 +5,7 @@
 - Direction: physical, dark precision instrument, not dashboard card collage. Neutral metal, status-colored signals, project colors only when they encode identity. Thin dividers, sharp typography, no extra decorative pills.
 - Target viewports: 1280x800, 800x500. Long labels truncate with full accessible title; exact counts stay visible; keyboard focus visible; reduced motion respected.
 - Interaction scenarios: normal/idle, live workload, simulated saturation, simulated disk blocker, stale/no-read/permission (read-only), partial sensors, and empty history.
-- Original station art/robot remains; no additional dependency. 
+- Original station art/robot remains; no additional dependency.
 
 ## Rendered review (2026-12-10)
 - 1279×800 actual CSS viewport: six projects, no horizontal/vertical overflow; continuous telemetry, two rails, chart and weekly row visible.
@@ -14,5 +14,5 @@
 - Saturated sample: 8 running, 16 waiting; 10 visible parcels +6; filter atlas 4 running/8 waiting; cleared via Enter; focus returns to running tab with solid outline.
 - Blocked sample: 5 queued, disk restriction; storage dialog opens, cleanup disabled, Escape closes.
 - Idle sample: five nominal vacancies, no phantom queued parcels, original cargo illustration, action to project list. Missing sensors honestly show dashes. Simulated history unavailable.
-- Offline observed before preview restart: no signal, stale data labeled, reconnect message. 
+- Offline observed before preview restart: no signal, stale data labeled, reconnect message.
 - Static JS syntax checks passed. Reduced motion CSS exists; OS reduced-motion behavior was not independently emulated. No full automated accessibility/touch target audit, no deployment or merge; screenshots inspected in browser but not exported as persistent artifacts.

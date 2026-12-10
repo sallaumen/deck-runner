@@ -52,7 +52,10 @@
       : round * factor;
   }
   function plotCombined(target, rows) {
-    if(!rows.length){target.textContent='Nenhum projeto cadastrado.';return;}
+    if (!rows.length || !rows.some(row => row.requests.some(Boolean) || row.seconds.some(Boolean))) {
+      target.innerHTML = '<p class="activity-empty">Nenhuma atividade neste período.</p>';
+      return;
+    }
     const count=rows[0].requests.length, left=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.requests)),true), right=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.seconds.map(v=>v/60))),false);
     const x=i=>((i+.5)*480)/count, y=(v,max)=>67-v/max*62;
     const traces=[],hits=[];
@@ -62,13 +65,13 @@
       traces.push(`<polyline points="${points}" fill="none" stroke="${color(r)}" stroke-width="${dashed?1.6:2.1}" ${dashed?'stroke-dasharray="4 3" opacity=".8"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
     }
     for(let i=0;i<count;i++){const a=sample.start+i*sample.bucket_seconds;const label=[hour(a)+'–'+hour(a+sample.bucket_seconds),...rows.map(r=>r.name+' · '+r.requests[i]+' envios · '+elapsed(r.seconds[i]))].join('\n');hits.push(`<rect x="${i*480/count}" y="0" width="${480/count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`);}
-    target.innerHTML=`<div class="activity-y"><span>${tick(left)}</span><span>${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span>${tick(right)}m</span><span>${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
+    target.innerHTML=`<div class="activity-y"><span title="${number.format(left)}">${tick(left)}</span><span title="${number.format(left/2)}">${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span title="${number.format(right)} min">${tick(right)}m</span><span title="${number.format(right/2)} min">${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
   }
   const shortDisplay = matchMedia(
-    "(min-width: 720px) and (max-height: 600px) and (min-aspect-ratio: 6/5)",
+    "(min-width: 720px) and (max-height: 680px) and (min-aspect-ratio: 6/5)",
   );
   shortDisplay.addEventListener("change", render);
-  const mediumDisplay=matchMedia("(min-width: 720px) and (min-height: 601px) and (max-height: 900px) and (min-aspect-ratio: 6/5)");
+  const mediumDisplay=matchMedia("(min-width: 720px) and (min-height: 681px) and (max-height: 900px) and (min-aspect-ratio: 6/5)");
   mediumDisplay.addEventListener("change",render);
   let order = "count";
   const choices = document.querySelectorAll("[data-order]");
@@ -160,7 +163,7 @@
     updateDurableFlow(null);
     byId("legend-pages").hidden = true;
     pages.delete("activity-totals");
-    for (const id of ["activity-totals", "request-plot", "runtime-plot"])
+    for (const id of ["activity-totals", "request-plot"])
       byId(id).replaceChildren();
     document
       .querySelectorAll(".activity-unit")

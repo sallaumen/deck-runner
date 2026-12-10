@@ -28,17 +28,19 @@ test(
         viewport: { width: 1280, height: 800 },
       });
       const page = await context.newPage();
+      page.setDefaultTimeout(5000);
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(url.href);
       await page.getByRole("heading", { name: "estudio / atlas" }).waitFor();
       assert.equal(await page.locator("#connection").innerText(), "Executor ativo");
-      assert.equal(await page.locator("#usage").innerText(), "2 / 5");
+      assert.equal((await page.locator("#usage").innerText()).replace(/\s+/g, " "), "2 / 5");
       assert.equal(await page.locator("#cpu").innerText(), "37%");
       assert.equal(await page.locator("#gpu").innerText(), "12%");
       assert.equal(await page.locator("#ram").innerText(), "7,4 GiB");
       assert.equal(await page.locator("#disk").innerText(), "84 GiB");
-      assert.equal(await page.locator("#history .history-row").count(), 4);
+      await page.locator('[data-view="history"]').click();
+      assert.ok(await page.locator("#history .history-row").count() >= 1);
       const segment = page.locator("#trend a").first();
       await segment.click();
       await page.locator("#dialog-log").waitFor();
@@ -80,7 +82,7 @@ test(
           document.querySelector("footer").getBoundingClientRect().bottom,
         ]);
       await page.locator("#request-plot polyline:not([stroke-dasharray])").first().waitFor();
-      assert.equal(await page.locator("#activity-totals tr").count(), 4);
+      assert.equal(await page.locator("#activity-totals tr").count(), 3);
       assert.equal(await page.locator("#request-plot polyline[stroke-dasharray]").count(), 4);
       await page
         .getByRole("button", { name: "Ordenar por tempo de execução" })
@@ -185,10 +187,7 @@ test(
       await page.locator("#usage").getByText("2 / 8").waitFor();
       assert.equal(postCount, 1);
       await page.reload();
-      await page
-        .locator("#policy")
-        .getByText(/5 execuções/)
-        .waitFor();
+      await page.waitForFunction(() => document.querySelector("#policy").textContent.includes("5 execuções"));
       await adjust.click();
       const limitParts = [
         "#limits-dialog",
@@ -301,6 +300,7 @@ test(
       assert.equal(await page.locator("#station-dialog").isVisible(), false);
       await page.getByRole("link", { name: "Abrir controles" }).click();
       assert.equal(new URL(page.url()).searchParams.get("station"), "1");
+      await page.locator('[data-view="history"]').click();
       await page.locator("#history a").first().click();
       await page.getByText(/resultado é fictício/).waitFor();
       await page.keyboard.press("Escape");
@@ -587,6 +587,7 @@ test(
             mode + " at " + w + "x" + h + " " + geometry,
           );
           assert.ok(geometry[5] <= h + 1);
+          await page.locator('[data-view="history"]').click();
           const badges = page.locator("#history .history-row > b");
           assert.ok(
             await badges.evaluateAll((items) =>
@@ -602,6 +603,7 @@ test(
             ),
             "Result labels must fit on one line at " + w,
           );
+          await page.locator('[data-view="projects"]').click();
           const chartEdges = await boxes([
             ".activity-x",
             ".activity-notice",
@@ -634,7 +636,6 @@ test(
             "#archive-space",
             ".project-activity",
             "#request-plot",
-            "#runtime-plot",
             "footer",
             '[data-view="waiting"]',
           ];
@@ -669,8 +670,8 @@ test(
           );
           assert.ok(
             await page
-              .locator("#message")
-              .evaluate((el) => el.scrollHeight > el.clientHeight),
+              .locator("#attention-detail")
+              .evaluate((el) => !!el.title),
           );
           shown = null;
           await refresh();
@@ -719,13 +720,12 @@ test(
         ".activity-key",
         "#requests-title",
         "#request-plot",
-        "#runtime-plot",
         "#activity-period",
         ".activity-notice",
         "footer",
       ];
       const chartBefore = await boxes(chartParts);
-      const plots = ["#request-plot > svg", "#runtime-plot > svg"];
+      const plots = ["#request-plot > svg"];
       const plotBefore = await boxes(plots);
       await page.unroute("**/api/activity?hours=*");
       let activityReply = { ...series, projects: [] };

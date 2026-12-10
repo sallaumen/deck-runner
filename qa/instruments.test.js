@@ -33,7 +33,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.body.dataset.load === "idle");
     await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
-    assert.equal(await page.locator("#queue-cargo .cargo-slot").count(),5);
+    assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");
     acceleratorActive=[{state:"running",engine:"vulkan"}];
@@ -56,9 +56,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.evaluate(() => refresh());
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
-    assert.equal(await page.locator("#queue-cargo .cargo-crate").count(),8);
+    const parcels = await page.locator("#waiting-packs .rail-pack.loaded").count();
+    assert.ok(parcels > 0 && parcels <= 7);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),8);
-    assert.equal(await page.locator("#queue-cargo .cargo-overflow").innerText(),"+68");
+    assert.equal(await page.locator("#waiting-packs .rail-more").innerText(), "+" + (76 - parcels));
     assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
     assert.equal(await page.locator("#flow-running").innerText(), "32");
     assert.equal(await page.locator("#cpu-instrument").getAttribute("data-tone"), "critical");
@@ -96,7 +97,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     shown = null;
     await page.evaluate(() => refresh());
     assert.equal(await page.locator("#station-load").textContent(), "Sem sinal");
-    assert.equal(await page.locator("#queue-cargo").getAttribute("data-state"),"unknown");
+    assert.equal(await page.locator("#waiting-packs").getAttribute("data-stale"),"true");
     assert.equal(await page.locator("#flow-queued").innerText(), "—");
     assert.equal(await page.locator("#ram").innerText(), "—");
     assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "idle");

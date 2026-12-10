@@ -57,7 +57,7 @@ Selecione uma tarefa para ler o log. A saída acompanha as novas linhas até voc
 
 ## Comparar o uso por projeto
 
-**Envios de testes** conta cada tarefa na hora em que entrou na fila. **Tempo de execução** soma o tempo de ocupação das vagas, incluindo a preparação. Duas tarefas simultâneas de dez minutos somam vinte minutos. Os gráficos permitem filtrar o projeto e consultar as últimas 6 ou 24 horas.
+**Envios de testes** conta cada tarefa na hora em que entrou na fila. **Tempo de execução** soma o tempo de ocupação das vagas, incluindo a preparação. Duas tarefas simultâneas de dez minutos somam vinte minutos. Os gráficos permitem filtrar o projeto e consultar as últimas 6 ou 24 horas. A fita de 12 semanas mostra envios por dia UTC de todos os projetos; dias anteriores ao primeiro recibo armazenado aparecem como históricos desconhecidos. A fonte é `GET /api/weekly`, não a lista recente ou uma extrapolação.
 
 ## Retomar a transmissão no Mac
 

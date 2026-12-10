@@ -2061,3 +2061,29 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 @keyframes operator-alert{0%,100%{opacity:.6}50%{opacity:1;box-shadow:0 0 8px var(--pet-ink)}}
 @media(max-height:680px){.dispatch-ghost .packet-code{font-size:7px}}
 @media(prefers-reduced-motion:reduce){:root[data-effects] .display[data-pet-art=ready] .pet-portrait,:root[data-effects] .display[data-pet-art=ready] .pet-signal{animation:none!important}}
+
+/* Keep the compact capacity control below the title and the calendar in its rail. */
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  .display .capacity-title h2 { grid-column:1/-1; }
+  .display .capacity-title #edit-limits { grid-column:2; grid-row:2; }
+}
+@media (max-width:719px), (max-aspect-ratio:6/5) {
+  .weekly-days { gap:1px; }
+  .weekly-cell { min-width:0; }
+  .weekly-cell.week-start, .display .weekly-cell.month-start { margin-left:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :root[data-effects=arcade] .display[data-art=ready] .bay[data-working=true] .fx-pilot { animation:none!important; }
+}
+
+/* A registered project may have a long name; its full value stays in the title. */
+.activity-key table { table-layout:fixed; }
+.activity-key th:first-child { width:52%; }
+.activity-key th:last-child { width:30%; }
+.activity-key tbody th { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media (min-width:720px) and (min-aspect-ratio:6/5) {
+  .activity-key .activity-heading { min-height:28px; }
+  .activity-key .activity-heading select { min-height:26px; }
+  #legend-pages button { min-height:28px; }
+  .activity-key table { line-height:1.25; }
+}

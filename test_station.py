@@ -106,6 +106,34 @@ class HttpTest(unittest.TestCase):
         )
         self.assertEqual(json.loads(self.request("/api/status")[2])["slots"], 5)
 
+    def test_weekly_is_bounded_and_does_not_fabricate_early_days(self):
+        from datetime import datetime, timezone, timedelta
+        now = datetime.now(timezone.utc)
+        with contextlib.closing(server.db()) as c, c:
+            for i, age in enumerate((100, 1, 0, 0)):
+                c.execute("INSERT INTO jobs(id,meta,state,created) VALUES(?,?,?,?)",
+                          (str(i), '{}', 'queued', (now - timedelta(days=age)).timestamp()))
+        code, _, raw = self.request("/api/weekly")
+        self.assertEqual(code, 200)
+        data = json.loads(raw)
+        self.assertEqual(data['first'], (now - timedelta(days=100)).date().isoformat())
+        self.assertEqual(data['start'], (now - timedelta(days=83)).date().isoformat())
+        self.assertEqual(data['days'], {now.date().isoformat(): 2,
+                                       (now - timedelta(days=1)).date().isoformat(): 1})
+        self.assertEqual(self.request('/api/weekly', headers={'Host': 'elsewhere.invalid'})[0], 403)
+
+    def test_all_shipped_browser_assets_match_files(self):
+        mime = {'.css': 'text/css', '.js': 'application/javascript', '.svg': 'image/svg+xml',
+                '.png': 'image/png', '.webp': 'image/webp', '.ttf': 'font/ttf'}
+        for path in Path(server.__file__).with_name('web').iterdir():
+            if path.suffix not in mime:
+                continue
+            with self.subTest(asset=path.name):
+                code, headers, body = self.request('/assets/' + path.name)
+                self.assertEqual(code, 200)
+                self.assertEqual(headers['Content-Type'].split(';')[0], mime[path.suffix])
+                self.assertEqual(body, path.read_bytes())
+
     def test_telemetry_contains_only_live_counts_and_machine_measurements(self):
         server.setting("instance_id", "bench")
         server.setting("paused", "1")
