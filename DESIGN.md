@@ -49,3 +49,5 @@ O operador dá prioridade a falhas e limites reais dentro de uma atualização c
 A fita de 12 semanas abre o detalhamento de cada período pelo toque ou controle. A comparação usa os últimos sete dias UTC completos contra os sete anteriores; não compara um dia em andamento nem inventa históricos anteriores ao primeiro recibo.
 
 A central de aceleradores mantém os mesmos tipos e chapas industriais da estação, com a cor de cada motor reservada para leitura e atividade real. A navegação retorna à estação na mesma origem.
+
+A luz de pressão usa a maior utilização física conhecida entre CPU, GPU, VCN e RAM, separada das vagas e pacotes. Um dispositivo ocupado sem testes tem aviso de carga, não pacotes fictícios; o bloqueio de disco tem luz crítica.

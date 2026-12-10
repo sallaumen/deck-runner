@@ -2200,3 +2200,10 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 #weekly-dialog th, #weekly-dialog td { padding:6px 4px; text-align:left; border-bottom:1px solid var(--edge); }
 #weekly-dialog td { text-align:right; }
 #weekly-back { justify-self:end; min-width:96px; }
+
+/* Observed resource pressure lights the chassis even when the queue is empty. */
+body[data-scene=pressure] { --scene-hue:#b39555; }
+body[data-scene=blocked] { --scene-hue:#c16b61; }
+body[data-scene=pressure] header { border-bottom-color:#b39555; }
+body[data-scene=blocked] header { border-bottom-color:#c16b61; }
+[data-load=pressure] .station-load { color:#ffca82; }
