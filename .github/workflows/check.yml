@@ -28,5 +28,6 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci --prefix qa
-      - run: cd qa && npx playwright install --with-deps webkit
+      # Some runners finish apt-get update without the Ubuntu mirror; one retry refreshes it.
+      - run: cd qa && (npx playwright install --with-deps webkit || (sleep 20 && npx playwright install --with-deps webkit))
       - run: npm test --prefix qa
