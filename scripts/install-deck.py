@@ -49,6 +49,7 @@ def install():
             "activity.py",
             "accelerator.py",
             "accelerator_activity.py",
+            "hardware_history.py",
             "live.py",
             "storage.py",
             "telemetry.py",
