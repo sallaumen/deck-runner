@@ -70,7 +70,10 @@ def read_receipts(directory=None, now=None, limit=2000):
                 continue
             if not isinstance(row.get("workload"), str) or not re.fullmatch(r"[a-z0-9_-]{1,40}", row["workload"]):
                 continue
-            rows.append({k: row.get(k) for k in PUBLIC})
+            public = {k: row.get(k) for k in PUBLIC}
+            if public["waiting_reason"] not in (None, "engine", "shared_memory"):
+                public["waiting_reason"] = None
+            rows.append(public)
         except (OSError, ValueError, TypeError, KeyError):
             continue
     return sorted(rows, key=lambda row: row["created"], reverse=True)
