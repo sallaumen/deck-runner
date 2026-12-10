@@ -14,7 +14,7 @@ const activeState=r=>(states[r.state]||r.state)+(r.state==='waiting'&&r.waiting_
 function chooseTab(which,manual=false){
   currentTab=which;if(manual)tabChosen=true;
   for(const key of ['active','recent']){const tab=$('tab-'+key),on=key===which;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;$(key+'-panel').hidden=!on;}
-  if(selectedReceipt){const selected=(latest?.[which]||[]).some(r=>r.id===selectedReceipt);if(!selected){selectedReceipt=null;renderDetail();}}
+  if(selectedReceipt){const selected=(latest?.[which]||[]).some(r=>(r.id||`${which}-${r.workload}`)===selectedReceipt);if(!selected){selectedReceipt=null;renderDetail();}}
 }
 function rows(id,items,now,recent){
   const body=$(id),focused=document.activeElement?.dataset?.receipt;
@@ -37,7 +37,7 @@ function renderDetail(){
   for(const button of document.querySelectorAll('.receipt-link'))button.setAttribute('aria-expanded',String(button.dataset.receipt===selectedReceipt));
   box.hidden=!r;if(!r)return;
   $('detail-title').textContent=workload(r)+' · '+(names[r.engine]||r.engine);
-  const now=latest.observed_at,phases=[['Envio',phaseDuration(r.created,r.waiting_at??(r.started||r.finished),now,r.state==='uploading')],['Espera',phaseDuration(r.waiting_at,r.started??r.finished,now,r.state==='waiting')],['Execução',phaseDuration(r.started,r.returning_at??r.finished,now,r.state==='running')],['Retorno',phaseDuration(r.returning_at,r.finished,now,r.state==='returning')]];
+  const now=latest.observed_at,phases=[['Envio',phaseDuration(r.created,r.waiting_at,now,r.state==='uploading')],['Espera',phaseDuration(r.waiting_at,r.started??r.finished,now,r.state==='waiting')],['Execução',phaseDuration(r.started,r.returning_at??r.finished,now,r.state==='running')],['Retorno',phaseDuration(r.returning_at,r.finished,now,r.state==='returning')]];
   const target=$('detail-phases');target.replaceChildren();
   for(const [title,value] of phases){const item=elt('div');item.append(elt('small',title),elt('b',sec(value)));target.append(item);}
   $('detail-info').textContent=`${activeState(r)} · ${bytes(r.input_bytes)} enviados${Number.isFinite(r.output_bytes)?' · '+bytes(r.output_bytes)+' retornados':''}`;
