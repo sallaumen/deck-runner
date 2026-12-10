@@ -27,12 +27,24 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.route("**/api/accelerators?hours=6", route=>route.fulfill({json:{active:acceleratorActive}}));
     await page.route("**/api/activity?hours=*", route => route.fulfill({json:history}));
     await page.route("**/api/status", route => shown ? route.fulfill({json:{...shown, observed_at:Date.now()/1000}}) : route.abort());
+    const first = '2026-11-25', today = '2026-12-10', start = '2026-09-18';
+    const days = {'2026-11-26':4,'2026-12-03':9,'2026-12-09':5,'2026-12-10':100};
+    await page.route('**/api/weekly', route => route.fulfill({json:{today,start,first,days}}));
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(url.href);
     await page.waitForFunction(() => document.body.dataset.load === "idle");
     await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
+    await page.locator('#weekly-open').waitFor();
+    await page.waitForFunction(()=>!document.getElementById('weekly-open').disabled);
+    await page.getByRole('button',{name:'Consultar atividade das últimas 12 semanas'}).click();
+    assert.match(await page.locator('#weekly-comparison').innerText(), /14 envios.*4/);
+    assert.equal(await page.locator('#weekly-totals tr').count(),12);
+    assert.match(await page.locator('#weekly-totals tr').last().innerText(), /Sem histórico/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#weekly-dialog').isVisible(),false);
+
     assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");

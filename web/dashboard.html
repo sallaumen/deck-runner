@@ -282,7 +282,7 @@
           <p id="activity-status" role="status">Carregando atividade…</p>
         </div>
       </section>
-      <section class="weekly-ribbon" aria-label="Envios de testes nos últimos 84 dias"><div><b>Atividade · 12 semanas</b><small id="weekly-summary">Carregando…</small></div><div class="weekly-days" id="weekly-days"></div><span class="weekly-scale" title="Intensidade de envios por dia">menos <i></i><i></i><i></i><i></i> mais</span></section>
+      <section class="weekly-ribbon" aria-label="Envios de testes nos últimos 84 dias"><button id="weekly-open" type="button" aria-haspopup="dialog" aria-label="Consultar atividade das últimas 12 semanas" disabled><b>Atividade · 12 semanas</b><small id="weekly-summary">Carregando…</small></button><div class="weekly-days" id="weekly-days"></div><span class="weekly-scale" title="Intensidade de envios por dia">menos <i></i><i></i><i></i><i></i> mais</span></section>
     </main>
     <footer>
       <span class="fx-footer"
@@ -294,6 +294,15 @@
       >
       <time id="updated"></time>
     </footer>
+    <dialog id="weekly-dialog" aria-labelledby="weekly-title">
+      <h2 id="weekly-title">Atividade da estação · 12 semanas</h2>
+      <p id="weekly-description"></p>
+      <p id="weekly-comparison"></p>
+      <div class="weekly-table" tabindex="0" data-scroll aria-label="Semanas e envios">
+        <table><thead><tr><th scope="col">Período UTC</th><th scope="col">Envios</th></tr></thead><tbody id="weekly-totals"></tbody></table>
+      </div>
+      <button id="weekly-back" type="button">Voltar</button>
+    </dialog>
     <dialog id="storage-dialog" aria-labelledby="storage-title">
       <div class="storage-head">
         <h2 id="storage-title">Armazenamento</h2>
