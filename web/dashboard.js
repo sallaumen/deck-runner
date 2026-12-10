@@ -367,7 +367,7 @@ byId('pet-action').addEventListener('click',()=>{
   if(!attentionAction.hidden)attentionAction.click();
   else {const tab=document.querySelector('[data-view=running]');tab.click();tab.focus();}
 });
-function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiting){
+function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiting,high=false){
   const free=Math.max(0,(status.slots||0)-active.length),waiting=queued.length,
     reason=String(status.reason||''),diskBlocked=validNumber(status.disk_free)&&validNumber(status.disk_admit)&&status.disk_free<status.disk_admit;
   let title,detail,tone='normal',action='',label='';
@@ -389,11 +389,11 @@ function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiti
   else if(waiting&&free===0){title='Todas as vagas ocupadas';detail=waiting+' aguardando · revise carga antes de ampliar';tone='warning';action='queue';label='Ver fila';}
   else if(waiting){title='Fila em movimento';detail=waiting+' aguardando · '+free+' vagas nominais';action='queue';label='Ver fila';}
   else if(active.length||accelerated||acceleratorWaiting){
-    const high=[status.cpu_percent,status.gpu_percent,freePercent(status.available_memory,status.memory_total)].some(v=>Number.isFinite(v)&&v>=90);
     title=high?'Carga elevada':'Estação trabalhando';
     detail=high?'Revise os instrumentos antes de ampliar as vagas':free+' vagas nominais'+(accelerated?' · acelerador ativo':'');
     if(high)tone='warning';
   }
+  else if(high){title='Estação sob alta carga';detail='Sem testes em execução · revise os instrumentos';tone='warning';}
   else{title='Executor de testes livre';detail=free+' vagas nominais para novos testes';tone='idle';action='projects';label='Ver projetos';}
   const strip=byId('station-attention');strip.dataset.tone=tone;
   byId('attention-title').textContent=title;const copy=byId('attention-detail');copy.textContent=detail;copy.title=reason||detail;
@@ -401,24 +401,25 @@ function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiti
   renderPet(title,detail,tone);
 }
 
-function renderStationScene(status, active, queued, stale) {
+function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked) {
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
   const waiting = live ? acceleratorSnapshot.active.filter(j=>j.state==='waiting'||j.state==='uploading').length : 0;
   const slots = Math.max(1,status.slots||1);
   const backlog = queued.length + waiting;
-  const state = stale ? 'offline' : status.paused ? 'paused' : backlog>=slots ? 'congested' : backlog ? 'waiting' : active.length+accelerated ? 'working' : 'idle';
+  const high=resourceLoad>=90;
+  const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : high ? 'pressure' : backlog ? 'waiting' : active.length+accelerated ? 'working' : 'idle';
   document.body.dataset.scene=state;
-  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,(active.length+accelerated+backlog)/slots)));
+  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
   const bay=document.querySelector('.bay');
   bay.dataset.operational=String(!stale && active.length+accelerated>0);
   const lamps=bay.querySelectorAll(".bay-load-lamps i");
   const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
   lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
   if(!stale&&accelerated>0){bay.dataset.working="true";bay.dataset.intensity=active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
-    if(!active.length&&!queued.length&&!status.paused&&!status.reason){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
+    if(!active.length&&!queued.length&&!status.paused&&!status.reason&&!high&&!diskBlocked){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
   }
-  renderAttention(status,active,queued,stale,accelerated,waiting);
+  renderAttention(status,active,queued,stale,accelerated,waiting,high);
 }
 
 async function refreshAccelerators(){
@@ -459,10 +460,11 @@ function renderInstruments(status, active, queued, stale) {
   setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
   const reason = status.reason || "";
   const limited = queued.length > 0 && !!reason;
-  const pressure = [cpu, ramUse, gpu].some(value => value != null && value >= 90);
-  const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (active.length && pressure) || (queued.length && active.length >= status.slots) ? "saturated" :
+  const resourceLoad = Math.max(0, ...[cpu, ramUse, gpu, vcn].filter(validNumber));
+  const pressure = resourceLoad >= 90;
+  const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (queued.length && active.length >= status.slots) ? "saturated" : pressure ? "pressure" :
     active.length || queued.length ? "active" : "idle";
-  const labels = {offline:"Sem sinal", paused:"Pausado", saturated:"Saturado", active:"Operando", idle:"Ocioso"};
+  const labels = {offline:"Sem sinal", paused:"Pausado", saturated:"Saturado", pressure:"Carga alta", active:"Operando", idle:"Ocioso"};
   let bottleneck = "Sem bloqueio informado";
   if (stale) bottleneck = "Leitura interrompida";
   else if (status.paused) bottleneck = "Admissão pausada";
@@ -472,6 +474,7 @@ function renderInstruments(status, active, queued, stale) {
   else if (cpu != null && cpu >= 90) bottleneck = "CPU sob alta carga · observado";
   else if (ramUse != null && ramUse >= 90) bottleneck = "RAM sob alta carga · observado";
   else if (gpu != null && gpu >= 90) bottleneck = "GPU sob alta carga · observado";
+  else if (vcn != null && vcn >= 90) bottleneck = "VCN sob alta carga · observado";
   else if (queued.length) bottleneck = "Tarefas aguardando admissão";
   document.body.dataset.load = load;
   byId("station-load").textContent = labels[load];
@@ -480,7 +483,7 @@ function renderInstruments(status, active, queued, stale) {
   const bay = document.querySelector(".bay");
   bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
   renderFlow(active, queued, stale);
-  renderStationScene(status, active, queued, stale);
+  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked);
 }
 
 async function refreshHardware() {
@@ -577,7 +580,7 @@ function updateHeadline(active, queued) {
             ? "Envios bloqueados"
             : queued.length || data.reason
               ? "Aguardando vaga"
-              : "Pronto para testar";
+              : document.body.dataset.load === "pressure" ? "Carga elevada" : "Pronto para testar";
   }
   context.hidden = !busy;
 }
@@ -1114,7 +1117,7 @@ function render() {
       "</div>"
     );
   };
-  const trulyIdle=!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(validNumber(data.disk_free)&&validNumber(data.disk_admit)&&data.disk_free<data.disk_admit);
+  const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(validNumber(data.disk_free)&&validNumber(data.disk_admit)&&data.disk_free<data.disk_admit);
   const idleScene=trulyIdle&&!filter.value&&workView==='running' ?
     '<div class="idle-dock"><div class="idle-platform" aria-hidden="true"><span class="idle-emblem"></span><i class="idle-contact"></i><i class="idle-lamp"></i></div><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
   writeRows(

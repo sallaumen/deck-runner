@@ -56,6 +56,17 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     acceleratorActive=[];
     await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
     assert.equal(await page.locator("#flow-running").innerText(), "0");
+    shown={...shown,cpu_percent:96};
+    await page.evaluate(()=>refresh());
+    assert.equal(await page.locator('body').getAttribute('data-scene'),'pressure');
+    assert.equal(await page.locator('#station-load').textContent(),'Carga alta');
+    assert.equal(await page.locator('.bay-load-lamps .lit').count(),0);
+    assert.match(await page.locator('#attention-title').textContent(),/alta carga/);
+    assert.equal(await page.locator('#summary-name').textContent(),'Carga elevada');
+    assert.equal(await page.locator('.idle-dock').count(),0);
+    shown={...shown,cpu_percent:base.cpu_percent};
+    await page.evaluate(()=>refresh());
+
     assert.equal(await page.locator("#gpu").innerText(), "12%");
     assert.match(await page.locator('[data-series="queued"] .flow-peak').getAttribute("d"), /^M.*L/);
     assert.match(await page.locator('[data-series="queued"] .flow-scale').innerText(), /Pico 10/);
@@ -126,6 +137,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#cpu").innerText(), "—");
     assert.match(await page.locator("#bottleneck").innerText(), /Disco/);
     assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "critical");
+    assert.equal(await page.locator('body').getAttribute('data-scene'),'blocked');
     shown = {...shown, paused:true};
     await page.evaluate(() => refresh());
     assert.equal(await page.locator("#station-load").textContent(), "Pausado");
