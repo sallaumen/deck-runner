@@ -24,6 +24,10 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.route('**/api/hardware-history?*',route=>route.fulfill({json:{sample_counts:[...Array(59).fill(0),3],start:now-3600,bucket_seconds:60,series:{cpu_percent:measured,gpu_percent:metric,vcn_percent:metric,queued:metric}}}));
     await page.goto(url.origin+'/accelerators');
     await page.getByText('Aguardando · memória',{exact:true}).waitFor();
+    assert.equal(await page.locator('.nav-link').getAttribute('href'),'/');
+    assert.ok(await page.locator('img.brandmark').evaluate(el=>el.complete&&el.naturalWidth>0));
+    await page.evaluate(()=>document.fonts.ready);
+    assert.ok(await page.evaluate(()=>document.fonts.check('600 24px "Chakra Petch"')));
     await page.locator('#tab-recent').click();
     await page.getByText('Concluído no Deck',{exact:true}).waitFor();
     assert.equal(await page.locator('#active-panel').isVisible(),false);

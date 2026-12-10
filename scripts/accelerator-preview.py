@@ -68,8 +68,8 @@ class LivePreview(Handler):
             if url.path == '/api/telemetry':
                 return self.send(json.dumps(self.server.source.telemetry(), allow_nan=False), 'application/json')
             if url.path in ('/', '/accelerators'):
-                return self.send((Path(__file__).resolve().parents[1] / 'web/accelerators.html').read_text())
-            if url.path in ('/assets/accelerators.css', '/assets/accelerators.js'):
+                return self.send((Path(__file__).resolve().parents[1] / 'web/accelerators.html').read_text().replace('href="/"', 'href="http://127.0.0.1:4040/"'))
+            if url.path.startswith('/assets/'):
                 return super().do_GET()
             return self.send('Not found', code=404)
         except Exception:
