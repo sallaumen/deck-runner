@@ -51,79 +51,25 @@
       ? Math.max(2, 2 * Math.ceil((round * factor) / 2))
       : round * factor;
   }
-  function plot(target, rows, metric, title) {
-    const requests = metric === "requests";
-    const divisor = requests ? 1 : 60;
-    const peak = rows.reduce((n, row) => Math.max(n, ...row[metric]), 0);
-    if (!peak) {
-      target.innerHTML =
-        '<p class="activity-empty">' +
-        (requests
-          ? "Nenhum envio neste período."
-          : "Nenhuma execução neste período.") +
-        "</p>";
-      return;
+  function plotCombined(target, rows) {
+    if(!rows.length){target.textContent='Nenhum projeto cadastrado.';return;}
+    const count=rows[0].requests.length, left=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.requests)),true), right=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.seconds.map(v=>v/60))),false);
+    const x=i=>((i+.5)*480)/count, y=(v,max)=>67-v/max*62;
+    const traces=[],hits=[];
+    for(const r of rows)for(const [key,divisor,scale,dashed] of [['requests',1,left,false],['seconds',60,right,true]]){
+      if(!r[key].some(v=>v>0))continue;
+      const points=r[key].map((v,i)=>x(i).toFixed(1)+','+y(v/divisor,scale).toFixed(2)).join(' ');
+      traces.push(`<polyline points="${points}" fill="none" stroke="${color(r)}" stroke-width="${dashed?1.6:2.1}" ${dashed?'stroke-dasharray="4 3" opacity=".8"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
     }
-    const sharedPeak = sample.projects.reduce(
-      (n, row) => Math.max(n, ...row[metric]),
-      peak,
-    );
-    const top = scaleTop(sharedPeak / divisor, requests);
-    const count = rows[0][metric].length;
-    const x = (i) => ((i + 0.5) * 480) / count;
-    const y = (value) => 67 - (value / divisor / top) * 62;
-    const traces = [];
-    const peaks = [];
-    const markers = [];
-    for (const row of rows) {
-      const values = row[metric];
-      const max = Math.max(...values);
-      if (!max) continue;
-      const first = Math.max(0, values.findIndex((value) => value > 0) - 1);
-      const last = Math.min(
-        count,
-        values.findLastIndex((value) => value > 0) + 2,
-      );
-      const points = values
-        .slice(first, last)
-        .map((value, i) => x(first + i).toFixed(1) + "," + y(value).toFixed(2))
-        .join(" ");
-      const i = values.indexOf(max);
-      const ink = color(row);
-      markers.push(marker(row, x(i), y(max)));
-      traces.push(
-        `<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="2.25" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" />`,
-      );
-      peaks.push(
-        row.name +
-          " às " +
-          hour(sample.start + i * sample.bucket_seconds) +
-          ", " +
-          (requests ? max + " envios" : elapsed(max)),
-      );
-    }
-    const hits = Array.from({ length: count }, (_, i) => {
-      const start = sample.start + i * sample.bucket_seconds;
-      const label = [
-        hour(start) + "–" + hour(start + sample.bucket_seconds),
-        ...rows.map(
-          (r) =>
-            r.name + " · " + (requests ? r.requests[i] : elapsed(r.seconds[i])),
-        ),
-      ].join("\n");
-      return `<rect x="${(i * 480) / count}" y="0" width="${480 / count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`;
-    });
-    target.innerHTML = `<div class="activity-y" aria-hidden="true"><span title="${number.format(top)}">${tick(top)}</span><span title="${number.format(top / 2)}">${tick(top / 2)}</span><span>0</span></div>
-      <svg role="img" aria-label="${esc(title)}" viewBox="0 0 480 72" preserveAspectRatio="none">
-      <desc>${esc("Picos por projeto. " + peaks.join(". "))}</desc>
-      <path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke" />
-      ${traces.join("")}${markers.join("")}${hits.join("")}</svg>
-      <div class="activity-x" aria-hidden="true"><span>${hour(sample.start)}</span><span>${hour((sample.start + sample.end) / 2)}</span><span>${hour(sample.end)}</span></div>`;
+    for(let i=0;i<count;i++){const a=sample.start+i*sample.bucket_seconds;const label=[hour(a)+'–'+hour(a+sample.bucket_seconds),...rows.map(r=>r.name+' · '+r.requests[i]+' envios · '+elapsed(r.seconds[i]))].join('\n');hits.push(`<rect x="${i*480/count}" y="0" width="${480/count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`);}
+    target.innerHTML=`<div class="activity-y"><span>${tick(left)}</span><span>${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span>${tick(right)}m</span><span>${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
   }
   const shortDisplay = matchMedia(
     "(min-width: 720px) and (max-height: 600px) and (min-aspect-ratio: 6/5)",
   );
   shortDisplay.addEventListener("change", render);
+  const mediumDisplay=matchMedia("(min-width: 720px) and (min-height: 601px) and (max-height: 900px) and (min-aspect-ratio: 6/5)");
+  mediumDisplay.addEventListener("change",render);
   let order = "count";
   const choices = document.querySelectorAll("[data-order]");
   for (const button of choices)
@@ -156,7 +102,7 @@
           a.name.localeCompare(b.name),
       );
     totals.innerHTML =
-      legendPage(rows, shortDisplay.matches ? 2 : 4, "activity-totals")
+      legendPage(rows, shortDisplay.matches ? 2 : mediumDisplay.matches ? 3 : 4, "activity-totals")
         .map(
           (row) => `<tr>
       <th scope="row" title="${esc(row.name)}"><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</th>
@@ -164,21 +110,8 @@
         )
         .join("") || '<tr><td colspan="3">Nenhum projeto cadastrado.</td></tr>';
     const interval = sample.bucket_seconds / 60;
-    const units = document.querySelectorAll(".activity-unit");
-    units[0].textContent = "por " + interval + " min";
-    units[1].textContent = "min por " + interval + " min";
-    plot(
-      byId("request-plot"),
-      rows,
-      "requests",
-      "Envios de testes por projeto",
-    );
-    plot(
-      byId("runtime-plot"),
-      rows,
-      "seconds",
-      "Minutos de execução por projeto",
-    );
+    document.querySelector('.activity-unit').textContent='por '+interval+' min';
+    plotCombined(byId('request-plot'),rows);
   }
   async function refresh() {
     if (document.hidden) return;

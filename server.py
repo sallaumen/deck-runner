@@ -1066,6 +1066,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "/assets/storage.js",
                 "/assets/icon.svg",
                 "/assets/pilot.png",
+                "/assets/station-atlas.webp",
+                "/assets/task-atlas.webp",
+                "/assets/station-pixel-atlas.webp",
+                "/assets/ChakraPetch-SemiBold.ttf",
+                "/assets/station-scene.webp",
+                "/assets/station-pilot.webp",
+                "/assets/Barlow-Regular.ttf",
+                "/assets/Barlow-Medium.ttf",
+                "/assets/Barlow-SemiBold.ttf",
+                "/assets/Barlow-Bold.ttf",
             ):
                 asset = assets / path.split("/")[-1]
                 mime = {
@@ -1074,8 +1084,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     ".svg": "image/svg+xml",
                     ".png": "image/png",
                     ".webp": "image/webp",
+                    ".ttf": "font/ttf",
                 }[asset.suffix]
-                return self.send(asset.read_bytes(), mime if asset.suffix in (".png", ".webp") else mime + "; charset=utf-8")
+                return self.send(asset.read_bytes(), mime if asset.suffix in (".png", ".webp", ".ttf") else mime + "; charset=utf-8")
             if path == "/api/activity":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
                 values = query.get("hours", ["6"])
