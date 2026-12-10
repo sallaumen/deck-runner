@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+from accelerator import track
+
 MAX_BYTES = 1024**3
 TIMEOUT = 3600
 DEVICE = "/dev/dri/renderD128"
@@ -51,45 +53,49 @@ def main():
     length = header.get("bytes")
     if type(length) is not int or not 0 < length <= MAX_BYTES:
         raise ValueError("video input must be between 1 byte and 1 GiB")
-    cache = Path.home() / ".cache" / "deck-runner" / "video"
-    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if shutil.disk_usage(cache).free < 2 * length + 2 * 1024**3:
-        raise ValueError("insufficient free space for video encode")
-    # Admission is separate from Whisper; VCN is the fixed-function video engine.
-    # Serialize encodes to bound CPU and video-engine pressure; uploads are private.
-    with (cache / ".vcn.lock").open("a+b") as lock:
-        # Drain upload before waiting, so a waiting client cannot block on its pipe.
-        with tempfile.TemporaryDirectory(prefix="job-", dir=cache) as tmp:
-            source, result = Path(tmp) / "source", Path(tmp) / "result.mp4"
-            with source.open("wb") as out:
-                while length:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError("video upload timed out")
-                    chunk = stream.read(min(length, 1 << 20))
-                    if not chunk:
-                        raise EOFError("incomplete video transfer")
-                    out.write(chunk)
-                    length -= len(chunk)
-            while True:
+    with track("vaapi", "video_h264", length) as receipt:
+        cache = Path.home() / ".cache" / "deck-runner" / "video"
+        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if shutil.disk_usage(cache).free < 2 * length + 2 * 1024**3:
+            raise ValueError("insufficient free space for video encode")
+        # Admission is separate from Whisper; VCN is the fixed-function video engine.
+        # Serialize encodes to bound CPU and video-engine pressure; uploads are private.
+        with (cache / ".vcn.lock").open("a+b") as lock:
+            # Drain upload before waiting, so a waiting client cannot block on its pipe.
+            with tempfile.TemporaryDirectory(prefix="job-", dir=cache) as tmp:
+                source, result = Path(tmp) / "source", Path(tmp) / "result.mp4"
+                with source.open("wb") as out:
+                    while length:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError("video upload timed out")
+                        chunk = stream.read(min(length, 1 << 20))
+                        if not chunk:
+                            raise EOFError("incomplete video transfer")
+                        out.write(chunk)
+                        length -= len(chunk)
+                receipt.phase("waiting")
+                while True:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        lease(stream, deadline)
+                receipt.phase("running")
+                process = subprocess.Popen(encode_args(source, result), stdout=subprocess.DEVNULL,
+                                           stdin=subprocess.DEVNULL, start_new_session=True)
                 try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    lease(stream, deadline)
-            process = subprocess.Popen(encode_args(source, result), stdout=subprocess.DEVNULL,
-                                       stdin=subprocess.DEVNULL, start_new_session=True)
-            try:
-                while process.poll() is None:
-                    lease(stream, deadline)
-                if process.returncode or not result.is_file() or result.stat().st_size == 0:
-                    raise RuntimeError(f"VA-API encode failed (exit {process.returncode})")
-                with result.open("rb") as encoded:
-                    shutil.copyfileobj(encoded, sys.stdout.buffer)
-                sys.stdout.buffer.flush()
-            finally:
-                if process.poll() is None:
-                    os.killpg(process.pid, signal.SIGKILL)
-                    process.wait()
+                    while process.poll() is None:
+                        lease(stream, deadline)
+                    if process.returncode or not result.is_file() or result.stat().st_size == 0:
+                        raise RuntimeError(f"VA-API encode failed (exit {process.returncode})")
+                    receipt.phase("returning", output_bytes=result.stat().st_size)
+                    with result.open("rb") as encoded:
+                        shutil.copyfileobj(encoded, sys.stdout.buffer)
+                    sys.stdout.buffer.flush()
+                finally:
+                    if process.poll() is None:
+                        os.killpg(process.pid, signal.SIGKILL)
+                        process.wait()
 
 
 if __name__ == "__main__":
