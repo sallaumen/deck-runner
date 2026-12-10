@@ -91,6 +91,9 @@ class HttpTest(unittest.TestCase):
             if url.endswith(".webp"):
                 self.assertEqual(headers["Content-Type"], "image/webp")
                 self.assertEqual(body[8:12], b"WEBP")
+        for url in ("/assets/dashboard.html", "/assets/missing.js", "/assets/../server.py",
+                    "/assets/web/icon.svg", "/assets/Icon.svg"):
+            self.assertEqual(self.request(url)[0], 404, url)
         self.assertEqual(
             self.request(headers={"Host": "not-the-station.invalid"})[0], 403
         )
@@ -315,6 +318,8 @@ class DisplayTest(unittest.TestCase):
                 self.assertEqual((home / ".local/share/applications/deck-runner.desktop").read_bytes(),
                                  (src / "deck-runner.desktop").read_bytes())
                 self.assertTrue((units / "deck-runner-close-display.service").is_file())
+                self.assertEqual(sorted(p.name for p in (root / "app/web").iterdir()),
+                                 sorted(p.name for p in (src / "web").iterdir()))
             entry.write_bytes(b"[Desktop Entry]\nExec=/home/deck/my-custom-command\n")
             installer.install()
             self.assertIn(b"my-custom-command", entry.read_bytes())
