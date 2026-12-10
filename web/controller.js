@@ -183,7 +183,7 @@
     target.focus();
   });
   document.addEventListener("click", (event) => {
-    const item = event.target.closest('a[href^="/logs/"], a[href^="/result/"]');
+    const item = event.target.closest('a[href^="/logs/"], a[href^="/result/"], button[data-log-id]');
     if (
       !item ||
       event.defaultPrevented ||
@@ -194,13 +194,14 @@
       event.altKey
     )
       return;
-    const isLog = item.pathname.startsWith("/logs/");
+    const url = item.dataset.logId ? new URL("/logs/" + encodeURIComponent(item.dataset.logId), location.href) : new URL(item.href);
+    const isLog = url.pathname.startsWith("/logs/");
     if (!isLog && !station) return;
     event.preventDefault();
     reading?.cancel.abort();
     reading = {
-      id: item.pathname.split("/").pop(),
-      href: item.href,
+      id: decodeURIComponent(url.pathname.split("/").pop()),
+      href: url.href,
       source: item,
       fromTrend: !!item.closest("#trend"),
       isLog,

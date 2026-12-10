@@ -43,3 +43,5 @@ A bancada tem chapas de metal escuras, luzes de estado, ícones pixel art e um o
 Nos tamanhos do Deck, **Fluxo** alterna o gráfico de ritmo por projeto com os três instrumentos globais da fila. O quadro mantém o mesmo espaço e os filtros não alteram a série global; **Ritmo** retorna ao comparativo de projetos.
 
 O mecanismo do trilho de processamento se move apenas com tarefas ativas observadas; os pacotes não avançam ficticiamente durante a espera. Abrir um diálogo, mudar o modo de efeitos ou redimensionar a tela encerra as transferências em andamento. Até três transferências simultâneas mantêm o custo previsível.
+
+O operador dá prioridade a falhas e limites reais dentro de uma atualização com múltiplos resultados; enquanto não há bloqueio mais urgente, o botão de sua mensagem abre o log exato da tarefa, inclusive fora do filtro atual.

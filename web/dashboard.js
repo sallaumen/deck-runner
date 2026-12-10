@@ -343,7 +343,10 @@ function renderPet(title,detail,tone){
   pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
   pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
-  byId('pet-action').title=speechDetail;byId('pet-action').setAttribute('aria-label','Operador: '+speechDetail);
+  const action=byId('pet-action');
+  if (event) action.dataset.logId=event.id; else delete action.dataset.logId;
+  action.title=speechDetail;
+  action.setAttribute('aria-label',(event?'Abrir log: ':'Operador: ')+speechDetail);
   if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const speech=pet.querySelector('.pet-speech');
     speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
@@ -360,6 +363,7 @@ function renderPet(title,detail,tone){
   petLastMessage=signature;
 }
 byId('pet-action').addEventListener('click',()=>{
+  if(byId('pet-action').dataset.logId)return; // the shared log reader handles this action
   if(!attentionAction.hidden)attentionAction.click();
   else {const tab=document.querySelector('[data-view=running]');tab.click();tab.focus();}
 });
@@ -1359,8 +1363,13 @@ function signalChanges(previous) {
   note.title = latest.meta.label;
   note.dataset.state = latest.state;
   if (!previous) { petEvent = null; return; }
-  const petTitle={queued:'Recebi um pacote',running:'Iniciei um teste',passed:'Teste concluído!',failed:'O teste falhou'}[latest.state]||'Atualização da tarefa';
-  petEvent={title:petTitle,state:latest.state,detail:latest.meta.project+' · '+packetKind(latest).label,until:Date.now()+8500};
+  // A simultaneous successful result must not hide the more actionable failure.
+  const petPriority = {failed:5, disk_limit:4, output_limit:4, timeout:4, interrupted:3, cancelled:2, passed:1};
+  const petJob = changed.reduce((best, job) => (petPriority[job.state] || 0) > (petPriority[best.state] || 0) ? job : best, latest);
+  const petTitle = {queued:'Recebi um pacote', running:'Iniciei um teste', passed:'Teste concluído!', failed:'O teste falhou',
+    timeout:'O tempo do teste acabou', disk_limit:'Teste interrompido por disco', output_limit:'O log atingiu seu limite',
+    interrupted:'Execução interrompida', cancelled:'Teste cancelado'}[petJob.state] || 'Atualização da tarefa';
+  petEvent = {id:petJob.id,title:petTitle,state:petJob.state,detail:petJob.meta.project+' · '+packetKind(petJob).label,until:Date.now()+8500};
   const strip=byId('station-attention');
   renderPet(byId('attention-title').textContent,byId('attention-detail').textContent,strip.dataset.tone);
   if (
