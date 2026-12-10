@@ -86,19 +86,25 @@ def memory(path):
     return total, available
 
 
-def gpu(drm=Path("/sys/class/drm")):
-    """AMD's real driver counters; prefer the boot GPU and ignore connectors."""
-    unknown = dict(gpu_percent=None, gpu_vram_used=None, gpu_vram_total=None,
-                   gpu_gtt_used=None, gpu_gtt_total=None)
+def amd_device(drm):
     try:
         cards = [p / "device" for p in drm.iterdir() if re.fullmatch(r"card[0-9]+", p.name)
                  and read_text(p / "device" / "vendor") == "0x1002"]
     except OSError:
-        return unknown
+        return None
     if not cards:
-        return unknown
+        return None
     cards.sort(key=lambda p: (read_text(p / "boot_vga") != "1", int(p.parent.name[4:])))
-    device = cards[0]
+    return cards[0]
+
+
+def gpu(drm=Path("/sys/class/drm")):
+    """AMD's real driver counters; prefer the boot GPU and ignore connectors."""
+    unknown = dict(gpu_percent=None, gpu_vram_used=None, gpu_vram_total=None,
+                   gpu_gtt_used=None, gpu_gtt_total=None)
+    device = amd_device(drm)
+    if device is None:
+        return unknown
     busy = integer(device / "gpu_busy_percent")
     result = dict(unknown, gpu_percent=busy if busy is not None and 0 <= busy <= 100 else None)
     for kind in ("vram", "gtt"):
@@ -107,6 +113,32 @@ def gpu(drm=Path("/sys/class/drm")):
         result["gpu_" + kind + "_total"] = total if total is not None and total > 0 else None
         result["gpu_" + kind + "_used"] = (used if used is not None and used >= 0
                                              and (total is None or used <= total) else None)
+    return result
+
+
+def accelerator_hardware(drm=Path("/sys/class/drm")):
+    """AMD video-engine counter plus labeled hardware measurements; no estimates."""
+    result = dict(vcn_percent=None, gpu_temperature_c=None, gpu_clock_mhz=None, amd_slow_ppt_w=None)
+    device = amd_device(drm)
+    if device is None:
+        return result
+    vcn = integer(device / "vcn_busy_percent")
+    if vcn is not None and 0 <= vcn <= 100:
+        result["vcn_percent"] = vcn
+    for h in sorted((device / "hwmon").glob("hwmon*")):
+        if read_text(h / "name") != "amdgpu":
+            continue
+        specs = (("temp", "edge", "input", "gpu_temperature_c", 1000, -40, 150),
+                 ("freq", "sclk", "input", "gpu_clock_mhz", 1000000, 0, 10000),
+                 ("power", "slowPPT", "average", "amd_slow_ppt_w", 1000000, 0, 500))
+        for prefix, label, kind, key, divisor, low, high in specs:
+            for field in h.glob(prefix + "*_label"):
+                if read_text(field) != label:
+                    continue
+                raw = integer(field.with_name(field.name.removesuffix("label") + kind))
+                if raw is not None and low <= raw/divisor <= high:
+                    result[key] = round(raw/divisor, 2)
+                    break
     return result
 
 
@@ -140,7 +172,7 @@ def sample(root, cpu=brief_cpu, meminfo=Path("/proc/meminfo"), supplies=Path("/s
         disk = None
     return dict(schema=SCHEMA, cpu_percent=cpu(), memory_total=total, memory_available=available,
                 disk_free=disk.free if disk else None, disk_total=disk.total if disk else None,
-                battery=battery(supplies), **gpu(drm))
+                battery=battery(supplies), **gpu(drm), **accelerator_hardware(drm))
 
 
 if __name__ == "__main__":
