@@ -725,9 +725,12 @@ def execute(job):
     try:
         with (folder / "output.log").open("wb", buffering=0) as log:
 
+            def remaining():
+                # Each preparation step: up to 2 minutes, never past the job's own limit.
+                return min(120, meta["timeout"] - (time.monotonic() - started))
+
             def command(argv):
-                remaining = min(120, meta["timeout"] - (time.monotonic() - started))
-                return prepare_command(argv, log, remaining)
+                return prepare_command(argv, log, remaining())
 
             repo.parent.mkdir(exist_ok=True)
             work.parent.mkdir(exist_ok=True)
@@ -783,7 +786,7 @@ def execute(job):
             image_id = (
                 subprocess.check_output(
                     ["podman", "image", "inspect", "--format", "{{.Id}}", image],
-                    timeout=10,
+                    timeout=remaining(),  # podman's storage lock is slow when jobs start together.
                 )
                 .decode()
                 .strip()
