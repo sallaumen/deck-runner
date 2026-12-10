@@ -2187,3 +2187,16 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 
 /* Terminal states that do not have a dedicated sprite still have distinct text. */
 .display[data-pet-art=ready] .pet-console:is([data-expression=cancelled],[data-expression=interrupted]) .pet-portrait { background-position:0 100%; }
+
+#weekly-open { display:grid; gap:2px; flex:none; min-height:0; padding:0 5px 0 0; text-align:left; background:transparent; border:0; border-right:1px solid #485b63; border-radius:0; }
+#weekly-open:focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+#weekly-dialog { width:min(34rem,calc(100% - 24px)); max-height:90dvh; padding:16px; color:var(--text); background:var(--plate); border:1px solid var(--edge); border-radius:6px; }
+#weekly-dialog[open] { display:grid; gap:8px; grid-template-rows:auto auto auto minmax(0,1fr) auto; }
+#weekly-dialog::backdrop { background:#071018cc; }
+#weekly-dialog h2 { font-size:18px; margin:0; }
+#weekly-dialog p { margin:0; color:var(--muted); font-size:13px; }
+#weekly-dialog .weekly-table { overflow:auto; min-height:0; }
+#weekly-dialog table { width:100%; border-collapse:collapse; font-size:12px; }
+#weekly-dialog th, #weekly-dialog td { padding:6px 4px; text-align:left; border-bottom:1px solid var(--edge); }
+#weekly-dialog td { text-align:right; }
+#weekly-back { justify-self:end; min-width:96px; }

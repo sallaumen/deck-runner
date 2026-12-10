@@ -1450,6 +1450,33 @@ setInterval(() => {
 
 // Daily receipt counts are global and come from the durable executor ledger.
 let weeklyRead = 0, weeklyPending = false;
+const weeklyOpen = byId('weekly-open'), weeklyDialog = byId('weekly-dialog');
+weeklyOpen.addEventListener('click', () => weeklyDialog.showModal());
+byId('weekly-back').addEventListener('click', () => weeklyDialog.close());
+weeklyDialog.addEventListener('close', () => weeklyOpen.focus({preventScroll:true}));
+const sumDays = values => values.reduce((sum, count) => sum + (count ?? 0), 0);
+function renderWeeklyDetails(counts, dates, total, active) {
+  const summary = active + ' dias ativos · ' + total + ' envios';
+  byId('weekly-description').textContent = summary + ' nos dias conhecidos; hoje ainda está em andamento.';
+  const recent = counts.slice(-8,-1), prior = counts.slice(-15,-8);
+  const complete = [...recent,...prior].every(count => count !== null);
+  const delta = sumDays(recent) - sumDays(prior), signed = (delta > 0 ? '+' : '') + delta;
+  byId('weekly-comparison').textContent = complete
+    ? 'Últimos 7 dias completos: ' + sumDays(recent) + ' envios · 7 anteriores: ' + sumDays(prior) + ' (' + signed + ')'
+    : 'Comparação de 7 dias indisponível: histórico incompleto.';
+  byId('weekly-summary').textContent = complete ? '7d: ' + sumDays(recent) + ' · ' + signed + ' vs. anterior' : summary;
+  weeklyOpen.title = summary + ' · Consultar períodos';
+  const rows = [];
+  for (let end=84; end>0; end-=7) {
+    const values=counts.slice(end-7,end), known=values.filter(count=>count!==null).length;
+    const row=document.createElement('tr'), period=document.createElement('th'), value=document.createElement('td');
+    period.scope='row'; period.textContent=dates[end-7]+' – '+dates[end-1];
+    value.textContent=known ? sumDays(values)+' envios'+(known<7||end===84?' · parcial':'') : 'Sem histórico';
+    row.append(period,value);rows.push(row);
+  }
+  byId('weekly-totals').replaceChildren(...rows);
+  weeklyOpen.disabled=false;
+}
 async function refreshWeekly() {
   if (document.hidden || weeklyPending || Date.now() - weeklyRead < 60000) return;
   weeklyPending = true;
@@ -1459,12 +1486,15 @@ async function refreshWeekly() {
     if (!response.ok) throw Error();
     const {start, first, days} = await response.json();
     const date = new Date(start + 'T12:00:00Z');
-    const cells = [];
+    const cells = [], counts = [], dates = [];
     const formatter = new Intl.DateTimeFormat('pt-BR', {weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
+    const shortDate = new Intl.DateTimeFormat('pt-BR', {day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'UTC'});
     let total = 0, active = 0;
     for (let i = 0; i < 84; i++) {
       const day = date.toISOString().slice(0,10);
       const count = first && day >= first ? (days[day] || 0) : null;
+      counts.push(count);
+      dates.push(shortDate.format(date));
       const cell = document.createElement('i');
       cell.className = 'weekly-cell';
       cell.dataset.level = count === null ? 'unknown' : String(count === 0 ? 0 : count < 25 ? 1 : count < 75 ? 2 : count < 125 ? 3 : 4);
@@ -1476,9 +1506,11 @@ async function refreshWeekly() {
       date.setUTCDate(date.getUTCDate() + 1);
     }
     byId('weekly-days').replaceChildren(...cells);
-    byId('weekly-summary').textContent = first ? active + ' dias ativos · ' + total + ' envios' : 'Sem histórico disponível';
+    renderWeeklyDetails(counts, dates, total, active);
+    if (!first) byId('weekly-summary').textContent='Sem histórico disponível';
   } catch {
     byId('weekly-summary').textContent = byId('weekly-days').childElementCount ? 'Histórico · sem sinal' : 'Histórico indisponível';
+    if (!weeklyOpen.disabled) byId('weekly-description').textContent='Sem conexão · última leitura preservada.';
   } finally {
     weeklyPending = false;
   }

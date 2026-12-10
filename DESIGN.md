@@ -45,3 +45,5 @@ Nos tamanhos do Deck, **Fluxo** alterna o gráfico de ritmo por projeto com os t
 O mecanismo do trilho de processamento se move apenas com tarefas ativas observadas; os pacotes não avançam ficticiamente durante a espera. Abrir um diálogo, mudar o modo de efeitos ou redimensionar a tela encerra as transferências em andamento. Até três transferências simultâneas mantêm o custo previsível.
 
 O operador dá prioridade a falhas e limites reais dentro de uma atualização com múltiplos resultados; enquanto não há bloqueio mais urgente, o botão de sua mensagem abre o log exato da tarefa, inclusive fora do filtro atual.
+
+A fita de 12 semanas abre o detalhamento de cada período pelo toque ou controle. A comparação usa os últimos sete dias UTC completos contra os sete anteriores; não compara um dia em andamento nem inventa históricos anteriores ao primeiro recibo.
