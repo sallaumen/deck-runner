@@ -47,3 +47,5 @@ O mecanismo do trilho de processamento se move apenas com tarefas ativas observa
 O operador dá prioridade a falhas e limites reais dentro de uma atualização com múltiplos resultados; enquanto não há bloqueio mais urgente, o botão de sua mensagem abre o log exato da tarefa, inclusive fora do filtro atual.
 
 A fita de 12 semanas abre o detalhamento de cada período pelo toque ou controle. A comparação usa os últimos sete dias UTC completos contra os sete anteriores; não compara um dia em andamento nem inventa históricos anteriores ao primeiro recibo.
+
+A central de aceleradores mantém os mesmos tipos e chapas industriais da estação, com a cor de cada motor reservada para leitura e atividade real. A navegação retorna à estação na mesma origem.
