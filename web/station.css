@@ -2168,3 +2168,19 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
   .combined-figure .flow-card .flow-scale { display:none; }
   .combined-figure #flow-period { font-size:9px; }
 }
+
+/* Only the processing rail's undercarriage moves, while the real parcels
+   retain their stations. A queued parcel advances on a reported admission. */
+.display .running-rail { position:relative; }
+.display .running-rail::before {
+  content:""; position:absolute; left:0; right:-16px; bottom:0; height:3px;
+  background:repeating-linear-gradient(90deg,#675a43 0 4px,#c2ac78 4px 7px,#2c393b 7px 16px);
+  opacity:.55; pointer-events:none;
+}
+:root[data-effects=arcade] .display:not(:has(dialog[open])) .running-rail[data-moving=true][data-stale=false]::before {
+  animation:processing-treads 1.6s linear infinite;
+}
+@keyframes processing-treads { to { transform:translateX(-16px); } }
+@media (prefers-reduced-motion:reduce) {
+  :root[data-effects=arcade] .display .running-rail[data-moving=true]::before { animation:none!important; }
+}

@@ -29,6 +29,9 @@
     for(const ghost of document.querySelectorAll(".dispatch-ghost")){
       ghost.getAnimations().forEach(a=>a.cancel());ghost.remove();
     }
+    for (const node of document.querySelectorAll("#pet-console .pet-speech, #pet-console .pet-portrait"))
+      for (const animation of node.getAnimations())
+        if (["pet-speech", "pet-gesture"].includes(animation.id)) animation.cancel();
     for(const target of document.querySelectorAll("[data-dispatch-touched]")){
       target.getAnimations().filter(a=>a.id==="dispatch-settle").forEach(a=>a.cancel());
       delete target.dataset.dispatchTouched;
@@ -38,7 +41,8 @@
     if(!scene?.moves.length||!permitted())return;
     const moving = document.getElementById("dispatch-effects");
     if(!moving)return;
-    for(const [index,move] of scene.moves.entries()){
+    const remaining = Math.max(0, 3 - moving.childElementCount);
+    for(const [index,move] of scene.moves.slice(0, remaining).entries()){
       const selector=move.kind==="admit"?"#running-packs [data-package]":"#trend [data-result-id]";
       const target=[...document.querySelectorAll(selector)].find(e=>(e.dataset.package||e.dataset.resultId)===move.id);
       if(!target)continue;
@@ -68,6 +72,10 @@
   window.dispatchMotion={plan,prepare,play,stop};
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
   document.addEventListener("station-resync",stop);
-  new MutationObserver(()=>{if(!permitted())stop();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-effects"]});
+  const guard = new MutationObserver(()=>{if(!permitted())stop();});
+  guard.observe(document.documentElement,{attributes:true,attributeFilter:["data-effects"]});
+  for (const dialog of document.querySelectorAll("dialog"))
+    guard.observe(dialog,{attributes:true,attributeFilter:["open"]});
+  window.addEventListener("resize", stop);
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",()=>{if(!permitted())stop();});
 })();
