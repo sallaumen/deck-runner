@@ -345,7 +345,9 @@ function renderPet(title,detail,tone){
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   byId('pet-action').title=speechDetail;byId('pet-action').setAttribute('aria-label','Operador: '+speechDetail);
   if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    pet.querySelector('.pet-speech').animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:330,easing:'ease-out'});
+    const speech=pet.querySelector('.pet-speech');
+    speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
+    speech.animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{id:'pet-speech',duration:330,easing:'ease-out'});
     const pose=pet.dataset.expression,head=pet.querySelector('.pet-portrait');
     head.getAnimations().filter(a=>a.id==='pet-gesture').forEach(a=>a.cancel());
     const frames=pose==='passed'?

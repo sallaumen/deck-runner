@@ -116,6 +116,14 @@ test(
       const stride = () =>
         pilot.evaluate((el) => getComputedStyle(el).animationName);
       assert.equal(await stride(), "operator-stride");
+      const tread = () => page.locator("#running-packs").evaluate(el => getComputedStyle(el, "::before").animationName);
+      assert.equal(await tread(), "processing-treads");
+      await page.locator("#edit-limits").click();
+      assert.equal(await tread(), "none");
+      assert.equal(await page.locator(".dispatch-ghost").count(),0);
+      await page.keyboard.press("Escape");
+      assert.equal(await tread(), "processing-treads");
+      await page.locator("#switch").focus();
       assert.equal(await page.evaluate(() => window.flights), 1);
       assert.equal(
         await page.locator("#running .job-title").getAttribute("href"),
@@ -130,6 +138,7 @@ test(
       assert.equal(await page.evaluate(() => window.flights), 1);
       await update([job(1, "passed", -3), job(2, "passed")]);
       assert.equal(await stride(), "none");
+      assert.equal(await tread(), "none");
       assert.equal(await page.evaluate(() => window.flights), 2);
       assert.ok(await result.isHidden());
       assert.equal(await page.locator("#fx-verdict").textContent(), "Passou!");
@@ -194,6 +203,7 @@ test(
       const beforeReduced = await page.evaluate(() => window.flights);
       await update([...jobs, active]);
       assert.equal(await stride(), "none");
+      assert.equal(await tread(), "none");
       assert.equal(await page.evaluate(() => window.flights), beforeReduced);
       await update(
         jobs.map((j) =>
