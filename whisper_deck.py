@@ -3,16 +3,11 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
-import shlex
-import shutil
 import signal
-import subprocess
 import sys
-import tempfile
 
-from settings import host, ssh_options
+from media_transport import transfer
 
 
 def main():
@@ -40,41 +35,17 @@ def main():
         parser.error("token alignment requires -nfa")
     if args.mc is not None and not -1 <= args.mc <= 4096:
         parser.error("context must be between -1 and 4096 tokens")
-    worker = Path(__file__).with_name("whisper_station.py").read_text()
-    # Only the installed worker program crosses the shell boundary. Request
-    # length, audio bytes and results travel over stdin/stdout.
-    command = ["ssh", "-T", *ssh_options(), host(), "python3 -c " + shlex.quote(worker)]
-    destination = Path(str(args.of) + ".json")
-    with args.f.open("rb") as audio:
-        length = os.fstat(audio.fileno()).st_size
-        if not length:
-            raise ValueError("empty audio source")
-        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stage:
-            staging = Path(stage.name)
-            try:
-                process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stage)
-                try:
-                    header = {"bytes": length, "quiet": args.np, "suppress": args.sns,
-                              "split": args.sow, "length": args.ml,
-                              "no_flash": args.nfa, "dtw": args.dtw,
-                              "max_context": args.mc, "full_json": args.ojf}
-                    process.stdin.write((json.dumps(header) + "\n").encode("ascii"))
-                    shutil.copyfileobj(audio, process.stdin)
-                    process.stdin.flush()
-                    # Closing this pipe while waiting tells the worker to cancel.
-                    if process.wait():
-                        raise RuntimeError("station transcription failed")
-                finally:
-                    process.stdin.close()
-                    if process.poll() is None:
-                        process.terminate()
-                        process.wait()
-                with staging.open() as received:
-                    if not isinstance(json.load(received).get("transcription"), list):
-                        raise ValueError("incomplete station result")
-                os.replace(staging, destination)
-            finally:
-                staging.unlink(missing_ok=True)
+    header = {"quiet": args.np, "suppress": args.sns, "split": args.sow,
+              "length": args.ml, "no_flash": args.nfa, "dtw": args.dtw,
+              "max_context": args.mc, "full_json": args.ojf}
+    transfer("whisper_station.py", args.f, Path(str(args.of) + ".json"), header,
+             validate, max_bytes=30 * 60 * 32000 + 4096)
+
+
+def validate(path):
+    with path.open() as received:
+        if not isinstance(json.load(received).get("transcription"), list):
+            raise ValueError("incomplete station result")
 
 
 def cancel(_signal, _frame):
@@ -85,5 +56,5 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, cancel)
     try:
         main()
-    except (OSError, ValueError, RuntimeError) as error:
+    except (OSError, EOFError, ValueError, RuntimeError) as error:
         sys.exit(str(error))
