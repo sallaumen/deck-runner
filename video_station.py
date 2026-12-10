@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from accelerator import track
+from accelerator import track, wait_for_headroom
 
 MAX_BYTES = 1024**3
 TIMEOUT = 3600
@@ -73,13 +73,14 @@ def main():
                             raise EOFError("incomplete video transfer")
                         out.write(chunk)
                         length -= len(chunk)
-                receipt.phase("waiting")
+                receipt.phase("waiting", waiting_reason="engine")
                 while True:
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         break
                     except BlockingIOError:
                         lease(stream, deadline)
+                wait_for_headroom(receipt, lambda: lease(stream, deadline), deadline)
                 receipt.phase("running")
                 process = subprocess.Popen(encode_args(source, result), stdout=subprocess.DEVNULL,
                                            stdin=subprocess.DEVNULL, start_new_session=True)

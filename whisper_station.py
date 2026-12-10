@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-from accelerator import track
+from accelerator import track, wait_for_headroom
 
 
 def cancel(_signal, _frame):
@@ -86,8 +86,9 @@ def main():
             # Keep stdin open as a lease, release the inference group when it closes.
             deadline = time.monotonic() + 3600
             with (cache / ".gpu.lock").open("a+b") as lock:
-                receipt.phase("waiting")
+                receipt.phase("waiting", waiting_reason="engine")
                 acquire_gpu(lock, stream, deadline)
+                wait_for_headroom(receipt, lambda: check_lease(stream, .2), deadline)
                 receipt.phase("running")
                 process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                            start_new_session=True)
