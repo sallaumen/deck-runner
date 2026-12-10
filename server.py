@@ -1047,7 +1047,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # Any static asset shipped in web/. A basename-only pattern
             # rules out paths and HTML; font and sprite names may use hyphens.
             name = path.removeprefix("/assets/")
-            if (path.startswith("/assets/") and re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*\.(?:css|js|svg|png|webp|ttf)", name)
+            if (path.startswith("/assets/") and re.fullmatch(r"[a-z][a-z0-9-]*\.(?:css|js|svg|png|webp|ttf)", name)
                     and (assets / name).is_file()):
                 asset = assets / name
                 mime = {

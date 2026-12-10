@@ -1676,10 +1676,10 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 
 /* V6: type and motion are part of the machinery, not decorations.
  * Barlow is distributed locally under OFL 1.1. System fallback remains. */
-@font-face{font-family:Barlow;src:url("/assets/Barlow-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:Barlow;src:url("/assets/Barlow-Medium.ttf") format("truetype");font-style:normal;font-weight:500;font-display:swap}
-@font-face{font-family:Barlow;src:url("/assets/Barlow-SemiBold.ttf") format("truetype");font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:Barlow;src:url("/assets/Barlow-Bold.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:Barlow;src:url("/assets/barlow-regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url("/assets/barlow-medium.ttf") format("truetype");font-style:normal;font-weight:500;font-display:swap}
+@font-face{font-family:Barlow;src:url("/assets/barlow-semibold.ttf") format("truetype");font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:Barlow;src:url("/assets/barlow-bold.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
 :root{--sans:Barlow,"Avenir Next","Segoe UI",system-ui,sans-serif;font-family:var(--sans)}
 .display[data-art=ready]{font-family:var(--sans);--station-text:#f0eee6;--station-subtle:#b1bbbd}
 .display .brand{font-size:22px;letter-spacing:.015em;font-weight:600}
@@ -1806,7 +1806,7 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 
 /* V7 / Dispatch deck. Project identity and job type are distinct signals.
  * Queue position is an arrival rank, not a promise of global FIFO admission. */
-@font-face{font-family:"Chakra Petch";src:url("/assets/ChakraPetch-SemiBold.ttf") format("truetype");font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:"Chakra Petch";src:url("/assets/chakrapetch-semibold.ttf") format("truetype");font-style:normal;font-weight:600;font-display:swap}
 .display .headline #summary{font-family:"Chakra Petch",var(--sans);font-weight:600;font-size:clamp(23px,2.9vw,39px);letter-spacing:.025em;line-height:1.1;width:51%;max-width:51%;text-shadow:0 1px 2px #090f12}
 .display .notice-slot,.display .bay-caption{width:51%;max-width:51%}
 .display .headline #summary-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}
@@ -2041,3 +2041,23 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
   .display #work-space .job .task-detail{line-height:1.1;height:15px;min-height:0;overflow:hidden}
   .display #work-space .job .task-detail code{font-size:10px;line-height:1.1;padding:1px 4px}
 }
+
+/* V9 / event choreography. The actual cargo card travels between its real
+ * source and destination; only a bounded number of transitions animate. */
+#dispatch-effects{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+.display[data-pixel-art=ready] .dispatch-ghost{position:fixed!important;display:block!important;margin:0!important;max-width:none!important;min-width:0!important;flex:none!important;overflow:hidden;border:1px solid var(--pack-ink,#9cd7ca)!important;box-shadow:0 4px 9px #060f14,0 0 8px color-mix(in srgb,var(--pack-ink,#9cd7ca) 50%,transparent)!important;background:#243434!important;will-change:transform,opacity}
+.dispatch-ghost .packet-code{position:absolute;bottom:2px;left:2px;line-height:1;padding:1px 2px;border-radius:1px;font-size:9px}
+.display[data-pixel-art=ready] .dispatch-ghost[data-transfer=finish][data-result=passed]{border-color:#b4f1bf!important;box-shadow:0 0 12px #9de7b080!important}
+.display[data-pixel-art=ready] .dispatch-ghost[data-transfer=finish]:not([data-result=passed]){border-color:#f4a897!important}
+.display[data-pet-art=ready] .pet-portrait{background-image:url("/assets/pet-expressions.webp");background-size:400% 200%;background-position:0 0;image-rendering:pixelated;filter:none;animation:none!important}
+.display[data-pet-art=ready] .pet-console[data-expression=queued] .pet-portrait{background-position:66.6667% 0}
+.display[data-pet-art=ready] .pet-console[data-expression=running] .pet-portrait,.display[data-pet-art=ready] .pet-console[data-expression=focused] .pet-portrait{background-position:100% 0}
+.display[data-pet-art=ready] .pet-console[data-expression=warning] .pet-portrait{background-position:0 100%}
+.display[data-pet-art=ready] .pet-console:is([data-expression=critical],[data-expression=failed],[data-expression=timeout],[data-expression=disk_limit],[data-expression=output_limit]) .pet-portrait{background-position:33.3333% 100%}
+.display[data-pet-art=ready] .pet-console[data-expression=passed] .pet-portrait{background-position:100% 100%}
+:root[data-effects=arcade] .display[data-pet-art=ready] .pet-console[data-expression=idle] .pet-portrait{animation:pet-blink 6s steps(1,end) infinite!important}
+@keyframes pet-blink{0%,91%,95%,100%{background-position:0 0}92%,94%{background-position:33.3333% 0}}
+:root[data-effects=arcade] .display[data-pet-art=ready] .pet-console:is([data-tone=warning],[data-tone=critical]) .pet-signal{animation:operator-alert 2.7s ease-in-out infinite}
+@keyframes operator-alert{0%,100%{opacity:.6}50%{opacity:1;box-shadow:0 0 8px var(--pet-ink)}}
+@media(max-height:680px){.dispatch-ghost .packet-code{font-size:7px}}
+@media(prefers-reduced-motion:reduce){:root[data-effects] .display[data-pet-art=ready] .pet-portrait,:root[data-effects] .display[data-pet-art=ready] .pet-signal{animation:none!important}}

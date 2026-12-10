@@ -335,6 +335,7 @@
 
   function resetEffects() {
     clearFlight();
+    window.dispatchMotion?.stop();
     auditioning = false;
     for (const node of Array.from(scenes.keys())) dismiss(node);
     for (const [row, timer] of launched) {
@@ -616,9 +617,13 @@
         }
     }
     const result = mainResult(jobs);
-    if (result && display) presentResults(jobs);
+    // The pixel HUD delivers real transitions through its rail and pet.
+    // Keep score/history, but do not cover the small screen with old popups.
+    const pixelHUD=display&&document.body.dataset.pixelArt==="ready";
+    if(result&&pixelHUD)showResult(result,jobs.filter(j=>Object.hasOwn(verdicts,j.state)),false);
+    else if(result&&display)presentResults(jobs);
     const started = jobs.filter((job) => job.state === "running");
-    if (started.length && display && !(result && reduced.matches))
+    if (started.length && display && !pixelHUD && !(result && reduced.matches))
       showLaunch(started[0], started);
     if (!reduced.matches && jobs.some((job) => job.state === "queued")) {
       const tab = document.querySelector('[data-view="waiting"]');

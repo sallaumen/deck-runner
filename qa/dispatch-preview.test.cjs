@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const source=fs.readFileSync('web/dashboard.js','utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../web/dashboard.js'),'utf8');
 const code=source.slice(source.indexOf('function packetKind('),source.indexOf('function projectDot('));
 const context=vm.createContext({});
 vm.runInContext(code,context);

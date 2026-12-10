@@ -333,18 +333,27 @@ attentionAction.addEventListener('click',()=>{
   else if(action==='controls'){if(display)byId('switch').click();else byId('pause').focus();}
   else if(action==='limits')byId('edit-limits').click();
 });
-let petEvent=null,petLastMessage='';
+let petEvent=null,petLastMessage='',dispatchScene=null;
 function renderPet(title,detail,tone){
   const pet=byId('pet-console');
   const event=petEvent&&Date.now()<petEvent.until&&['normal','idle'].includes(tone)?petEvent:null;
   const speechTitle=event?.title||({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title);
   const speechDetail=event?.detail||detail||title;
   const signature=speechTitle+'|'+speechDetail+'|'+tone;
+  pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
   pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   byId('pet-action').title=speechDetail;byId('pet-action').setAttribute('aria-label','Operador: '+speechDetail);
   if(petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    pet.querySelector('.pet-speech').animate([{opacity:.65,transform:'translateX(5px)'},{opacity:1,transform:'none'}],{duration:330,easing:'ease-out'});
+    pet.querySelector('.pet-speech').animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:330,easing:'ease-out'});
+    const pose=pet.dataset.expression,head=pet.querySelector('.pet-portrait');
+    head.getAnimations().filter(a=>a.id==='pet-gesture').forEach(a=>a.cancel());
+    const frames=pose==='passed'?
+      [{transform:'none'},{transform:'translateY(-6px) scale(1.08)',offset:.35},{transform:'translateY(1px) scale(.97)',offset:.72},{transform:'none'}]:
+      ['failed','warning','critical'].includes(pose)?
+      [{transform:'none'},{transform:'rotate(-5deg)',offset:.25},{transform:'rotate(4deg)',offset:.55},{transform:'none'}]:
+      [{transform:'none'},{transform:'translateY(-2px) rotate(-3deg)',offset:.45},{transform:'none'}];
+    head.animate(frames,{id:'pet-gesture',duration:550,easing:'cubic-bezier(.18,.75,.3,1)'});
   }
   petLastMessage=signature;
 }
@@ -634,6 +643,7 @@ function highlightOutput(previous) {
 Promise.all(['station-atlas.webp','station-scene.webp','station-pilot.webp'].map(src=>new Promise((resolve,reject)=>{
   const asset=new Image();asset.onload=resolve;asset.onerror=reject;asset.src='/assets/'+src;
 }))).then(()=>document.body.dataset.art='ready').catch(()=>{});
+const petAtlas=new Image();petAtlas.onload=()=>document.body.dataset.petArt='ready';petAtlas.src='/assets/pet-expressions.webp';
 const pixelAtlas=new Image();pixelAtlas.onload=()=>document.body.dataset.pixelArt='ready';pixelAtlas.src='/assets/station-pixel-atlas.webp';
 const packetAtlas=new Image();packetAtlas.onload=()=>document.body.dataset.packetArt='ready';packetAtlas.src='/assets/task-atlas.webp';
 const projectGlyphs={
@@ -858,7 +868,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
     for(const cell of target.querySelectorAll('[data-package]')){
       const old=previous.get(cell.dataset.package),next=cell.getBoundingClientRect();
       if(old){const dx=old.left-next.left;if(Math.abs(dx)>1)cell.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:430,easing:'cubic-bezier(.2,.7,.2,1)'});}
-      else cell.animate([{opacity:0,transform:'translateX(14px)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'});
+      else if(!dispatchScene?.transfers.has(cell.dataset.package))cell.animate([{opacity:0,transform:'translateX(18px) scale(.92)'},{opacity:1,transform:'translateX(-2px) scale(1.03)',offset:.72},{opacity:1,transform:'none'}],{duration:500,easing:'cubic-bezier(.2,.7,.2,1)'});
     }
   }
 }
@@ -1206,10 +1216,12 @@ async function refresh() {
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
     recordFlow(incoming, !previous || previous.instance !== incoming.instance);
+    dispatchScene=window.dispatchMotion?.prepare(previous,incoming,display)||null;
     data = incoming;
     lastRead = Date.now() / 1000;
     offline = false;
     render();
+    window.dispatchMotion?.play(dispatchScene);dispatchScene=null;
     void refreshHardware();
     void refreshAccelerators();
     highlightOutput(previous);
@@ -1341,7 +1353,7 @@ function signalChanges(previous) {
   note.dataset.state = latest.state;
   if (!previous) return;
   const petTitle={queued:'Recebi um pacote',running:'Iniciei um teste',passed:'Teste concluído!',failed:'O teste falhou'}[latest.state]||'Atualização da tarefa';
-  petEvent={title:petTitle,detail:latest.meta.project+' · '+packetKind(latest).label,until:Date.now()+8500};
+  petEvent={title:petTitle,state:latest.state,detail:latest.meta.project+' · '+packetKind(latest).label,until:Date.now()+8500};
   const strip=byId('station-attention');
   renderPet(byId('attention-title').textContent,byId('attention-detail').textContent,strip.dataset.tone);
   if (

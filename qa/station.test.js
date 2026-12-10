@@ -79,9 +79,9 @@ test(
           innerWidth,
           document.querySelector("footer").getBoundingClientRect().bottom,
         ]);
-      await page.locator("#request-plot polyline").first().waitFor();
+      await page.locator("#request-plot polyline:not([stroke-dasharray])").first().waitFor();
       assert.equal(await page.locator("#activity-totals tr").count(), 4);
-      assert.equal(await page.locator("#runtime-plot polyline").count(), 4);
+      assert.equal(await page.locator("#request-plot polyline[stroke-dasharray]").count(), 4);
       await page
         .getByRole("button", { name: "Ordenar por tempo de execução" })
         .click();
@@ -91,13 +91,13 @@ test(
       );
       await page.getByRole("button", { name: "Ordenar por envios" }).click();
       const firstColor = await page
-        .locator("#request-plot polyline")
+        .locator("#request-plot polyline:not([stroke-dasharray])")
         .first()
         .getAttribute("stroke");
       assert.equal(
         firstColor,
         await page
-          .locator("#runtime-plot polyline")
+          .locator("#request-plot polyline[stroke-dasharray]")
           .first()
           .getAttribute("stroke"),
       );
@@ -117,7 +117,7 @@ test(
       assert.equal(await page.locator("#activity-totals tr").count(), 0);
       await page.unroute("**/api/activity?hours=6");
       await period.selectOption("24");
-      await page.locator("#request-plot polyline").first().waitFor();
+      await page.locator("#request-plot polyline:not([stroke-dasharray])").first().waitFor();
       const adjust = page.getByRole("button", { name: "Ajustar vagas" });
       const apply = page.getByRole("button", { name: "Aplicar", exact: true });
       await adjust.click();
@@ -228,7 +228,7 @@ test(
         .getByText("atlas", { exact: true })
         .waitFor();
       assert.equal(await page.locator("#activity-totals tr").count(), 1);
-      assert.equal(await page.locator("#request-plot polyline").count(), 1);
+      assert.equal(await page.locator("#request-plot polyline:not([stroke-dasharray])").count(), 1);
       await page
         .getByRole("button", { name: "Adicionar projeto", exact: true })
         .click();
