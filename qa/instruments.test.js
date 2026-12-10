@@ -27,6 +27,11 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.route("**/api/accelerators?hours=6", route=>route.fulfill({json:{active:acceleratorActive}}));
     await page.route("**/api/activity?hours=*", route => route.fulfill({json:history}));
     await page.route("**/api/status", route => shown ? route.fulfill({json:{...shown, observed_at:Date.now()/1000}}) : route.abort());
+    const observe = async () => {
+      await page.evaluate(()=>fromStream());
+      await page.waitForFunction(expected => expected === null ? offline :
+        data && !offline && Object.entries(expected).every(([key,value]) => key === 'observed_at' || JSON.stringify(data[key]) === JSON.stringify(value)), shown);
+    };
     const first = '2026-11-25', today = '2026-12-10', start = '2026-09-18';
     const days = {'2026-11-26':4,'2026-12-03':9,'2026-12-09':5,'2026-12-10':100};
     await page.route('**/api/weekly', route => route.fulfill({json:{today,start,first,days}}));
@@ -57,7 +62,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
     assert.equal(await page.locator("#flow-running").innerText(), "0");
     shown={...shown,cpu_percent:96};
-    await page.evaluate(()=>refresh());
+    await observe();
     assert.equal(await page.locator('body').getAttribute('data-scene'),'pressure');
     assert.equal(await page.locator('#station-load').textContent(),'Carga alta');
     assert.equal(await page.locator('.bay-load-lamps .lit').count(),0);
@@ -65,7 +70,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator('#summary-name').textContent(),'Carga elevada');
     assert.equal(await page.locator('.idle-dock').count(),0);
     shown={...shown,cpu_percent:base.cpu_percent};
-    await page.evaluate(()=>refresh());
+    await observe();
 
     assert.equal(await page.locator("#gpu").innerText(), "12%");
     assert.match(await page.locator('[data-series="queued"] .flow-peak').getAttribute("d"), /^M.*L/);
@@ -76,15 +81,15 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
     const waiting = Array.from({length:76}, (_,i)=>({...job,id:"queued-"+i,state:"queued",started:null,created:now-40-i}));
     shown = {...shown, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
-    await page.evaluate(() => refresh());
+    await observe();
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
     const name = job.meta.project;
     shown.appearance = {[name]:{icon:'robot'}};
-    await page.evaluate(() => refresh());
+    await observe();
     assert.equal(await page.locator('#running-packs .packet-project').first().getAttribute('data-icon'),'robot');
     shown.appearance = {[name]:{icon:'cargo'}};
-    await page.evaluate(() => refresh());
+    await observe();
     assert.equal(await page.locator('#running-packs .packet-project').first().getAttribute('data-icon'),'cargo');
     assert.equal(await page.locator(`#projects [data-project-select="${name}"] .project-emblem`).getAttribute('data-icon'),'cargo');
     const parcels = await page.locator("#waiting-packs .rail-pack.loaded").count();
@@ -132,17 +137,17 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
       }
     }
     shown = {...base, instance:"qa", gpu_percent:null, cpu_percent:null, jobs:[job], reason:"", disk_free:base.disk_admit-1};
-    await page.evaluate(() => refresh());
+    await observe();
     assert.equal(await page.locator("#gpu").innerText(), "—");
     assert.equal(await page.locator("#cpu").innerText(), "—");
     assert.match(await page.locator("#bottleneck").innerText(), /Disco/);
     assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "critical");
     assert.equal(await page.locator('body').getAttribute('data-scene'),'blocked');
     shown = {...shown, paused:true};
-    await page.evaluate(() => refresh());
+    await observe();
     assert.equal(await page.locator("#station-load").textContent(), "Pausado");
     shown = null;
-    await page.evaluate(() => refresh());
+    await observe();
     assert.equal(await page.locator("#station-load").textContent(), "Sem sinal");
     assert.equal(await page.locator("#waiting-packs").getAttribute("data-stale"),"true");
     assert.equal(await page.locator("#flow-queued").innerText(), "—");
