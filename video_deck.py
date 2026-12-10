@@ -4,16 +4,13 @@
 import argparse
 import json
 import math
-import os
 from pathlib import Path
-import shlex
 import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 
-from settings import host, ssh_options
+from media_transport import transfer
 from video_station import MAX_BYTES, TIMEOUT
 
 
@@ -44,35 +41,8 @@ def transcode(source, destination):
         raise ValueError("source and destination must differ")
     if not shutil.which("ffprobe"):
         raise ValueError("ffprobe is required to validate the returned MP4")
-    worker = Path(__file__).with_name("video_station.py").read_text()
-    command = ["ssh", "-T", *ssh_options(), host(), "python3 -c " + shlex.quote(worker)]
-    with source.open("rb") as video:
-        length = os.fstat(video.fileno()).st_size
-        if not 0 < length <= MAX_BYTES:
-            raise ValueError("video input must be between 1 byte and 1 GiB")
-        with tempfile.NamedTemporaryFile(dir=destination.parent, suffix=".mp4", delete=False) as stage:
-            staging = Path(stage.name)
-            try:
-                process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stage)
-                try:
-                    process.stdin.write((json.dumps({"bytes": length}) + "\n").encode("ascii"))
-                    shutil.copyfileobj(video, process.stdin)
-                    process.stdin.flush()
-                    if process.wait(timeout=TIMEOUT + 30):
-                        raise RuntimeError("station video encode failed")
-                finally:
-                    process.stdin.close()
-                    if process.poll() is None:
-                        process.terminate()
-                        try:
-                            process.wait(timeout=5)
-                        except subprocess.TimeoutExpired:
-                            process.kill()
-                            process.wait()
-                validate(staging)
-                os.replace(staging, destination)
-            finally:
-                staging.unlink(missing_ok=True)
+    transfer("video_station.py", source, destination, {}, validate,
+             max_bytes=MAX_BYTES, timeout=TIMEOUT + 30, suffix=".mp4")
 
 
 def main():
@@ -87,5 +57,5 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, cancel)
     try:
         main()
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+    except (OSError, EOFError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(str(error))
