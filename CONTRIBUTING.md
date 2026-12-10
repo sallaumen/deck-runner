@@ -23,4 +23,11 @@ npm test --prefix qa
 
 A suíte Python cobre concorrência, pausa, cancelamento, recursos, integridade do snapshot, cadastros, origem das ações e compatibilidade de URLs. A suíte de interface usa um WebKit headless, um único contexto e dados fictícios. O CI executa esses testes no Linux. Uma primeira instalação de WebKit no Linux pode exigir `npx playwright install --with-deps webkit`.
 
+Com o próprio repositório cadastrado no Deck pelo perfil Python (`deck-runner add PASTA_PRINCIPAL --profile python`), envie a suíte Python pela fila e relate a contagem do recibo. A suíte de interface continua no Mac ou no CI, porque a imagem do perfil Python não tem Node nem WebKit.
+
+```sh
+deck-runner submit --repo . --agent "AGENTE · TAREFA" --label "Suíte Python" -- python3 -m unittest discover -v
+deck-runner wait ID --summary
+```
+
 Para mudanças no transporte, valide também em um Mac e um Deck: instale, execute `doctor`, envie um teste e acompanhe-o após reconectar o túnel. Mudanças na inicialização gráfica precisam de inspeção no Plasma. Guarde recibos locais e capturas de instalações reais fora do repositório público.

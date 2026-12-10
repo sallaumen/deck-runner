@@ -3,6 +3,8 @@ import http.client
 import importlib.util
 import io
 import json
+import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -46,6 +48,28 @@ class HttpTest(unittest.TestCase):
             r = c.getresponse()
             return r.status, dict(r.getheaders()), r.read()
 
+    def test_accelerator_console_and_api_are_read_only_and_host_checked(self):
+        from accelerator import Receipt
+        receipt = Receipt("vulkan", "whisper_alignment", 123, server.ROOT / "accelerators")
+        receipt.phase("running")
+        receipt.phase("returning", output_bytes=51)
+        receipt.finish()
+        code, _, raw = self.request("/api/accelerators?hours=6")
+        self.assertEqual(code, 200)
+        data = json.loads(raw)
+        self.assertEqual(data["recent"][0]["output_bytes"], 51)
+        self.assertEqual(data["recent"][0]["state"], "passed")
+        self.assertNotIn("pid", data["recent"][0])
+        self.assertEqual(self.request("/api/accelerators?hours=7")[0], 400)
+        self.assertEqual(self.request("/api/accelerators?hours=6&hours=24")[0], 400)
+        self.assertEqual(self.request("/api/accelerators", headers={"Host": "elsewhere.invalid"})[0], 403)
+        code, _, raw = self.request("/api/hardware-history?hours=1")
+        self.assertEqual(code, 200)
+        self.assertEqual(len(json.loads(raw)["series"]["gpu_percent"]["mean"]), 60)
+        self.assertEqual(self.request("/api/hardware-history?hours=2")[0], 400)
+        for url in ("/accelerators", "/assets/accelerators.js", "/assets/accelerators.css"):
+            self.assertEqual(self.request(url)[0], 200)
+
     def test_assets_and_status_are_served_only_on_expected_host(self):
         for url in [
             "/",
@@ -69,6 +93,9 @@ class HttpTest(unittest.TestCase):
             if url.endswith(".webp"):
                 self.assertEqual(headers["Content-Type"], "image/webp")
                 self.assertEqual(body[8:12], b"WEBP")
+        for url in ("/assets/dashboard.html", "/assets/missing.js", "/assets/../server.py",
+                    "/assets/web/icon.svg", "/assets/Icon.svg"):
+            self.assertEqual(self.request(url)[0], 404, url)
         self.assertEqual(
             self.request(headers={"Host": "not-the-station.invalid"})[0], 403
         )
@@ -83,10 +110,16 @@ class HttpTest(unittest.TestCase):
                           ('{"project":"private-project"}', state, 2 if state == "passed" else None))
         with patch.object(server, "status", side_effect=AssertionError("full history read")), \
                 patch.object(server, "tail_log", side_effect=AssertionError("log read")):
-            code, headers, raw = self.request("/api/telemetry")
+            with patch.object(server.telemetry, "gpu", return_value=dict(
+                    gpu_percent=37, gpu_vram_used=256, gpu_vram_total=1024,
+                    gpu_gtt_used=None, gpu_gtt_total=None)):
+                code, headers, raw = self.request("/api/telemetry")
         data = json.loads(raw)
         self.assertEqual((code, headers["Cache-Control"], data["instance"]), (200, "no-store", "bench"))
         self.assertEqual(data["schema"], "deck-runner.telemetry.v1")
+        self.assertEqual(data["gpu_percent"], 37)
+        self.assertEqual(data["gpu_vram_total"], 1024)
+        self.assertIsNone(data["gpu_gtt_used"])
         self.assertEqual(data["runner"], dict(alive=False, paused=True, slots=5, running=1, queued=2))
         self.assertEqual((data["disk_admit"], data["disk_reserve"]), (server.storage.ADMIT_AT, server.storage.RESERVE))
         self.assertLess(len(raw), 2048)
@@ -101,6 +134,9 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(view["bucket_seconds"], seconds)
             self.assertEqual(view["end"] - view["start"], 24 * seconds)
             self.assertEqual(view["projects"], [])
+            self.assertEqual(set(view["queue"]), {"arrivals", "started", "finished", "queued",
+                             "running", "queued_peak", "running_peak"})
+            self.assertTrue(all(values == [0] * 24 for values in view["queue"].values()))
         for query in ["?hours=0", "?hours=", "?hours=6&hours=24"]:
             self.assertEqual(self.request("/api/activity" + query)[0], 400)
 
@@ -143,6 +179,16 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(self.request(route, "POST", form, headers)[0], 303)
             self.assertIs(json.loads(self.request("/api/status")[2])["paused"], flag)
 
+    def test_malformed_posts_get_an_answer_instead_of_a_dropped_connection(self):
+        headers = {"Origin": f"http://127.0.0.1:{self.http.server_port}"}
+        form = urllib.parse.urlencode({"token": server.TOKEN})
+        self.assertEqual(self.request("/pause", "POST", form, {**headers, "Content-Length": "abc"})[0], 400)
+        self.assertEqual(self.request("/pause", "POST", b"token=\xff", headers)[0], 400)
+        for job in ("not-a-job", "0" * 12):
+            code, _, body = self.request("/cancel/" + job, "POST", form, headers)
+            self.assertEqual(code, 404, body)
+        self.assertIs(json.loads(self.request("/api/status")[2])["paused"], False)
+
     def test_close_only_stops_display_and_requires_same_origin_and_token(self):
         headers = {"Origin": f"http://127.0.0.1:{self.http.server_port}"}
         form = urllib.parse.urlencode({"token": server.TOKEN})
@@ -174,6 +220,22 @@ class HttpTest(unittest.TestCase):
         for value in ["", "-F", "with space", "ssh://host"]:
             with self.assertRaises(ValueError):
                 settings.valid_host(value)
+
+
+class TunnelTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("ssh"), "OpenSSH client not installed")
+    def test_tunnel_recovers_from_a_socket_left_by_a_crashed_master(self):
+        spec = importlib.util.spec_from_file_location(
+            "install_mac", Path(__file__).resolve().parent / "scripts/install-mac.py")
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        stale = Path(self.enterContext(tempfile.TemporaryDirectory())) / "link"
+        with socket.socket(socket.AF_UNIX) as orphan:
+            orphan.bind(str(stale))  # Closed without unlinking, like a killed master.
+        argv = [("ControlPath=" + str(stale)) if arg.startswith("ControlPath=") else arg
+                for arg in installer.tunnel("deck@host.invalid", None)["ProgramArguments"]]
+        subprocess.run(argv, capture_output=True, timeout=30)
+        self.assertFalse(stale.exists())
 
 
 class RemotePlayTest(unittest.TestCase):
@@ -284,6 +346,8 @@ class DisplayTest(unittest.TestCase):
                 self.assertEqual((home / ".local/share/applications/deck-runner.desktop").read_bytes(),
                                  (src / "deck-runner.desktop").read_bytes())
                 self.assertTrue((units / "deck-runner-close-display.service").is_file())
+                self.assertEqual(sorted(p.name for p in (root / "app/web").iterdir()),
+                                 sorted(p.name for p in (src / "web").iterdir()))
             entry.write_bytes(b"[Desktop Entry]\nExec=/home/deck/my-custom-command\n")
             installer.install()
             self.assertIn(b"my-custom-command", entry.read_bytes())

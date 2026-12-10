@@ -3,6 +3,9 @@
 
 from collections import Counter
 import activity
+import accelerator
+import accelerator_activity
+import hardware_history
 import live
 import storage
 import telemetry
@@ -50,15 +53,6 @@ ROOT = Path(
 )
 GIB = storage.GIB
 IMAGE = "localhost/deck-runner:mix"
-TERMINAL = (
-    "passed",
-    "failed",
-    "cancelled",
-    "interrupted",
-    "timeout",
-    "output_limit",
-    "disk_limit",
-)
 TOKEN = secrets.token_urlsafe(32)
 MAX_SLOTS = 32
 REMOTE_PLAY_PORT = 27036
@@ -273,10 +267,7 @@ def jobrow(job):
 
 
 def available_memory():
-    for line in Path("/proc/meminfo").read_text().splitlines():
-        if line.startswith("MemAvailable:"):
-            return int(line.split()[1]) * 1024
-    return 0
+    return accelerator.available_memory() or 0
 
 
 _cpu = None  # busy ticks, total ticks, percentage and time of the last reading
@@ -325,10 +316,8 @@ def capacity_bytes(active, pool_mib, available=None):
 
 def admission_plan(c, active, queue, slots, project_slots):
     """One decision for claim and status. Keep FIFO within each project."""
-    pool = pool_budget(slots)
+    pool = pool_budget(slots)  # Already within the kernel ceiling.
     kernel = kernel_pool_budget()
-    if kernel is not None:
-        pool = min(pool, kernel)
     hard_pool = pool if kernel is None else kernel
     available = available_memory()
     nominal = capacity_bytes(active, pool, available)
@@ -503,6 +492,8 @@ def status():
         alive=alive,
         available_memory=available_memory(),
         cpu_percent=cpu_usage(),
+        **telemetry.gpu(),
+        **telemetry.accelerator_hardware(),
         cpu_count=os.cpu_count(),
         disk_free=shutil.disk_usage(ROOT).free,
         disk_reserve=storage.RESERVE,
@@ -951,7 +942,8 @@ def cleanup():
         work = ROOT / "worktrees" / row["id"]
         if age > 86400 and work.exists():
             storage.remove_checkout(ROOT, row["id"], json.loads(row["meta"])["project"])
-        if age > 7 * 86400:
+        # Rows are kept forever; the folder marks a job whose files are still on disk.
+        if age > 7 * 86400 and (ROOT / "jobs" / row["id"]).exists():
             shutil.rmtree(ROOT / "jobs" / row["id"], ignore_errors=True)
             subprocess.run(
                 ["git", "-C", str(repo), "update-ref", "-d", "refs/jobs/" + row["id"]],
@@ -1052,32 +1044,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         try:
             assets = Path(__file__).parent / "web"
-            if path in (
-                "/assets/dashboard.css",
-                "/assets/dashboard.js",
-                "/assets/motion.js",
-                "/assets/motion.css",
-                "/assets/station.css",
-                "/assets/gantry.webp",
-                "/assets/cargo.webp",
-                "/assets/controller.js",
-                "/assets/activity.js",
-                "/assets/limits.js",
-                "/assets/storage.js",
-                "/assets/icon.svg",
-                "/assets/pilot.png",
-                "/assets/station-atlas.webp",
-                "/assets/task-atlas.webp",
-                "/assets/station-pixel-atlas.webp",
-                "/assets/ChakraPetch-SemiBold.ttf",
-                "/assets/station-scene.webp",
-                "/assets/station-pilot.webp",
-                "/assets/Barlow-Regular.ttf",
-                "/assets/Barlow-Medium.ttf",
-                "/assets/Barlow-SemiBold.ttf",
-                "/assets/Barlow-Bold.ttf",
-            ):
-                asset = assets / path.split("/")[-1]
+            # Any static asset shipped in web/. A basename-only pattern
+            # rules out paths and HTML; font and sprite names may use hyphens.
+            name = path.removeprefix("/assets/")
+            if (path.startswith("/assets/") and re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*\.(?:css|js|svg|png|webp|ttf)", name)
+                    and (assets / name).is_file()):
+                asset = assets / name
                 mime = {
                     ".css": "text/css",
                     ".js": "application/javascript",
@@ -1093,6 +1065,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if len(values) != 1 or values[0] not in tuple(map(str, activity.PERIODS)):
                     return self.send("Unsupported period", code=400)
                 return self.send(json.dumps(self.activity(int(values[0]))), "application/json")
+            if path == "/api/hardware-history":
+                values = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True).get("hours", ["1"])
+                if len(values) != 1 or values[0] not in ("1", "6", "24", "168"):
+                    return self.send("Unsupported period", code=400)
+                try:
+                    history = getattr(self.server, "hardware_history", None) or hardware_history.History(ROOT / "hardware-history.sqlite")
+                    return self.send(json.dumps(history.snapshot(int(values[0])), allow_nan=False), "application/json")
+                except (OSError, sqlite3.Error):
+                    return self.send("History unavailable", code=503)
+            if path == "/api/accelerators":
+                values = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True).get("hours", ["24"])
+                if len(values) != 1 or values[0] not in ("6", "24", "168"):
+                    return self.send("Unsupported period", code=400)
+                return self.send(json.dumps(accelerator_activity.snapshot(ROOT / "accelerators", int(values[0])), allow_nan=False), "application/json")
             if path == "/api/events":
                 return self.server.changes.stream(self)
             if path == "/api/storage":
@@ -1120,6 +1106,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(
                     json.dumps(row, indent=2, ensure_ascii=False), "application/json"
                 )
+            if path == "/accelerators":
+                return self.send((assets / "accelerators.html").read_text())
             if path != "/":
                 return self.send("Not found", code=404)
             page = (assets / "dashboard.html").read_text().replace("__TOKEN__", TOKEN)
@@ -1132,10 +1120,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "Origin"
         ) != "http://" + self.headers.get("Host", ""):
             return self.send("Forbidden", code=403)
-        size = int(self.headers.get("Content-Length", "0"))
-        if not 0 < size < 4096:
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size < 4096:
+                raise ValueError
+            form = urllib.parse.parse_qs(self.rfile.read(size).decode())
+        except ValueError:  # Also a body that is not UTF-8.
             return self.send("Invalid request", code=400)
-        form = urllib.parse.parse_qs(self.rfile.read(size).decode())
         if not secrets.compare_digest(form.get("token", [""])[0], TOKEN):
             return self.send("Invalid token; reload the page", code=403)
         if self.path == "/storage/clean":
@@ -1164,7 +1155,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send("Display unavailable", code=503)
             return self.send("", code=204)
         elif self.path.startswith("/cancel/"):
-            cancel(self.path.removeprefix("/cancel/"))
+            try:
+                cancel(self.path.removeprefix("/cancel/"))
+            except ValueError as e:
+                return self.send(str(e), code=404)
         else:
             return self.send("Not found", code=404)
         self.send_response(303)
@@ -1215,6 +1209,11 @@ def serve():
                 threading.Thread(target=redirect.serve_forever, daemon=True).start()
             except OSError as err:
                 print(f"Old bookmarks unavailable: {err}", file=sys.stderr)
+        try:
+            httpd.hardware_history = hardware_history.History(ROOT / "hardware-history.sqlite")
+            threading.Thread(target=httpd.hardware_history.collect, args=(station_telemetry, threading.Event()), daemon=True).start()
+        except (OSError, sqlite3.Error) as error:
+            print(f"Hardware history unavailable: {error.__class__.__name__}", file=sys.stderr)
         httpd.inventory = storage.Inventory(ROOT, db)
         httpd.changes = live.Changes()
         threading.Thread(target=httpd.changes.observe, args=(db,), daemon=True).start()

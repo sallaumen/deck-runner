@@ -1,7 +1,7 @@
 [Unit]
 Description=Steam Deck test containers
 [Slice]
-CPUQuota=600%
+CPUQuota=700%
 CPUWeight=50
 MemoryMax=80%
 MemorySwapMax=0

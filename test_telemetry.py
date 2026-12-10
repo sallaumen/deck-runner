@@ -62,3 +62,49 @@ class SensorsTest(unittest.TestCase):
                 patch.object(telemetry.time, "sleep"):
             self.assertEqual(telemetry.brief_cpu(), 30)
             self.assertIsNone(telemetry.brief_cpu())
+
+    def card(self, number, **fields):
+        device = self.root / ("card" + str(number)) / "device"
+        device.mkdir(parents=True)
+        for name, value in fields.items():
+            (device / name).write_text(str(value))
+        return device
+
+    def test_gpu_reports_real_zero_and_shared_memory_counters(self):
+        self.card(0, vendor="0x1002", boot_vga=1, gpu_busy_percent=0,
+                  mem_info_vram_used=256, mem_info_vram_total=1024,
+                  mem_info_gtt_used=512, mem_info_gtt_total=4096)
+        self.assertEqual(telemetry.gpu(self.root), dict(
+            gpu_percent=0, gpu_vram_used=256, gpu_vram_total=1024,
+            gpu_gtt_used=512, gpu_gtt_total=4096))
+
+    def test_gpu_ignores_connectors_and_prefers_boot_amd_card(self):
+        self.card(0, vendor="0x8086", boot_vga=1, gpu_busy_percent=99)
+        self.card(1, vendor="0x1002", boot_vga=0, gpu_busy_percent=80)
+        primary = self.card(2, vendor="0x1002", boot_vga=1, gpu_busy_percent=32,
+                            mem_info_vram_total=1024, mem_info_vram_used=2000)
+        self.card("2-DP-1", vendor="0x1002", boot_vga=1, gpu_busy_percent=100)
+        self.assertEqual(telemetry.gpu(self.root)["gpu_percent"], 32)
+        self.assertIsNone(telemetry.gpu(self.root)["gpu_vram_used"])
+        (primary / "gpu_busy_percent").write_text("101")
+        self.assertIsNone(telemetry.gpu(self.root)["gpu_percent"])
+
+    def test_missing_gpu_is_unknown_not_idle(self):
+        self.assertTrue(all(value is None for value in telemetry.gpu(self.root).values()))
+        self.card(0, vendor="0x1002", gpu_busy_percent="unavailable")
+        self.assertIsNone(telemetry.gpu(self.root)["gpu_percent"])
+
+    def test_vcn_temperature_clock_and_labeled_power_are_separate(self):
+        device = self.card(0, vendor="0x1002", boot_vga=1, vcn_busy_percent=72)
+        h = device / "hwmon" / "hwmon6"
+        h.mkdir(parents=True)
+        for k, v in dict(name="amdgpu", temp1_label="edge", temp1_input=64000,
+                         freq1_label="sclk", freq1_input=200000000,
+                         power1_label="slowPPT", power1_average=12350000).items():
+            (h / k).write_text(str(v))
+        self.assertEqual(telemetry.accelerator_hardware(self.root), dict(
+            vcn_percent=72, gpu_temperature_c=64, gpu_clock_mhz=200, amd_slow_ppt_w=12.35))
+        (device / "vcn_busy_percent").write_text("101")
+        self.assertIsNone(telemetry.accelerator_hardware(self.root)["vcn_percent"])
+        (h / "power1_label").write_text("different sensor")
+        self.assertIsNone(telemetry.accelerator_hardware(self.root)["amd_slow_ppt_w"])

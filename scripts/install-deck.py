@@ -47,6 +47,9 @@ def install():
         APP / f: SRC / f
         for f in [
             "activity.py",
+            "accelerator.py",
+            "accelerator_activity.py",
+            "hardware_history.py",
             "live.py",
             "storage.py",
             "telemetry.py",
@@ -61,8 +64,9 @@ def install():
     }
     files.update(
         {
-            APP / "web" / f: SRC / "web" / f
-            for f in ["icon.svg", "dashboard.css", "dashboard.js", "controller.js", "activity.js", "limits.js", "storage.js", "motion.js", "motion.css", "station.css", "gantry.webp", "cargo.webp", "pilot.png", "dashboard.html"]
+            APP / "web" / f.name: f
+            for f in sorted((SRC / "web").iterdir())
+            if f.is_file() and not f.name.startswith(".")
         }
     )
     files.update(

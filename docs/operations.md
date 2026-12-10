@@ -88,7 +88,7 @@ Abra **Testes no disco** para consultar o uso por projeto e a margem para novos 
 |---|---|
 | Concorrência | De 1 a 32 no total. O limite por projeto pode ir até o total. Padrão inicial de 5 e 3. |
 | RAM | 1,25 / 2,5 / 5 GiB por tarefa. A reserva conjunta parte de 7,5 GiB e cresce com as vagas, limitada a 512 MiB abaixo do teto dos containers. O grupo pode usar até 80% da RAM física. A fila também desconta as reservas pendentes e preserva 1,5 GiB disponíveis para o sistema. |
-| CPU | Até 3 CPUs lógicas por tarefa e 6 para o conjunto. O cgroup tem peso 50 (abaixo do padrão 100), permitindo que o kernel ceda CPU a outros grupos concorrentes; o teto deixa duas CPUs lógicas fora da quota de testes no Deck. O JSON de status informa a quota efetiva quando o kernel a expõe. **CPU em uso**, no painel e em `deck-runner status`, é a parcela ocupada de todos os núcleos do Deck entre duas leituras, incluindo o que roda fora dos testes |
+| CPU | Até 3 CPUs lógicas por tarefa e 7 para o conjunto. O cgroup tem peso 50 (abaixo do padrão 100), permitindo que o kernel ceda CPU a outros grupos concorrentes; o teto deixa uma CPU lógica fora da quota de testes no Deck. O JSON de status informa a quota efetiva quando o kernel a expõe. **CPU em uso**, no painel e em `deck-runner status`, é a parcela ocupada de todos os núcleos do Deck entre duas leituras, incluindo o que roda fora dos testes |
 | Disco | Reserva de 10 GiB. Abaixo de 15 GiB, novos envios são recusados e a fila aguarda espaço. A 12 GiB, envios e execuções em andamento são interrompidos para dar margem ao sistema |
 | Retenção | Worktrees por 24 horas, logs e referências das tarefas por 7 dias. O histórico de resultados continua em SQLite |
 
@@ -104,7 +104,7 @@ Para fechar só o painel pelo terminal do Deck, use `systemctl --user start deck
 
 ## Monitorar a estação com a tela apagada
 
-Um monitor no Mac pode ler `GET /api/telemetry` pelo túnel existente. O campo `schema` vale `deck-runner.telemetry.v1`. O JSON traz a utilização agregada da CPU, RAM disponível e total, espaço livre e total do volume da fila e as reservas de admissão do executor. O objeto `runner` informa se o executor responde, se a fila está pausada, vagas e quantidades em execução e em espera. A rota é de leitura, tem tamanho independente do histórico e funciona com o Steam fechado.
+Um monitor no Mac pode ler `GET /api/telemetry` pelo túnel existente. O campo `schema` vale `deck-runner.telemetry.v1`. O JSON traz a utilização agregada da CPU, uso e memória reportados pela GPU AMD, RAM disponível e total, espaço livre e total do volume da fila e as reservas de admissão do executor. O objeto `runner` informa se o executor responde, se a fila está pausada, vagas e quantidades em execução e em espera. A rota é de leitura, tem tamanho independente do histórico e funciona com o Steam fechado.
 
 `battery.percent` vai de 0 a 100. `status` pode ser `charging`, `discharging`, `full`, `idle` ou `unknown`. `external_power` informa separadamente se há alimentação externa. Um Deck pode estar na tomada com a carga em espera. Quando o hardware fornece medidas compatíveis, `minutes` estima o tempo até carregar ou descarregar pelo consumo atual. Sensores indisponíveis retornam `null`. Quantidades de memória e disco estão em bytes.
 
@@ -113,3 +113,20 @@ curl --max-time 3 -fsS http://127.0.0.1:4040/api/telemetry
 ```
 
 Se o Deck suspender ou perder a rede, o cliente deve marcar a leitura como indisponível até receber uma nova resposta. Apagar apenas a tela permite continuar acompanhando as métricas.
+
+
+### Contrato de métricas para o painel
+
+Os endpoints `GET /api/status` e `GET /api/telemetry` incluem `gpu_percent` (0–100), `gpu_vram_used`, `gpu_vram_total`, `gpu_gtt_used` e `gpu_gtt_total` (bytes). São leituras do dispositivo AMD primário em `/sys/class/drm/card*/device`, não estimativas derivadas da CPU. Leituras indisponíveis ou inválidas são `null`, nunca zero. VRAM e GTT são categorias do driver (memória compartilhada no Deck); não some esses totais à RAM física.
+
+O endpoint `GET /api/activity?hours=6` ou `?hours=24` mantém as séries por projeto e acrescenta `queue`, com 24 valores em cada série:
+
+| Campo | Significado por intervalo |
+|---|---|
+| `arrivals` | Tarefas recebidas |
+| `started` | Tarefas promovidas para execução |
+| `finished` | Tarefas encerradas, inclusive canceladas antes do início |
+| `queued`, `running` | Quantidade imediatamente antes do final do intervalo |
+| `queued_peak`, `running_peak` | Pico simultâneo dentro do intervalo |
+
+Os limites de tempo são `start`, `end` (Unix seconds) e `bucket_seconds` (900 ou 3600). A série inclui toda a fila da estação, não apenas os últimos 100 resultados nem apenas projetos ainda cadastrados. As transições simultâneas são agrupadas, evitando picos fictícios. Acompanhe a fila instantânea com `/api/telemetry` (contagens em `runner`) ou `/api/status`, e o histórico com `/api/activity`.

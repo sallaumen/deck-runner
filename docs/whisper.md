@@ -41,3 +41,6 @@ A partir deste repositório, use um diretório de saída que já exista. O nome 
 ```
 
 Para selecionar o Deck em uma execução do Beatgrid, indique o caminho absoluto de `whisper_deck.py` em `BEATGRID_WHISPER_EXECUTABLE` e o arquivo de modelo local correspondente em `BEATGRID_WHISPER_MODEL`. Para voltar ao Mac, use o executável `whisper-cli` local. A transcrição estima o que foi cantado e quando. Uma revisão humana das frases é necessária antes de tratá-las como letra confirmada.
+
+
+O adaptador também aceita a combinação de alinhamento do Beatgrid: `-nfa -dtw large.v3.turbo -mc 0 -ojf`. O JSON completo conserva os tokens e seus tempos, sem convertê-los para transcrições simples. Uma trava por estação serializa a inferência Vulkan para evitar que vários modelos disputem simultaneamente a memória compartilhada; os clientes aguardam sem iniciar outro modelo e podem desconectar.
