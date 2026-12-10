@@ -57,6 +57,10 @@ Path(sys.argv[-1]).write_bytes(b"gpu result")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.destination.read_bytes(), b"gpu result")
         self.assertEqual(self.destination.stat().st_mode & 0o777, 0o600)
+        receipts = list((self.home / ".local/share/deck-runner/accelerators").glob("*.json"))
+        self.assertEqual(len(receipts), 1)
+        row = json.loads(receipts[0].read_text())
+        self.assertEqual((row["engine"], row["state"], row["output_bytes"]), ("vaapi", "passed", len(b"gpu result")))
         self.assert_clean()
 
     def test_gpu_failure_preserves_previous_output(self):
