@@ -48,7 +48,8 @@ def main():
     signal.signal(signal.SIGHUP, cancel)
     signal.signal(signal.SIGTERM, cancel)
     deadline = time.monotonic() + TIMEOUT
-    stream = sys.stdin.buffer
+    # Unbuffered: bytes held in a Python buffer would be invisible to the select() lease.
+    stream = sys.stdin.buffer.raw
     header = json.loads(stream.readline(512))
     length = header.get("bytes")
     if type(length) is not int or not 0 < length <= MAX_BYTES:

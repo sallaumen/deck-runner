@@ -90,6 +90,22 @@ Path(sys.argv[-1]).write_bytes(b"gpu result")
         self.assertFalse(self.destination.exists())
         self.assert_clean()
 
+    def test_bytes_beyond_the_declared_video_are_rejected(self):
+        # Sent in one write, so the extra byte arrives together with the video.
+        self.fake("ffmpeg", "import time\ntime.sleep(5)")
+        video = b"video fixture"
+        worker = subprocess.Popen([sys.executable, str(ROOT / "video_station.py")], env=self.env,
+                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.addCleanup(worker.stderr.close)
+        self.addCleanup(worker.stdin.close)
+        worker.stdin.write(json.dumps({"bytes": len(video)}).encode() + b"\n" + video + b"!")
+        worker.stdin.flush()
+        try:
+            self.assertNotEqual(worker.wait(timeout=8), 0)
+        finally:
+            worker.kill()
+        self.assertIn(b"unexpected data after video upload", worker.stderr.read())
+
     def test_waiting_encode_disconnect_does_not_start_second_process(self):
         import fcntl
 

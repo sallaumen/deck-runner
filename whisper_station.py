@@ -19,8 +19,10 @@ def cancel(_signal, _frame):
 
 
 def check_lease(stream, wait):
-    if select.select([stream], [], [], wait)[0] and not os.read(stream.fileno(), 1):
-        raise InterruptedError("transcription client disconnected")
+    if select.select([stream], [], [], wait)[0]:
+        if not os.read(stream.fileno(), 1):
+            raise InterruptedError("transcription client disconnected")
+        raise ValueError("unexpected data after audio upload")
 
 
 def acquire_gpu(lock, stream, deadline):
@@ -42,7 +44,8 @@ def main():
     model = cache / "ggml-large-v3-turbo-q5_0.bin"
     if not model.is_file():
         raise FileNotFoundError("multilingual model missing on station")
-    stream = sys.stdin.buffer
+    # Unbuffered: bytes held in a Python buffer would be invisible to the select() lease.
+    stream = sys.stdin.buffer.raw
     header = json.loads(stream.readline(512))
     length = header["bytes"]
     if type(length) is not int or length <= 0:

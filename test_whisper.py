@@ -75,6 +75,22 @@ class WhisperStationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(Path(str(self.output) + ".json").read_text())["transcription"][0]["tokens"][0]["t_dtw"], 42)
 
+    def test_bytes_beyond_the_declared_audio_are_rejected(self):
+        # Sent in one write, so the extra byte arrives together with the audio.
+        self.fake_whisper("time.sleep(5)\n")
+        audio = b"private-audio-123"
+        worker = subprocess.Popen([sys.executable, str(ROOT / "whisper_station.py")], env=self.env,
+                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.addCleanup(worker.stderr.close)
+        self.addCleanup(worker.stdin.close)
+        worker.stdin.write(json.dumps({"bytes": len(audio)}).encode() + b"\n" + audio + b"!")
+        worker.stdin.flush()
+        try:
+            self.assertNotEqual(worker.wait(timeout=8), 0)
+        finally:
+            worker.kill()
+        self.assertIn(b"unexpected data after audio upload", worker.stderr.read())
+
     def test_waiting_gpu_request_disconnect_does_not_start_second_model(self):
         import fcntl
         mark = self.home / "second-started"
