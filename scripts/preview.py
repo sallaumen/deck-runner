@@ -2,6 +2,7 @@
 """Preview the station on loopback with fictional, in-memory jobs. Requires no Deck."""
 
 import argparse
+from datetime import datetime, timezone, timedelta
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -78,6 +79,9 @@ def sample(state):
         available_memory=int(7.4 * 1024**3),
         cpu_percent=37,
         cpu_count=8,
+        gpu_percent=12,
+        memory_total=16 * 1024**3,
+        disk_total=256 * 1024**3,
         disk_free=84 * 1024**3,
         disk_reserve=10 * 1024**3, disk_admit=15 * 1024**3,
         instance="preview",
@@ -98,6 +102,15 @@ class Preview(Handler):
                     started = created + 4
                     jobs.append((name, created, started, started + 20 + 17 * i, "passed"))
         return summarize(hours, now, projects, jobs)
+
+    def weekly(self):
+        today = datetime.now(timezone.utc).date()
+        start = today - timedelta(days=83)
+        counts = {}
+        for job in self.server.sample["jobs"]:
+            day = datetime.fromtimestamp(job["created"], timezone.utc).date().isoformat()
+            counts[day] = counts.get(day, 0) + 1
+        return dict(today=today.isoformat(), start=start.isoformat(), first=min(counts, default=None), days=counts)
 
     def do_GET(self):
         if not self.valid_host():
@@ -138,6 +151,12 @@ class Preview(Handler):
                 json.dumps(dict(state="idle", report=report, outcome=None)),
                 "application/json",
             )
+        if path == "/api/accelerators":
+            return self.send(json.dumps(dict(active=[], recent=[], engines=[], observed_at=time.time())), "application/json")
+        if path == "/api/hardware-history":
+            return self.send("Histórico indisponível nesta prévia.", code=503)
+        if path == "/api/telemetry":
+            return self.send(json.dumps({k: self.server.sample[k] for k in ("instance", "gpu_percent", "memory_total", "disk_total")}), "application/json")
         if path == "/api/status":
             return self.send(json.dumps({**self.server.sample, "observed_at": time.time()}), "application/json")
         if path.startswith(("/logs/", "/result/")):

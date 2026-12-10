@@ -39,8 +39,8 @@ test(
         window.handoffs = 0;
         const animate = Element.prototype.animate;
         Element.prototype.animate = function (frames, options) {
-          if (options?.id === "bay-flight") window.flights++;
-          if (options?.id === "crew-continues") window.handoffs++;
+          if (options?.id === "dispatch-flight") window.flights++;
+          if (options?.id === "dispatch-flight" && this.dataset.transfer === "finish") window.handoffs++;
           return animate.call(this, frames, options);
         };
         window.mediaStarts = 0;
@@ -82,6 +82,7 @@ test(
       );
       await page.goto(origin + "/?screen=1&station=1");
       await page.locator("#connection.online").waitFor();
+      await page.waitForFunction(() => document.body.dataset.pixelArt === "ready");
       const result = page.locator("#fx-result"),
         launch = page.locator("#fx-launch");
       const update = async (next) => {
@@ -107,23 +108,17 @@ test(
       await page.locator("#switch").focus();
       await update([jobs[0], job(2, "queued")]);
       await update([jobs[0], job(2, "running")]);
-      await launch.waitFor();
-      assert.equal(
-        await launch.locator("#fx-launch-name").innerText(),
-        "estudio",
-      );
+      assert.ok(await launch.isHidden());
       assert.equal(await page.locator("#used-count").innerText(), "1");
-      assert.equal(
-        await page.locator("#fx-launch-task").innerText(),
-        jobs[1].meta.label,
-      );
+      assert.equal(await page.locator("#running-packs [data-package]").count(), 1);
+      assert.match(await page.locator("#pet-title").innerText(), /Iniciei/);
       const pilot = page.locator(".bay-runner .fx-pilot");
       const stride = () =>
         pilot.evaluate((el) => getComputedStyle(el).animationName);
-      assert.equal(await stride(), "working-stride");
+      assert.equal(await stride(), "operator-stride");
       assert.equal(await page.evaluate(() => window.flights), 1);
       assert.equal(
-        await page.locator(".crew-line").getAttribute("href"),
+        await page.locator("#running .job-title").getAttribute("href"),
         "/logs/" + jobs[1].id,
       );
       await update([
@@ -136,36 +131,20 @@ test(
       await update([job(1, "passed", -3), job(2, "passed")]);
       assert.equal(await stride(), "none");
       assert.equal(await page.evaluate(() => window.flights), 2);
-      await result.waitFor();
-      assert.equal(await page.locator("#fx-verdict").innerText(), "Passou!");
-      assert.equal(await page.locator("#fx-score").innerText(), "2");
-      assert.equal(await page.locator("#fx-elapsed").innerText(), "12s");
+      assert.ok(await result.isHidden());
+      assert.equal(await page.locator("#fx-verdict").textContent(), "Passou!");
+      assert.equal(await page.locator("#fx-score").textContent(), "2");
+      assert.equal(await page.locator("#fx-elapsed").textContent(), "12s");
       assert.equal(
         await page.evaluate(() => document.activeElement.id),
         "switch",
       );
       assert.deepEqual(await geometry(), before);
-      assert.equal(
-        await result.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return el.contains(
-            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
-          );
-        }),
-        false,
-      );
       await update([...jobs, job(3, "failed", 1)]);
-      assert.equal(await page.locator("#fx-verdict").innerText(), "Falhou");
-      assert.ok(
-        await page
-          .locator("#fx-batch")
-          .innerText()
-          .then((s) => s.includes("Passou") && s.includes("Falhou")),
-      );
+      assert.equal(await page.locator("#fx-verdict").textContent(), "Falhou");
       assert.ok(await page.locator("#fx-combo").isHidden());
       await update([...jobs, job(4, "passed", 2)]);
-      assert.equal(await page.locator("#fx-verdict").innerText(), "Falhou");
-      await result.waitFor({ state: "hidden", timeout: 4600 });
+      assert.ok(await result.isHidden());
       await update(jobs);
       assert.ok(await result.isHidden());
       await settings.click();
@@ -184,7 +163,7 @@ test(
       await page.locator('[data-demo="passed"]').click();
       await result.waitFor();
       assert.equal(
-        await page.locator("#fx-project").innerText(),
+        await page.locator("#fx-project").textContent(),
         "Demonstração",
       );
       assert.equal(
@@ -193,8 +172,8 @@ test(
       );
       assert.ok(await opened.isHidden());
       await update([...jobs, job(9, "failed", 8)]);
-      assert.equal(await page.locator("#fx-verdict").innerText(), "Falhou");
-      assert.equal(await page.locator("#fx-project").innerText(), "estudio");
+      assert.equal(await page.locator("#fx-verdict").textContent(), "Falhou");
+      assert.equal(await page.locator("#fx-project").textContent(), "estudio");
       assert.ok(await page.locator("#fx-batch").isHidden());
       await page.emulateMedia({ reducedMotion: "reduce" });
       await result.waitFor({ state: "hidden" });
@@ -207,21 +186,9 @@ test(
         await settings.click();
         await page.locator("#fx-back").click();
         await update([...jobs, job(jobs.length + 10, state, 10)]);
-        await result.waitFor();
-        assert.equal(await page.locator("#fx-verdict").innerText(), title);
-        const bounds = await result.boundingBox();
-        assert.ok(
-          bounds.x >= 0 &&
-            bounds.y >= 0 &&
-            bounds.x + bounds.width <= width + 1 &&
-            bounds.y + bounds.height <= height + 1,
-        );
-        assert.equal(
-          await result.evaluate(
-            (el) => el.getAnimations({ subtree: true }).length,
-          ),
-          0,
-        );
+        assert.ok(await result.isHidden());
+        assert.equal(await page.locator("#fx-verdict").textContent(), title);
+        assert.equal(await page.locator(".dispatch-ghost").count(), 0);
       }
       const active = job(90, "running", 15);
       const beforeReduced = await page.evaluate(() => window.flights);
@@ -252,43 +219,24 @@ test(
       };
       const sibling = job(92, "running", 17);
       await update([active, peer, job(89, "running", 16), sibling]);
-      const lines = page.locator(".crew-line");
-      await lines.nth(2).waitFor({ timeout: 5000 });
-      assert.deepEqual(await lines.locator("strong").allTextContents(), [
-        "estudio",
-        "orbita",
-        "estudio",
-      ]);
-      assert.deepEqual(await lines.nth(1).locator("span").allTextContents(), [
-        "Claude",
-        "Catálogo",
-      ]);
-      assert.notEqual(
-        await lines
-          .first()
-          .evaluate((el) => el.style.getPropertyValue("--crew-ink")),
-        await lines
-          .nth(1)
-          .evaluate((el) => el.style.getPropertyValue("--crew-ink")),
-      );
-      await page.locator("#crew-pages button").last().click();
-      assert.equal(
-        await lines.first().getAttribute("href"),
-        "/logs/" + sibling.id,
-      );
+      const rows = page.locator("#running .job");
+      assert.ok(await rows.count() > 0);
+      const seen = new Set();
+      for (let i = 0; i < 4; i++) {
+        for (const href of await rows.locator('.job-title').evaluateAll(links => links.map(link => link.getAttribute('href')))) seen.add(href);
+        const next = page.locator('#work-pages button').last();
+        if (await next.getAttribute('aria-disabled') === 'true') break;
+        await next.click();
+      }
+      assert.equal(seen.size, 4);
       await update([
-        job(90, "passed", 18),
-        peer,
+        job(90, "passed", 18), peer,
         { ...sibling, state: "failed", finished: t + 18 },
       ]);
-      assert.equal(await lines.count(), 1);
-      assert.equal(await lines.getAttribute("href"), "/logs/" + peer.id);
-      assert.match(await lines.getAttribute("class"), /continues/);
-      assert.equal(
-        await page.locator("#run-context").textContent(),
-        "1 teste continua em execução",
-      );
-      assert.equal(await lines.evaluate((el) => el.getAnimations().length), 0);
+      assert.equal(await rows.count(), 1);
+      assert.equal(await rows.locator('.job-title').getAttribute('href'), '/logs/' + peer.id);
+      assert.equal(await page.locator('#run-context').textContent(), '1 teste continua em execução');
+      assert.equal(await rows.evaluate(el => el.getAnimations().length), 0);
       await page.emulateMedia({ reducedMotion: "no-preference" });
       const remaining = job(93, "running", 19);
       await update([peer, remaining]);

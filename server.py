@@ -12,6 +12,7 @@ import telemetry
 import scheduler
 import argparse
 import contextlib
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import http.server
@@ -1053,15 +1054,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             connection.execute("BEGIN")
             return activity.from_database(connection, hours, int(time.time()))
 
+    def weekly(self):
+        with contextlib.closing(db()) as connection:
+            connection.execute("BEGIN")
+            return activity.weekly(connection, datetime.now(timezone.utc).date())
+
     def do_GET(self):
         if not self.valid_host():
             return self.send("Invalid host", code=403)
         path = urllib.parse.urlsplit(self.path).path
         try:
             assets = Path(__file__).parent / "web"
-            # Any static file shipped in web/; the name pattern rules out paths and HTML.
+            # Any static asset shipped in web/. A basename-only pattern
+            # rules out paths and HTML; font and sprite names may use hyphens.
             name = path.removeprefix("/assets/")
-            if (path.startswith("/assets/") and re.fullmatch(r"[a-z]+\.(?:css|js|svg|png|webp)", name)
+            if (path.startswith("/assets/") and re.fullmatch(r"[a-z][a-z0-9-]*\.(?:css|js|svg|png|webp|ttf)", name)
                     and (assets / name).is_file()):
                 asset = assets / name
                 mime = {
@@ -1070,8 +1077,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     ".svg": "image/svg+xml",
                     ".png": "image/png",
                     ".webp": "image/webp",
+                    ".ttf": "font/ttf",
                 }[asset.suffix]
-                return self.send(asset.read_bytes(), mime if asset.suffix in (".png", ".webp") else mime + "; charset=utf-8")
+                return self.send(asset.read_bytes(), mime if asset.suffix in (".png", ".webp", ".ttf") else mime + "; charset=utf-8")
+            if path == "/api/weekly":
+                return self.send(json.dumps(self.weekly()), "application/json")
             if path == "/api/activity":
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
                 values = query.get("hours", ["6"])

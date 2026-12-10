@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { webkit } from "playwright";
+
+test("command deck: durable history, resource pressure, 32 active and 76 queued, offline", {timeout: 45000}, async () => {
+  const fixture = fileURLToPath(new URL("../scripts/preview.py", import.meta.url));
+  const service = spawn("python3", ["-u", fixture, "--port", "0"], {stdio: ["ignore", "pipe", "inherit"]});
+  const output = createInterface({input:service.stdout});
+  let browser;
+  try {
+    const [line] = await once(output, "line", {signal: AbortSignal.timeout(8000)});
+    const url = new URL(line.match(/http:\/\/\S+/)[0]);
+    browser = await webkit.launch();
+    const page = await browser.newPage({viewport:{width:1280,height:800}, reducedMotion:"reduce"});
+    const base = await (await page.request.get(url.origin + "/api/status")).json();
+    const activity = await (await page.request.get(url.origin + "/api/activity?hours=6")).json();
+    const series = n => Array.from({length:24}, (_, i) => i % n);
+    const queue = {queued:series(7), running:series(5), finished:series(11),
+      queued_peak:series(7).map(n=>n+4), running_peak:series(5).map(n=>n+1)};
+    let history = {...activity, queue};
+    let shown = {...base, instance:"qa", jobs:[],vcn_percent:0};
+    let acceleratorActive=[];
+    await page.route("**/api/accelerators?hours=6", route=>route.fulfill({json:{active:acceleratorActive}}));
+    await page.route("**/api/activity?hours=*", route => route.fulfill({json:history}));
+    await page.route("**/api/status", route => shown ? route.fulfill({json:{...shown, observed_at:Date.now()/1000}}) : route.abort());
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(url.href);
+    await page.waitForFunction(() => document.body.dataset.load === "idle");
+    await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
+    assert.equal(await page.locator("#flow-queued").innerText(), "0");
+    assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
+    assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
+    assert.equal(await page.locator("#vcn-value").innerText(),"0%");
+    acceleratorActive=[{state:"running",engine:"vulkan"}];
+    await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
+    await page.waitForFunction(()=>document.body.dataset.scene==="working");
+    assert.equal(await page.locator("#station-load").textContent(),"Acelerando");
+    assert.equal(await page.locator(".bay").getAttribute("data-working"),"true");
+    acceleratorActive=[];
+    await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
+    assert.equal(await page.locator("#flow-running").innerText(), "0");
+    assert.equal(await page.locator("#gpu").innerText(), "12%");
+    assert.match(await page.locator('[data-series="queued"] .flow-peak').getAttribute("d"), /^M.*L/);
+    assert.match(await page.locator('[data-series="queued"] .flow-scale').innerText(), /Pico 10/);
+    assert.equal(await page.locator("#flow-finished").innerText(), String(queue.finished.at(-1)));
+    const job = base.jobs.find(j => j.state === "running");
+    const now = Date.now()/1000;
+    const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
+    const waiting = Array.from({length:76}, (_,i)=>({...job,id:"queued-"+i,state:"queued",started:null,created:now-40-i}));
+    shown = {...shown, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
+    await page.evaluate(() => refresh());
+    await page.waitForFunction(() => document.body.dataset.load === "saturated");
+    assert.equal(await page.locator("#flow-queued").innerText(), "76");
+    const parcels = await page.locator("#waiting-packs .rail-pack.loaded").count();
+    assert.ok(parcels > 0 && parcels <= 7);
+    assert.equal(await page.locator(".bay-load-lamps .lit").count(),8);
+    assert.equal(await page.locator("#waiting-packs .rail-more").innerText(), "+" + (76 - parcels));
+    assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
+    assert.equal(await page.locator("#flow-running").innerText(), "32");
+    assert.equal(await page.locator("#cpu-instrument").getAttribute("data-tone"), "critical");
+    assert.equal(await page.locator("#gpu-instrument").getAttribute("data-tone"), "warning");
+    assert.equal(await page.locator("#ram-instrument").getAttribute("data-tone"), "critical");
+    assert.match(await page.locator("#bottleneck").innerText(), /Limite do Deck/);
+    assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "high");
+    for (const mode of ["?screen=1", ""]) {
+      await page.goto(url.origin + "/" + mode);
+      await page.waitForFunction(() => document.body.dataset.load === "saturated");
+      for (const [width,height] of [[1280,800],[1440,900],[1920,1080],[800,500],[375,812]]) {
+        await page.setViewportSize({width,height});
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const geometry = await page.evaluate(() => ({
+          width: document.documentElement.scrollWidth,
+          instrumentFits: [...document.querySelectorAll(".instrument > b")].every(e => e.scrollWidth <= e.clientWidth + 1),
+          footer: document.querySelector("footer").getBoundingClientRect().bottom,
+          overlap: document.querySelector(".command-deck").getBoundingClientRect().bottom > document.querySelector(".layout").getBoundingClientRect().top + 1,
+        }));
+        assert.equal(geometry.width,width, mode + " " + width);
+        assert.ok(geometry.instrumentFits, "readouts fit at " + width);
+        assert.ok(!geometry.overlap, "instruments do not overlap tasks at " + width);
+        if(width >= 800) assert.ok(geometry.footer <= height+1, "footer fits at " + width + " " + geometry.footer);
+      }
+    }
+    shown = {...base, instance:"qa", gpu_percent:null, cpu_percent:null, jobs:[job], reason:"", disk_free:base.disk_admit-1};
+    await page.evaluate(() => refresh());
+    assert.equal(await page.locator("#gpu").innerText(), "—");
+    assert.equal(await page.locator("#cpu").innerText(), "—");
+    assert.match(await page.locator("#bottleneck").innerText(), /Disco/);
+    assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "critical");
+    shown = {...shown, paused:true};
+    await page.evaluate(() => refresh());
+    assert.equal(await page.locator("#station-load").textContent(), "Pausado");
+    shown = null;
+    await page.evaluate(() => refresh());
+    assert.equal(await page.locator("#station-load").textContent(), "Sem sinal");
+    assert.equal(await page.locator("#waiting-packs").getAttribute("data-stale"),"true");
+    assert.equal(await page.locator("#flow-queued").innerText(), "—");
+    assert.equal(await page.locator("#ram").innerText(), "—");
+    assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "idle");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    output.close();
+    service.kill();
+  }
+});

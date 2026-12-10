@@ -193,10 +193,316 @@ function renderCrew(active) {
     });
   }
 }
+// The flow recorder keeps only observations from this panel. Missing intervals
+// stay blank; the recent-results window is not a complete historical ledger.
+const FLOW_STEP = 15;
+const FLOW_BUCKETS = 120;
+let flowInstance, flowPrevious, flowSamples = new Map();
+let hardware, hardwareRead = 0, hardwarePending = false;
+let acceleratorSnapshot=null, acceleratorRead=0, acceleratorPending=false;
+let durableFlow, durableFlowStale = false;
+const validNumber = (value) => Number.isFinite(value) && value >= 0;
+const percent = (value) => validNumber(value) && value <= 100 ? value : null;
+const freePercent = (free, total) =>
+  validNumber(free) && validNumber(total) && total > 0 && free <= total
+    ? 100 * (1 - free / total) : null;
+
+function recordFlow(status, interrupted) {
+  const at = status.observed_at;
+  if (!Number.isFinite(at)) return;
+  if (flowInstance !== status.instance) {
+    if (flowInstance !== undefined) durableFlow = null;
+    flowInstance = status.instance;
+    flowSamples.clear();
+    flowPrevious = null;
+    hardware = null;
+    hardwareRead = 0;
+    acceleratorSnapshot=null;acceleratorRead=0;
+  }
+  if (!status.alive) {
+    flowPrevious = null;
+    return;
+  }
+  if (flowPrevious && at <= flowPrevious) return;
+  const bucket = Math.floor(at / FLOW_STEP);
+  const continuous = !interrupted && flowPrevious != null && at - flowPrevious <= 12;
+  const prior = flowSamples.get(bucket);
+  const completed = continuous
+    ? status.jobs.filter(j => Number.isFinite(j.finished) && j.finished > flowPrevious && j.finished <= at).length
+    : null;
+  flowSamples.set(bucket, {
+    queued: status.jobs.filter(j => j.state === "queued").length,
+    running: status.jobs.filter(j => j.state === "running").length,
+    finished: completed == null ? null : (prior?.finished ?? 0) + completed,
+  });
+  for (const key of flowSamples.keys()) {
+    if (key <= bucket - FLOW_BUCKETS) flowSamples.delete(key);
+  }
+  flowPrevious = at;
+}
+
+// /api/activity.queue is optional while older executors are still deployed.
+function updateDurableFlow(result, stale = false) {
+  const queue = result?.queue;
+  const keys = ["queued", "running", "finished", "queued_peak", "running_peak"];
+  if (result && queue && keys.every(key =>
+    Array.isArray(queue[key]) && queue[key].length === 24 && queue[key].every(validNumber)
+  ) && validNumber(result.bucket_seconds) && result.bucket_seconds > 0) {
+    durableFlow = result;
+  } else if (!stale) {
+    durableFlow = null;
+  }
+  durableFlowStale = stale;
+  if (data) renderFlow(
+    data.jobs.filter(j => j.state === "running"),
+    data.jobs.filter(j => j.state === "queued"),
+    offline || !data.alive
+  );
+}
+
+function renderFlow(active, queued, stale) {
+  const newest = Math.max(0, ...flowSamples.keys());
+  const history = durableFlow;
+  const interval = history ? history.bucket_seconds / 60 + " min" : "15 s";
+  const graphStale = stale || (history && durableFlowStale);
+  for (const card of document.querySelectorAll(".flow-card")) {
+    const key = card.dataset.series;
+    const values = history ? history.queue[key] : [...flowSamples.values()].map(sample => sample[key]).filter(validNumber);
+    const peaks = history && key !== "finished" ? history.queue[key + "_peak"] : values;
+    const peak = Math.max(1, ...peaks);
+    const current = key === "queued" ? queued.length : key === "running" ? active.length :
+      history ? values.at(-1) : flowSamples.get(newest)?.finished;
+    byId("flow-" + key).textContent = stale || !validNumber(current) ? "—" : current;
+    const axis = card.querySelector(".flow-scale");
+    axis.textContent = values.length ? "Pico " + Math.max(...peaks) + (key === "finished" ? " / " + interval : history ? " · fim + pico" : "") : "Sem amostras";
+    const svg = card.querySelector("svg");
+    const path = [], dots = [], peakPath = [];
+    let previous;
+    const point = (x, value) => x + " " + (29 - value / peak * 25).toFixed(2);
+    if (history) {
+      values.forEach((value, i) => {
+        const x = 2 + i * 116 / (values.length - 1);
+        path.push((i ? "L" : "M") + point(x, value));
+        if (key !== "finished") peakPath.push((i ? "L" : "M") + point(x, peaks[i]));
+      });
+    } else {
+      for (const [bucket, sample] of flowSamples) {
+        const value = sample[key];
+        if (!validNumber(value)) { previous = undefined; continue; }
+        const x = 119 - (newest - bucket);
+        path.push((previous === bucket - 1 ? "L" : "M") + point(x, value));
+        dots.push('<circle cx="' + x + '" cy="' + (29 - value / peak * 25).toFixed(2) + '" r="1.3"/>');
+        previous = bucket;
+      }
+    }
+    const markup = '<path class="flow-gridline" d="M0 4H120 M0 16H120 M0 29H120"/>' +
+      '<path class="flow-peak" d="' + peakPath.join(" ") + '"/>' +
+      '<path class="flow-trace" d="' + path.join(" ") + '"/>' + dots.join("");
+    if (svg.dataset.markup !== markup) {
+      svg.innerHTML = markup;
+      svg.dataset.markup = markup;
+    }
+    svg.setAttribute("aria-label", card.querySelector("figcaption").textContent.trim() +
+      " · " + axis.textContent + (history ? " · histórico do executor" : " · observações da sessão") +
+      (graphStale ? " · leitura interrompida" : ""));
+    card.title = history
+      ? "Intervalos de " + interval + " · " + clock(history.start) + "–" + clock(history.end) +
+        (key === "finished" ? " · tarefas encerradas por intervalo" : " · linha: fim do intervalo; tracejado: pico")
+      : "Observações desta sessão, até 30 min. Lacunas indicam ausência de leitura.";
+  }
+  byId("flow-period").textContent = graphStale ? "Histórico · sem sinal" :
+    history ? "Últimas " + Math.round((history.end - history.start) / 3600) + " h · " + interval : "Sessão · até 30 min";
+}
+
+function setInstrument(id, value, usage, detail, tone) {
+  byId(id).textContent = value;
+  const card = byId(id + "-instrument");
+  card.dataset.tone = tone || (usage == null ? "unknown" : usage >= 90 ? "critical" : usage >= 75 ? "warning" : "normal");
+  card.style.setProperty("--resource-load", usage == null ? "0%" : usage + "%");
+  if (detail != null) byId(id + "-detail").textContent = detail;
+}
+
+// Ambient direction is derived from work, not from animation or fabricated utilization.
+
+const attentionAction=byId('attention-action');
+attentionAction.addEventListener('click',()=>{
+  const action=attentionAction.dataset.action;
+  if(action==='queue')document.querySelector('[data-view=waiting]').click();
+  else if(action==='projects'){const tab=document.querySelector('[data-view=projects]');tab.click();tab.focus();}
+  else if(action==='storage')byId('open-storage').click();
+  else if(action==='controls'){if(display)byId('switch').click();else byId('pause').focus();}
+  else if(action==='limits')byId('edit-limits').click();
+});
+let petEvent=null,petLastMessage='',dispatchScene=null;
+function renderPet(title,detail,tone){
+  const pet=byId('pet-console');
+  const event=petEvent&&Date.now()<petEvent.until&&['normal','idle'].includes(tone)?petEvent:null;
+  const speechTitle=event?.title||({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title);
+  const speechDetail=event?.detail||detail||title;
+  const signature=speechTitle+'|'+speechDetail+'|'+tone;
+  pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
+  pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
+  byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
+  byId('pet-action').title=speechDetail;byId('pet-action').setAttribute('aria-label','Operador: '+speechDetail);
+  if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    pet.querySelector('.pet-speech').animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{duration:330,easing:'ease-out'});
+    const pose=pet.dataset.expression,head=pet.querySelector('.pet-portrait');
+    head.getAnimations().filter(a=>a.id==='pet-gesture').forEach(a=>a.cancel());
+    const frames=pose==='passed'?
+      [{transform:'none'},{transform:'translateY(-6px) scale(1.08)',offset:.35},{transform:'translateY(1px) scale(.97)',offset:.72},{transform:'none'}]:
+      ['failed','warning','critical'].includes(pose)?
+      [{transform:'none'},{transform:'rotate(-5deg)',offset:.25},{transform:'rotate(4deg)',offset:.55},{transform:'none'}]:
+      [{transform:'none'},{transform:'translateY(-2px) rotate(-3deg)',offset:.45},{transform:'none'}];
+    head.animate(frames,{id:'pet-gesture',duration:550,easing:'cubic-bezier(.18,.75,.3,1)'});
+  }
+  petLastMessage=signature;
+}
+byId('pet-action').addEventListener('click',()=>{
+  if(!attentionAction.hidden)attentionAction.click();
+  else {const tab=document.querySelector('[data-view=running]');tab.click();tab.focus();}
+});
+function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiting){
+  const free=Math.max(0,(status.slots||0)-active.length),waiting=queued.length,
+    reason=String(status.reason||''),diskBlocked=validNumber(status.disk_free)&&validNumber(status.disk_admit)&&status.disk_free<status.disk_admit;
+  let title,detail,tone='normal',action='',label='';
+  if(stale){title='Conexão interrompida';detail='Aguardando a estação voltar';tone='critical';}
+  else if(status.paused){title='Fila pausada';detail=waiting?waiting+' aguardando admissão':'Executor não admite novos testes';tone='warning';action='controls';label='Controles';}
+  else if(diskBlocked){title='Armazenamento insuficiente';detail='Abaixo da reserva de admissão';tone='critical';action='storage';label='Ver disco';}
+  else if(waiting&&reason){
+    title='Admissão aguardando';detail=reason;tone='warning';action='queue';label='Ver fila';
+    const pressure=status.scheduler?.pressure||{};
+    if(reason.includes('Aguardando memória')&&reason.includes('Margem elástica indisponível')&&status.scheduler?.elastic_allowed===false){
+      const parts=['Memória insuficiente'];
+      if(Number.isFinite(pressure.cpu_some_avg60)&&pressure.cpu_some_avg60>=25)parts.push('CPU sob pressão ('+pressure.cpu_some_avg60.toLocaleString('pt-BR')+'% PSI)');
+      if(Number.isFinite(pressure.memory_full_avg10)&&pressure.memory_full_avg10>=1)parts.push('RAM sob pressão');
+      if(parts.length===1)parts.push('Margem extra indisponível');
+      title='Margem extra restrita';detail=parts.join(' · ');
+    }
+  }
+  else if(waiting&&!active.length){title='Fila sem execução';detail=waiting+' aguardando · '+free+' vagas nominais';tone='warning';action='queue';label='Ver fila';}
+  else if(waiting&&free===0){title='Todas as vagas ocupadas';detail=waiting+' aguardando · revise carga antes de ampliar';tone='warning';action='queue';label='Ver fila';}
+  else if(waiting){title='Fila em movimento';detail=waiting+' aguardando · '+free+' vagas nominais';action='queue';label='Ver fila';}
+  else if(active.length||accelerated||acceleratorWaiting){
+    const high=[status.cpu_percent,status.gpu_percent,freePercent(status.available_memory,status.memory_total)].some(v=>Number.isFinite(v)&&v>=90);
+    title=high?'Carga elevada':'Estação trabalhando';
+    detail=high?'Revise os instrumentos antes de ampliar as vagas':free+' vagas nominais'+(accelerated?' · acelerador ativo':'');
+    if(high)tone='warning';
+  }
+  else{title='Executor de testes livre';detail=free+' vagas nominais para novos testes';tone='idle';action='projects';label='Ver projetos';}
+  const strip=byId('station-attention');strip.dataset.tone=tone;
+  byId('attention-title').textContent=title;const copy=byId('attention-detail');copy.textContent=detail;copy.title=reason||detail;
+  attentionAction.hidden=!action;attentionAction.dataset.action=action;attentionAction.textContent=label;
+  renderPet(title,detail,tone);
+}
+
+function renderStationScene(status, active, queued, stale) {
+  const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
+  const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
+  const waiting = live ? acceleratorSnapshot.active.filter(j=>j.state==='waiting'||j.state==='uploading').length : 0;
+  const slots = Math.max(1,status.slots||1);
+  const backlog = queued.length + waiting;
+  const state = stale ? 'offline' : status.paused ? 'paused' : backlog>=slots ? 'congested' : backlog ? 'waiting' : active.length+accelerated ? 'working' : 'idle';
+  document.body.dataset.scene=state;
+  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,(active.length+accelerated+backlog)/slots)));
+  const bay=document.querySelector('.bay');
+  bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  const lamps=bay.querySelectorAll(".bay-load-lamps i");
+  const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
+  lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
+  if(!stale&&accelerated>0){bay.dataset.working="true";bay.dataset.intensity=active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
+    if(!active.length&&!queued.length&&!status.paused&&!status.reason){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
+  }
+  renderAttention(status,active,queued,stale,accelerated,waiting);
+}
+
+async function refreshAccelerators(){
+  if(!data||offline||!data.alive||acceleratorPending||Date.now()-acceleratorRead<15000)return;
+  acceleratorPending=true;acceleratorRead=Date.now();
+  const instance=data.instance;
+  try{
+    const response=await fetch('/api/accelerators?hours=6',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!response.ok)throw Error();
+    const sample=await response.json();
+    if(data?.instance===instance&&!offline&&Array.isArray(sample.active)){acceleratorSnapshot=sample;renderInstruments(data,data.jobs.filter(j=>j.state==='running'),data.jobs.filter(j=>j.state==='queued'),!data.alive);}
+  }catch{acceleratorSnapshot=null;}finally{acceleratorPending=false;}
+}
+
+function renderInstruments(status, active, queued, stale) {
+  const extra = !stale && hardware?.instance === status.instance && Date.now() - hardwareRead < 30000 ? hardware : {};
+  const cpu = stale ? null : percent(status.cpu_percent);
+  const gpu = stale ? null : percent(Object.hasOwn(status, "gpu_percent") ? status.gpu_percent : extra.gpu_percent);
+  const vcn = stale ? null : percent(Object.hasOwn(status,"vcn_percent")?status.vcn_percent:extra.vcn_percent);
+  const ram = stale ? null : status.available_memory;
+  const disk = stale ? null : status.disk_free;
+  const ramUse = freePercent(ram, status.memory_total ?? extra.memory_total);
+  const diskUse = freePercent(disk, status.disk_total ?? extra.disk_total);
+  const gibValue = value => validNumber(value) ? gib(value) + " GiB" : "—";
+  const pctValue = value => value == null ? "—" : Math.round(value) + "%";
+  const diskBlocked = validNumber(disk) && validNumber(status.disk_admit) && disk < status.disk_admit;
+  setInstrument("cpu", pctValue(cpu), cpu, cpu == null ? "Sem leitura" :
+    (status.cpu_count ? status.cpu_count + " CPUs lógicas" : "Uso do host"));
+  setInstrument("gpu", pctValue(gpu), gpu, gpu == null ? "Sem leitura" : validNumber(status.gpu_vram_used) ? gib(status.gpu_vram_used) + " GiB VRAM" : "Uso do host");
+  byId("vcn-value").textContent=pctValue(vcn);
+  const temp=stale?null:(status.gpu_temperature_c??extra.gpu_temperature_c);
+  const battery=stale?null:extra.battery;
+  byId("thermal-value").textContent=Number.isFinite(temp)?Math.round(temp)+"°":"—";
+  byId("battery-value").textContent=Number.isFinite(battery?.percent)?battery.percent+"%"+(battery.external_power?" ⚡":""):"—";
+  for(const [id,val] of [["vcn-meter",vcn],["thermal-meter",Number.isFinite(temp)?Math.min(100,temp):null],["battery-meter",battery?.percent]])byId(id).style.setProperty("--aux-fill",Number.isFinite(val)?val+"%":"0%");
+  byId("vcn-readout").setAttribute("aria-label",vcn==null?"Motor de vídeo sem leitura":"Motor de vídeo "+pctValue(vcn));
+  setInstrument("ram", gibValue(ram), ramUse, ramUse == null ? "Total indisponível" : Math.round(ramUse) + "% em uso");
+  setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
+  const reason = status.reason || "";
+  const limited = queued.length > 0 && !!reason;
+  const pressure = [cpu, ramUse, gpu].some(value => value != null && value >= 90);
+  const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (active.length && pressure) || (queued.length && active.length >= status.slots) ? "saturated" :
+    active.length || queued.length ? "active" : "idle";
+  const labels = {offline:"Sem sinal", paused:"Pausado", saturated:"Saturado", active:"Operando", idle:"Ocioso"};
+  let bottleneck = "Sem bloqueio informado";
+  if (stale) bottleneck = "Leitura interrompida";
+  else if (status.paused) bottleneck = "Admissão pausada";
+  else if (diskBlocked) bottleneck = "Disco · abaixo da reserva de admissão";
+  else if (reason) bottleneck = reason;
+  else if (queued.length && active.length >= status.slots) bottleneck = "Limite global de concorrência";
+  else if (cpu != null && cpu >= 90) bottleneck = "CPU sob alta carga · observado";
+  else if (ramUse != null && ramUse >= 90) bottleneck = "RAM sob alta carga · observado";
+  else if (gpu != null && gpu >= 90) bottleneck = "GPU sob alta carga · observado";
+  else if (queued.length) bottleneck = "Tarefas aguardando admissão";
+  document.body.dataset.load = load;
+  byId("station-load").textContent = labels[load];
+  byId("bottleneck").textContent = bottleneck;
+  byId("bottleneck").title = bottleneck;
+  const bay = document.querySelector(".bay");
+  bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
+  renderFlow(active, queued, stale);
+  renderStationScene(status, active, queued, stale);
+}
+
+async function refreshHardware() {
+  if (!data || offline || !data.alive || hardwarePending || Date.now() - hardwareRead < 15000) return;
+  // Totals are available on existing telemetry endpoints, independent of the scheduler.
+  const instance = data.instance;
+  // Battery and full hardware telemetry are needed even when basic readings exist.
+  hardwarePending = true;
+  hardwareRead = Date.now();
+  try {
+    const response = await fetch("/api/telemetry", {cache:"no-store", signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw Error();
+    const sample = await response.json();
+    if (sample.instance === instance && data?.instance === instance && !offline) {
+      hardware = sample;
+      if (!document.hidden) renderInstruments(data, data.jobs.filter(j => j.state === "running"), data.jobs.filter(j => j.state === "queued"), !data.alive);
+    }
+  } catch {
+    hardware = null;
+  } finally {
+    hardwarePending = false;
+  }
+}
+
 function updateHeadline(active, queued) {
   const busy = active.length > 0 && data.alive && !offline;
   const scene = document.querySelector(".bay");
-  scene.dataset.working = String(busy);
+  scene.dataset.working = String(busy || scene.dataset.operational === "true");
   const featured = busy
     ? active.at(-1)
     : queued[0] ||
@@ -332,6 +638,84 @@ function highlightOutput(previous) {
       );
   }
 }
+// Sprite atlas and scene are assets, not external requests. Keep the vector
+// fallback until the entire art set is decoded.
+Promise.all(['station-atlas.webp','station-scene.webp','station-pilot.webp'].map(src=>new Promise((resolve,reject)=>{
+  const asset=new Image();asset.onload=resolve;asset.onerror=reject;asset.src='/assets/'+src;
+}))).then(()=>document.body.dataset.art='ready').catch(()=>{});
+const petAtlas=new Image();petAtlas.onload=()=>document.body.dataset.petArt='ready';petAtlas.src='/assets/pet-expressions.webp';
+const pixelAtlas=new Image();pixelAtlas.onload=()=>document.body.dataset.pixelArt='ready';pixelAtlas.src='/assets/station-pixel-atlas.webp';
+const packetAtlas=new Image();packetAtlas.onload=()=>document.body.dataset.packetArt='ready';packetAtlas.src='/assets/task-atlas.webp';
+const projectGlyphs={
+  robot:'<rect x="5" y="6" width="14" height="13" rx="3"/><path d="M12 2v4M2 10v5m20-5v5M8 15h8"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/>',
+  dice:'<rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(-9 12 12)"/><path d="M8 8h.01m8 0h.01m-4 4h.01m-4 4h.01m8 0h.01" stroke-width="3"/>',
+  audio:'<path d="M3 12h2m2-5v10m3-14v18m4-14v10m3-8v6m4-3h1"/>',
+  cargo:'<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v9l9 5 9-5V8M12 13v9m-4.5-16.5 9 5"/>',
+  music:'<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
+  hive:'<path d="m12 3 8 5v8l-8 5-8-5V8l8-5Zm0 0v9m-8-4 8 4 8-4m-8 4v9m-8-5 8-4 8 4"/>',
+  terminal:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 4 3-4 3m6 0h4"/>',
+  orbit:'<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-35 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(35 12 12)"/>',
+  layers:'<path d="m12 3 10 6-10 6L2 9l10-6Zm-9 11 9 5 9-5m-18 4 9 5 9-5"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'
+};
+function projectIcon(name){
+  const configured=data.appearance?.[name]?.icon,keys=Object.keys(projectGlyphs);
+  let hash=0;for(const char of name)hash=(Math.imul(hash,31)+char.codePointAt(0))>>>0;
+  return Object.hasOwn(projectGlyphs,configured)?configured:keys[hash%keys.length];
+}
+function projectEmblem(name){
+  const icon=projectIcon(name);
+  return '<span class="project-art-shell" aria-hidden="true"><span class="project-emblem" data-icon="'+icon+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">'+projectGlyphs[icon]+'</svg></span></span>';
+}
+// Derive a readable category from the submitted argv, never from a
+// project name or by executing the command. Ambiguous wrappers stay generic.
+function packetKind(job){
+  const argv=Array.isArray(job.meta?.command)?job.meta.command.map(String):[];
+  const executable=(argv[0]||'').split('/').at(-1).toLowerCase();
+  let task=(argv[1]||'').toLowerCase(),rest=argv.slice(2);
+  if(['npm','pnpm','yarn','bun'].includes(executable)&&task==='run'){task=(argv[2]||'').toLowerCase();rest=argv.slice(3);}
+  if(!['mix','npm','pnpm','yarn','bun','cargo','go','make','just','task','ruff'].includes(executable)){task=executable;rest=argv.slice(1);}
+  if(executable==='ruff'&&task==='check')task='lint';
+  const target=rest.some(x=>!x.startsWith('-')&&(/[/.]/.test(x)||x.includes(':')));
+  const plain=rest.length===0;
+  if(/^(lint|clippy|eslint|pylint|flake8|golangci-lint|checkstyle|rubocop)$/.test(task))return {id:'lint',code:'LINT',label:plain?'Lint geral':target?'Lint direcionado':'Lint'};
+  if(/^(test|pytest|vitest|jest|rspec|unittest)$/.test(task))return {id:'test',code:'TESTE',label:plain?'Testes gerais':target?'Testes direcionados':'Testes'};
+  if(/^(build|compile|tsc|esbuild|webpack|cmake)$/.test(task))return {id:'build',code:'BUILD',label:'Compilação'};
+  if(/^(format|fmt|prettier|black|gofmt)$/.test(task))return {id:'format',code:'FMT',label:'Formatação'};
+  if(/^(docs|doc|typedoc|sphinx-build)$/.test(task))return {id:'docs',code:'DOC',label:'Documentação'};
+  return {id:'generic',code:'TASK',label:'Tarefa'};
+}
+// The current executor guarantees FIFO per project, not across all projects.
+// Blockers are derived from the published reason and limits; pressure alone
+// is not a claim that a specific job was refused.
+function queueFacts(status,active,queued,stale){
+  const counts=new Map(),positions=new Map(),facts=new Map();
+  for(const j of active)counts.set(j.meta.project,(counts.get(j.meta.project)||0)+1);
+  const reason=String(status.reason||''),pressure=status.scheduler?.pressure||{};
+  const cpu=Number.isFinite(pressure.cpu_some_avg60)&&pressure.cpu_some_avg60>=25;
+  const ram=Number.isFinite(pressure.memory_full_avg10)&&pressure.memory_full_avg10>=1;
+  const blockedDisk=Number.isFinite(status.disk_free)&&Number.isFinite(status.disk_admit)&&status.disk_free<status.disk_admit;
+  const limitedMargin=reason.includes('Margem elástica indisponível')&&status.scheduler?.elastic_allowed===false;
+  for(const [index,j] of queued.entries()){
+    const p=j.meta.project,within=(positions.get(p)||0)+1;positions.set(p,within);
+    let code='waiting',short=within>1?'Anterior do projeto':'Admissão',detail=within>1?'Aguarda tarefas anteriores do mesmo projeto':'Aguardando admissão do executor';
+    if(stale){code='offline';short='Sem sinal';detail='Motivo indisponível; última leitura';}
+    else if(status.paused){code='paused';short='Pausado';detail='Admissão pausada';}
+    else if(blockedDisk){code='disk';short='Disco';detail='Armazenamento abaixo da reserva de admissão';}
+    else if(active.length>=status.slots){code='slots';short='Limite Deck';detail='Todas as vagas globais estão ocupadas';}
+    else if((counts.get(p)||0)>=status.project_slots){code='project';short='Limite projeto';detail='Projeto atingiu o limite de concorrência';}
+    else if(limitedMargin&&(cpu||ram)){code=cpu?'cpu':'memory';short=cpu&&ram?'CPU + RAM':cpu?'CPU · margem':'RAM · margem';detail='Margem elástica indisponível por pressão observada'+(cpu?' de CPU ('+pressure.cpu_some_avg60+'% PSI)':'')+(ram?' de memória ('+pressure.memory_full_avg10+'% PSI)':'')+'; '+reason;}
+    else if(reason.includes('Aguardando memória')){code='memory';short='Memória';detail=reason;}
+    else if(reason){code='reason';short='Admissão';detail=reason;}
+    if(within>1&&!['offline','paused','disk','slots','project'].includes(code)){
+      detail='Aguarda a tarefa anterior do mesmo projeto. Condição de admissão: '+detail;
+      code='preceding';short='Anterior';
+    }
+    facts.set(j.id,{rank:index+1,within,code,short,detail});
+  }
+  return facts;
+}
+
 function projectDot(name) {
   const ink = projectColors.get(name) || "none";
   return (
@@ -345,12 +729,12 @@ function writeRows(id, html) {
   if (box.lastMarkup === html) return;
   const focus = document.activeElement;
   const restore =
-    box.contains(focus) && (focus.getAttribute("href") || focus.dataset.cancel);
+    box.contains(focus) && (focus.getAttribute("href") || focus.dataset.cancel || focus.dataset.projectSelect);
   box.innerHTML = html;
   box.lastMarkup = html;
   if (restore) {
     const next = [...box.querySelectorAll("a,button")].find(
-      (el) => (el.getAttribute("href") || el.dataset.cancel) === restore,
+      (el) => (el.getAttribute("href") || el.dataset.cancel || el.dataset.projectSelect) === restore,
     );
     (next || document.querySelector('[data-view="' + id + '"]'))?.focus({
       preventScroll: true,
@@ -359,7 +743,7 @@ function writeRows(id, html) {
 }
 const pages = new Map();
 let workView = "running",
-  archiveView = "history",
+  archiveView = "projects",
   workChosen = false;
 const panelsFit = matchMedia("(min-width: 720px) and (min-aspect-ratio: 6/5)");
 
@@ -414,6 +798,11 @@ function pager(id, redraw) {
 const workPage = pager("work-pages", render);
 const archivePage = pager("archive-pages", render);
 const crewPage = pager("crew-pages", render);
+function projectColumns(){
+  const box=byId('projects');
+  const tracks=getComputedStyle(box).gridTemplateColumns;
+  return tracks==='none'?1:Math.max(1,tracks.split(' ').length);
+}
 function room(id) {
   if (!panelsFit.matches) return 4;
   const box = byId(id);
@@ -447,13 +836,52 @@ document.querySelectorAll("[data-view]").forEach((button) => {
   };
 });
 byId("enroll").onclick = () => byId("enroll-dialog").showModal();
+function renderTabPacks(id,jobs,slots,stale,facts){
+  const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
+  const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
+  const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
+  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),packetKind(j).id,facts.get(j.id)?.code,facts.get(j.id)?.rank]),jobs.length]);
+  if(target.dataset.signature===signature)return;
+  const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
+  const order=JSON.stringify(jobs.map(j=>j.id));
+  const animate=!!target.dataset.signature&&target.dataset.order!==order&&target.dataset.scope===scope&&!!dispatchScene&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!stale;
+  target.dataset.scope=scope;target.dataset.order=order;target.dataset.moving=String(running&&jobs.length>0&&!stale);target.dataset.signature=signature;target.replaceChildren();
+  target.dataset.empty=String(!jobs.length);target.dataset.stale=String(stale);
+  for(let i=0;i<displayed;i++){
+    const job=jobs[i],pack=document.createElement('span');pack.className=job&&!stale?'rail-pack loaded':'rail-pack vacant';
+    if(job&&!stale){
+      const kind=packetKind(job),fact=facts.get(job.id);
+      pack.dataset.package=job.id;pack.dataset.kind=kind.id;pack.dataset.cause=fact?.code||'running';
+      pack.style.setProperty('--pack-ink',projectColors.get(job.meta.project)||'#81dfc3');
+      pack.title=[job.meta.project,kind.label,job.meta.label,fact?'Chegada #'+fact.rank+' · projeto #'+fact.within+' · '+fact.detail:'Em execução'].join(' · ');
+      const art=document.createElement('span');art.className='packet-art';art.dataset.kind=kind.id;
+      const project=document.createElement('span');project.className='packet-project';project.dataset.icon=projectIcon(job.meta.project);
+      const label=document.createElement('span');label.className='packet-code';label.textContent=kind.code;
+      pack.append(art,project,label);
+      if(fact){const rank=document.createElement('span');rank.className='packet-rank';rank.textContent=String(fact.rank);pack.append(rank);}
+    }
+    target.append(pack);
+  }
+  if(jobs.length>limit&&!stale){const more=document.createElement('span');more.className='rail-more';more.textContent='+'+(jobs.length-limit);more.title=(jobs.length-limit)+' tarefas adicionais';target.append(more);}
+  const tab=target.closest('button');tab.title=running?'Estações de processamento · '+jobs.length+' tarefas':'Ordem de chegada · FIFO dentro de cada projeto; admissão pode alternar projetos';
+  if(animate){
+    for(const cell of target.querySelectorAll('[data-package]')){
+      const old=previous.get(cell.dataset.package),next=cell.getBoundingClientRect();
+      if(old){const dx=old.left-next.left;if(Math.abs(dx)>1)cell.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:430,easing:'cubic-bezier(.2,.7,.2,1)'});}
+      else if(!dispatchScene?.transfers.has(cell.dataset.package))cell.animate([{opacity:0,transform:'translateX(18px) scale(.92)'},{opacity:1,transform:'translateX(-2px) scale(1.03)',offset:.72},{opacity:1,transform:'none'}],{duration:500,easing:'cubic-bezier(.2,.7,.2,1)'});
+    }
+  }
+}
+
+byId('clear-project').addEventListener('click',()=>{const filter=byId('filter');filter.value='';filter.dispatchEvent(new Event('change'));document.querySelector('[data-view="'+workView+'"]').focus();});
+byId('projects').addEventListener('click',event=>{const button=event.target.closest('[data-project-select]');if(!button)return;const filter=byId('filter');filter.value=filter.value===button.dataset.projectSelect?'':button.dataset.projectSelect;filter.dispatchEvent(new Event('change'));});
 function render() {
   const active = data.jobs
     .filter((j) => j.state === "running")
     .sort((a, b) => a.started - b.started);
   const queued = data.jobs
     .filter((j) => j.state === "queued")
-    .sort((a, b) => a.created - b.created);
+    .sort((a, b) => a.created - b.created || String(a.id).localeCompare(String(b.id)));
   for (const project of data.projects) {
     if (Number.isInteger(project.color))
       projectColors.set(project.name, projectInk(project.color));
@@ -472,9 +900,15 @@ function render() {
     if (!display) syncProjectAddress(filter.value);
     document.dispatchEvent(new Event("station-filter"));
   }
+  byId('clear-project').hidden=!filter.value;
+  byId('filter-label').textContent=filter.value;
+  byId('clear-project').setAttribute('aria-label','Limpar filtro de projeto '+filter.value);
   const select = (j) => !filter.value || j.meta.project === filter.value;
   const current = active.filter(select),
     waiting = queued.filter(select);
+  const qFacts=queueFacts(data,active,queued,offline||!data.alive);
+  renderTabPacks('running-packs',current,filter.value?data.project_slots:data.slots,offline||!data.alive,qFacts);
+  renderTabPacks('waiting-packs',waiting,0,offline||!data.alive,qFacts);
   const history = data.jobs
     .filter((j) => !["queued", "running"].includes(j.state) && select(j))
     .sort((a, b) => b.finished - a.finished);
@@ -552,11 +986,7 @@ function render() {
       })
       .join("") + bars(0, Math.max(0, data.slots - active.length)),
   );
-  // Older executors and the first reading after a start have no CPU figure.
-  byId("cpu").textContent =
-    data.cpu_percent == null ? "—" : data.cpu_percent + "%";
-  byId("ram").textContent = gib(data.available_memory) + " GiB";
-  byId("disk").textContent = gib(data.disk_free) + " GiB";
+  renderInstruments(data, active, queued, offline || !data.alive);
   updateHeadline(active, queued);
   if (!offline && byId("message").textContent !== (data.reason || ""))
     byId("message").textContent = data.reason || "";
@@ -590,7 +1020,7 @@ function render() {
   );
   const sideRows = archivePage(
     archiveView === "history" ? results : roster,
-    room("archive-space"),
+    room("archive-space") * (archiveView === "projects" ? projectColumns() : 1),
     archiveView,
   );
   const empty = (text) => '<p class="empty">' + text + "</p>";
@@ -607,6 +1037,7 @@ function render() {
       project = esc(j.meta.project),
       owner = esc(j.meta.owner);
     const running = j.state === "running";
+    const kind=packetKind(j),fact=qFacts.get(j.id);
     const title = display
       ? '<a class="job-title" href="/logs/' + esc(j.id) + '">' + name + "</a>"
       : name;
@@ -616,7 +1047,7 @@ function render() {
           j.created +
           '" title="Entrou às ' +
           clock(j.created) +
-          '">—</time><small>de espera</small>'
+          '">—</time>' + (display ? '' : '<small>de espera</small>')
         : "—"
       : Number.isFinite(j.started)
         ? '<time class="stopwatch" role="timer" aria-live="off" aria-label="Tempo em execução" data-started="' +
@@ -660,6 +1091,8 @@ function render() {
       owner +
       '">' +
       projectDot(j.meta.project) +
+      '<span class="task-kind-label" title="'+esc(kind.label)+'">'+esc(kind.label)+'</span> ' +
+      (fact?'<span class="task-rank" title="'+esc(fact.detail)+'">#'+fact.rank+'</span> ':'') +
       "<b>" +
       project +
       "</b> · " +
@@ -668,50 +1101,52 @@ function render() {
       status +
       (running
         ? "<small>" + Math.round(j.memory / 1048576) + " MiB</small>"
-        : "") +
+        : fact?'<small class="queue-cause" data-cause="'+esc(fact.code)+'" title="'+esc(fact.detail)+'">'+esc(fact.short)+'</small>':"") +
       "</div>" +
       links +
       detail +
       "</div>"
     );
   };
+  const trulyIdle=!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(validNumber(data.disk_free)&&validNumber(data.disk_admit)&&data.disk_free<data.disk_admit);
+  const idleScene=trulyIdle&&!filter.value&&workView==='running' ?
+    '<div class="idle-dock"><div class="idle-platform" aria-hidden="true"><span class="idle-emblem"></span><i class="idle-contact"></i><i class="idle-lamp"></i></div><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
   writeRows(
     workView,
-    activeRows.map(task).join("") ||
-      empty(
-        workView === "running"
-          ? filter.value
-            ? "Nenhum teste em execução neste projeto."
-            : "Nenhum teste em execução."
-          : "Fila vazia.",
-      ),
+    activeRows.map(task).join("") || idleScene ||
+      empty(workView === "running" ? filter.value ? "Nenhum teste em execução neste projeto." : "Nenhum teste em execução." : "Fila vazia."),
   );
+  const latestByProject=new Map();
+  for(const job of data.jobs)if(Number.isFinite(job.finished)&&!['running','queued'].includes(job.state)){
+    const previous=latestByProject.get(job.meta.project);
+    if(!previous||job.finished>previous.finished)latestByProject.set(job.meta.project,job);
+  }
   if (archiveView === "projects") {
+    const previousTiles=new Map([...byId('projects').querySelectorAll('.project-tile')].map(t=>[t.dataset.projectSelect,t.dataset.activityKey]));
     writeRows(
       "projects",
       sideRows
         .map((n) => {
           const { running: count, queued: pending } = demand.get(n);
+          const last=latestByProject.get(n),stale=offline||!data.alive;
+          const firstWaiting=queued.find(j=>j.meta.project===n),fact=firstWaiting?qFacts.get(firstWaiting.id):null;
+          const blocker=fact&&!["waiting","reason"].includes(fact.code)?fact:null;
+          const outcome=stale?'unknown':count||pending?'active':last?.state||'none';
+          const state=stale?'Sem sinal':count?count+(count===1?' ativo':' ativos')+(blocker?' · '+blocker.short:''):pending?(blocker?blocker.short:'Aguardando'):last?(last.state==='passed'?'Último passou':last.state==='failed'?'Último falhou':labels[last.state]||'Concluído'):'Sem histórico';
+          const detail=n+' · '+count+' executando · '+pending+' na fila'+(fact?' · '+fact.detail:'')+(last?' · '+(labels[last.state]||last.state)+' · '+resultTime(last.finished):'');
           return (
-            '<div class="project"><strong title="' +
-            esc(n) +
-            '">' +
-            projectDot(n) +
-            esc(n) +
-            '</strong><span class="legend"><small>' +
-            (pending
-              ? '<b class="project-wait">' + pending + " na fila</b> · "
-              : "") +
-            count +
-            "/" +
-            data.project_slots +
-            '</small><span class="meter" aria-hidden="true">' +
-            bars(count, data.project_slots) +
-            "</span></span></div>"
+            '<button type="button" class="project project-select project-tile" data-project-select="'+esc(n)+'" data-activity-key="'+esc([count,pending,outcome,last?.id||''].join(':'))+'" data-demand="'+(pending?'waiting':count?'running':'idle')+'" aria-pressed="'+String(filter.value===n)+'" title="'+esc(detail)+'">' +
+            projectEmblem(n) + '<span class="tile-copy"><strong>'+esc(n)+'</strong><span class="tile-state" data-outcome="'+esc(outcome)+'" data-cause="'+esc(blocker?.code||'')+'">'+esc(state)+'</span></span><span class="tile-signal"><span class="tile-queue '+(pending?'has-queue':'')+'">'+(pending?'▣ '+pending:'')+'</span><span class="tile-meter" aria-label="'+count+' de '+data.project_slots+' vagas">'+bars(Math.min(count,data.project_slots),Math.min(data.project_slots,12))+'</span></span></button>'
+
           );
         })
         .join("") || empty("Nenhum projeto cadastrado."),
     );
+    for(const tile of byId('projects').querySelectorAll('.project-tile')){
+      tile.style.setProperty('--project-ink',projectColors.get(tile.dataset.projectSelect)||'#81dfc3');
+      const previous=previousTiles.get(tile.dataset.projectSelect);
+      if(dispatchScene&&previous!==undefined&&previous!==tile.dataset.activityKey)tile.classList.add('project-transition');
+    }
   } else {
     writeRows(
       "history",
@@ -751,12 +1186,16 @@ function render() {
   tickStopwatches();
   byId("updated").textContent =
     (data.instance === "preview"
-      ? "Demonstração local · "
+      ? (data.appearance ? "Prévia ao vivo · somente leitura · " : "Simulação · somente leitura · ")
       : "Última leitura · ") + clock(lastRead);
 }
 function showOffline() {
+  if(!data)renderAttention({slots:0},[],[],true,0,0);
   byId("summary-name").textContent = "Reconectando…";
   document.body.dataset.state = "offline";
+  document.body.dataset.load = "offline";
+  byId("station-load").textContent = "Sem sinal";
+  byId("bottleneck").textContent = "Leitura interrompida";
   byId("connection").textContent = "Sem conexão";
   byId("connection").classList.remove("online");
   byId("pause").disabled = true;
@@ -774,12 +1213,18 @@ async function refresh() {
     if (!r.ok) throw Error();
     const previous = offline || resync ? null : data;
     const incoming = await r.json();
+    if (!previous?.alive || previous.instance !== incoming.instance) petEvent = null;
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
+    recordFlow(incoming, !previous || previous.instance !== incoming.instance);
+    dispatchScene=window.dispatchMotion?.prepare(previous,incoming,display)||null;
     data = incoming;
     lastRead = Date.now() / 1000;
     offline = false;
     render();
+    window.dispatchMotion?.play(dispatchScene);dispatchScene=null;
+    void refreshHardware();
+    void refreshAccelerators();
     highlightOutput(previous);
     if (!previous || previous.instance !== data.instance)
       document.dispatchEvent(new Event("station-resync"));
@@ -794,6 +1239,13 @@ async function refresh() {
     sampleTime = stationTime();
     advancing = false;
     offline = true;
+    flowPrevious = null;
+    hardware = null;
+    hardwareRead = 0;
+    acceleratorSnapshot = null;
+    acceleratorRead = 0;
+    petEvent = null;
+    window.dispatchMotion?.stop();
     if (data) render();
     else showOffline();
   } finally {
@@ -904,7 +1356,11 @@ function signalChanges(previous) {
     (previous && changed.length > 1 ? "  +" + (changed.length - 1) : "");
   note.title = latest.meta.label;
   note.dataset.state = latest.state;
-  if (!previous) return;
+  if (!previous) { petEvent = null; return; }
+  const petTitle={queued:'Recebi um pacote',running:'Iniciei um teste',passed:'Teste concluído!',failed:'O teste falhou'}[latest.state]||'Atualização da tarefa';
+  petEvent={title:petTitle,state:latest.state,detail:latest.meta.project+' · '+packetKind(latest).label,until:Date.now()+8500};
+  const strip=byId('station-attention');
+  renderPet(byId('attention-title').textContent,byId('attention-detail').textContent,strip.dataset.tone);
   if (
     document.documentElement.dataset.effects !== "off" &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -980,3 +1436,41 @@ setInterval(() => {
   )
     fromStream();
 }, 4000);
+
+// Daily receipt counts are global and come from the durable executor ledger.
+let weeklyRead = 0, weeklyPending = false;
+async function refreshWeekly() {
+  if (document.hidden || weeklyPending || Date.now() - weeklyRead < 60000) return;
+  weeklyPending = true;
+  weeklyRead = Date.now();
+  try {
+    const response = await fetch('/api/weekly', {cache:'no-store', signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw Error();
+    const {start, first, days} = await response.json();
+    const date = new Date(start + 'T12:00:00Z');
+    const cells = [];
+    const formatter = new Intl.DateTimeFormat('pt-BR', {weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
+    let total = 0, active = 0;
+    for (let i = 0; i < 84; i++) {
+      const day = date.toISOString().slice(0,10);
+      const count = first && day >= first ? (days[day] || 0) : null;
+      const cell = document.createElement('i');
+      cell.className = 'weekly-cell';
+      cell.dataset.level = count === null ? 'unknown' : String(count === 0 ? 0 : count < 25 ? 1 : count < 75 ? 2 : count < 125 ? 3 : 4);
+      cell.title = formatter.format(date) + ' · ' + (count === null ? 'Sem histórico disponível' : count + ' envios');
+      if (date.getUTCDate() === 1) cell.classList.add('month-start');
+      if (date.getUTCDay() === 1) cell.classList.add('week-start');
+      cells.push(cell);
+      if (count !== null) { total += count; if (count > 0) active++; }
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
+    byId('weekly-days').replaceChildren(...cells);
+    byId('weekly-summary').textContent = first ? active + ' dias ativos · ' + total + ' envios' : 'Sem histórico disponível';
+  } catch {
+    byId('weekly-summary').textContent = byId('weekly-days').childElementCount ? 'Histórico · sem sinal' : 'Histórico indisponível';
+  } finally {
+    weeklyPending = false;
+  }
+}
+refreshWeekly();
+setInterval(refreshWeekly, 60000);

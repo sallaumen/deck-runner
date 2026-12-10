@@ -1,6 +1,7 @@
 """Requests and occupied worker time for registered projects, in equal time buckets."""
 
 from collections import defaultdict
+from datetime import timedelta
 
 BUCKETS = 24
 PERIODS = (6, 24)
@@ -109,3 +110,15 @@ def from_database(connection, hours, end):
         )
     """, (start, end, start, end, end))
     return summarize(hours, end, projects, jobs)
+
+
+def weekly(connection, today):
+    """UTC daily submission counts; days before the first receipt are unknown."""
+    start = today - timedelta(days=83)
+    first = connection.execute("SELECT date(min(created), 'unixepoch') FROM jobs").fetchone()[0]
+    days = dict(connection.execute("""
+        SELECT date(created, 'unixepoch'), count(*) FROM jobs
+        WHERE created >= unixepoch(?) AND created < unixepoch(?, '+1 day')
+        GROUP BY date(created, 'unixepoch')
+    """, (start.isoformat(), today.isoformat())))
+    return dict(today=today.isoformat(), start=start.isoformat(), first=first, days=days)

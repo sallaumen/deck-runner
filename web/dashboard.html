@@ -32,10 +32,15 @@
           <div class="bay" aria-hidden="true">
             <div class="bay-world">
               <i class="bay-gate"></i>
+              <div class="bay-load-lamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <i class="bay-wave"></i>
               <i class="bay-courier"></i>
               <div class="bay-runner"><i class="fx-pilot"></i></div>
             </div>
+          </div>
+          <div class="pet-console" id="pet-console" data-tone="normal">
+            <div class="pet-speech"><span id="pet-title">Conectando…</span><small id="pet-detail"></small></div>
+            <button type="button" id="pet-action" aria-label="Consultar aviso do operador" title="Consultar aviso do operador"><span class="pet-portrait" aria-hidden="true"></span><i aria-hidden="true" class="pet-signal"></i></button>
           </div>
           <div class="notice-slot">
             <p
@@ -74,23 +79,10 @@
               ></div>
             </div>
           </div>
-          <p class="metrics">
-            <span>CPU em uso <b id="cpu">—</b></span
-            ><span>RAM livre <b id="ram">—</b></span
-            ><span>Disco livre <b id="disk">—</b></span>
-            <button
-              id="open-storage"
-              aria-haspopup="dialog"
-              aria-label="Ver armazenamento e limpeza"
-            >
-              Testes no disco <b id="storage-used">—</b>
-              <span aria-hidden="true">›</span>
-            </button>
-          </p>
         </div>
         <div class="capacity">
           <div class="capacity-title">
-            <h2>Ocupação do Deck</h2>
+            <h2>Ocupação do Deck <span id="station-load" class="station-load">Conectando</span></h2>
             <strong id="usage"
               ><span id="used-count">—</span><span id="slot-count"></span
             ></strong>
@@ -105,8 +97,59 @@
             aria-label="Ocupação do Deck"
           ></div>
           <p id="policy"></p>
+          <p id="bottleneck" class="bottleneck" aria-live="off">Aguardando leitura</p>
         </div>
       </div>
+      <section class="command-deck" aria-label="Instrumentos da estação">
+        <div class="metrics" aria-label="Recursos do Deck">
+          <div class="instrument" id="cpu-instrument">
+            <span class="instrument-name">CPU em uso</span><b id="cpu">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <small id="cpu-detail">Sem leitura</small>
+          </div>
+          <div class="instrument" id="gpu-instrument">
+            <span class="instrument-name">GPU em uso</span><b id="gpu">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <small id="gpu-detail">Sem leitura</small>
+
+          </div>
+          <div class="instrument" id="ram-instrument">
+            <span class="instrument-name">RAM livre</span><b id="ram">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <small id="ram-detail">Sem leitura</small>
+          </div>
+          <div class="instrument" id="disk-instrument">
+            <span class="instrument-name">Disco livre</span><b id="disk">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <button id="open-storage" aria-haspopup="dialog" aria-label="Ver armazenamento e limpeza">
+              Testes <b id="storage-used">—</b><span aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+        <div class="aux-instruments" aria-label="Sensores auxiliares"><a class="aux-meter" href="/accelerators" title="Abrir detalhes dos aceleradores reais" id="vcn-readout"><span>Vídeo · VCN</span><b id="vcn-value">—</b><i id="vcn-meter"></i></a><div class="aux-meter"><span>GPU °C</span><b id="thermal-value">—</b><i id="thermal-meter"></i></div><div class="aux-meter"><span>Bateria</span><b id="battery-value">—</b><i id="battery-meter"></i></div></div>
+        <section class="flow-console" aria-label="Histórico de fluxo da estação">
+          <div class="flow-heading">
+            <strong>Fluxo de tarefas</strong><span id="flow-period">Sessão · até 30 min</span>
+          </div>
+          <div class="flow-grid">
+            <figure class="flow-card" data-series="queued">
+              <figcaption>Fila <b id="flow-queued">—</b></figcaption>
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Histórico da fila"></svg>
+              <small class="flow-scale">Sem amostras</small>
+            </figure>
+            <figure class="flow-card" data-series="running">
+              <figcaption>Executando <b id="flow-running">—</b></figcaption>
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Histórico de execuções"></svg>
+              <small class="flow-scale">Sem amostras</small>
+            </figure>
+            <figure class="flow-card" data-series="finished">
+              <figcaption>Concluídas <b id="flow-finished">—</b></figcaption>
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Conclusões observadas por intervalo de 15 segundos"></svg>
+              <small class="flow-scale">Por 15 s</small>
+            </figure>
+          </div>
+        </section>
+      </section>
       <div class="toolbar hide-display">
         <label for="filter"
           >Projeto
@@ -119,33 +162,27 @@
       </div>
       <div class="layout">
         <section class="board work" aria-label="Tarefas">
-          <div class="board-head">
-            <div class="views" role="group" aria-label="Lista de tarefas">
-              <button
-                data-view="running"
-                aria-controls="running"
-                aria-pressed="true"
-              >
-                Em execução <span id="runningCount">—</span>
+          <div class="board-head task-header">
+            <div class="task-heading"><h2>Minhas tarefas</h2><button type="button" id="clear-project" class="filter-context" hidden title="Limpar filtro de projeto"><span id="filter-label"></span><span aria-hidden="true">×</span></button><div class="pager" hidden id="work-pages" aria-label="Páginas de tarefas"></div></div>
+            <div class="views task-views" role="group" aria-label="Lista de tarefas">
+              <button data-view="running" aria-controls="running" aria-pressed="true" class="task-tab">
+                <span class="task-tab-label"><span>Em execução</span><b id="runningCount">—</b></span>
+                <span class="task-rail running-rail" id="running-packs" aria-hidden="true"></span>
               </button>
-              <button
-                data-view="waiting"
-                aria-controls="waiting"
-                aria-pressed="false"
-              >
-                Na fila <span id="waitingCount">—</span>
+              <button data-view="waiting" aria-controls="waiting" aria-pressed="false" class="task-tab">
+                <span class="task-tab-label"><span>Na fila <small class="fifo-note">ordem de chegada</small></span><b id="waitingCount">—</b></span>
+                <span class="task-rail waiting-rail" id="waiting-packs" aria-hidden="true"></span>
               </button>
             </div>
-            <div
-              class="pager"
-              hidden
-              id="work-pages"
-              aria-label="Páginas de tarefas"
-            ></div>
           </div>
           <div class="list-space" id="work-space">
             <div id="running"></div>
             <div id="waiting" hidden></div>
+          </div>
+          <div class="attention-strip" id="station-attention" data-tone="normal">
+            <span class="attention-lamp" aria-hidden="true"></span>
+            <div class="attention-copy"><b id="attention-title">Conectando…</b><span id="attention-detail"></span></div>
+            <button type="button" id="attention-action" hidden></button>
           </div>
         </section>
         <section class="board archive" aria-label="Resultados e projetos">
@@ -156,18 +193,18 @@
               aria-label="Lista de resultados ou projetos"
             >
               <button
-                data-view="history"
-                aria-controls="history"
-                aria-pressed="true"
-              >
-                Resultados
-              </button>
-              <button
                 data-view="projects"
                 aria-controls="projects"
-                aria-pressed="false"
+                aria-pressed="true"
               >
                 Projetos <span id="projectCount">—</span>
+              </button>
+              <button
+                data-view="history"
+                aria-controls="history"
+                aria-pressed="false"
+              >
+                Resultados
               </button>
             </div>
             <div
@@ -178,12 +215,12 @@
             ></div>
           </div>
           <div class="list-space" id="archive-space">
-            <div id="history"></div>
-            <div id="projects" hidden></div>
+            <div id="history" hidden></div>
+            <div id="projects"></div>
           </div>
           <div class="trend">
             <div class="trend-title">
-              <h2>Sequência recente</h2>
+              <h2>Resultados recentes</h2>
               <span id="trendSummary"></span>
             </div>
             <div
@@ -240,24 +277,12 @@
             aria-label="Páginas de totais por projeto"
           ></div>
         </div>
-        <figure class="activity-figure" aria-labelledby="requests-title">
-          <figcaption>
-            <strong id="requests-title">Envios de testes</strong
-            ><span class="activity-unit"></span>
-          </figcaption>
-          <div id="request-plot" class="activity-plot"></div>
-        </figure>
-        <figure class="activity-figure" aria-labelledby="runtime-title">
-          <figcaption>
-            <strong id="runtime-title">Tempo de execução</strong
-            ><span class="activity-unit"></span>
-          </figcaption>
-          <div id="runtime-plot" class="activity-plot"></div>
-        </figure>
+        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><strong id="requests-title">Ritmo por projeto</strong><span class="chart-key"><i></i> Envios <i class="dashed"></i> Minutos</span><span class="activity-unit"></span></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
         <div class="activity-notice">
           <p id="activity-status" role="status">Carregando atividade…</p>
         </div>
       </section>
+      <section class="weekly-ribbon" aria-label="Envios de testes nos últimos 84 dias"><div><b>Atividade · 12 semanas</b><small id="weekly-summary">Carregando…</small></div><div class="weekly-days" id="weekly-days"></div><span class="weekly-scale" title="Intensidade de envios por dia">menos <i></i><i></i><i></i><i></i> mais</span></section>
     </main>
     <footer>
       <span class="fx-footer"
@@ -452,6 +477,7 @@
       </details>
       <div class="dialog-actions"><button id="fx-back">Voltar</button></div>
     </dialog>
+    <div id="dispatch-effects" aria-hidden="true" inert></div>
     <div id="fx-stage" aria-hidden="true" inert>
       <div class="finish-field"></div>
       <div id="fx-result" class="fx-scene" hidden>
@@ -485,6 +511,7 @@
         </div>
       </div>
     </div>
+    <script src="/assets/dispatch-motion.js"></script>
     <script src="/assets/dashboard.js"></script>
     <script src="/assets/motion.js"></script>
     <script src="/assets/activity.js"></script>
