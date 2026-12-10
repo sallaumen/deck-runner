@@ -444,6 +444,28 @@ def station_telemetry():
     return metrics
 
 
+
+STATION_ICONS = frozenset(("robot", "dice", "audio", "cargo", "music", "hive", "terminal", "orbit", "layers", "grid"))
+
+
+def station_appearance(projects):
+    """Optional local icon choices; never return unrecognized project or config fields."""
+    try:
+        with (ROOT / "appearance.json").open() as file:
+            choices = json.load(file)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(choices, dict):
+        return {}
+    result = {}
+    for project in projects:
+        name = project["name"]
+        choice = choices.get(name)
+        icon = choice.get("icon") if isinstance(choice, dict) else None
+        if isinstance(icon, str) and icon in STATION_ICONS:
+            result[name] = {"icon": icon}
+    return result
+
 def status():
     observed_at = time.time()
     with contextlib.closing(db()) as c:
@@ -504,6 +526,7 @@ def status():
         project_slots=project_slots,
         max_slots=MAX_SLOTS,
         projects=registry,
+        appearance=station_appearance(registry),
         memory_limit=DEFAULT_MIB * MIB,
         pool_mib=pool,
         scheduler=admission,

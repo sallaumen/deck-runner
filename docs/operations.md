@@ -130,3 +130,15 @@ O endpoint `GET /api/activity?hours=6` ou `?hours=24` mantém as séries por pro
 | `queued_peak`, `running_peak` | Pico simultâneo dentro do intervalo |
 
 Os limites de tempo são `start`, `end` (Unix seconds) e `bucket_seconds` (900 ou 3600). A série inclui toda a fila da estação, não apenas os últimos 100 resultados nem apenas projetos ainda cadastrados. As transições simultâneas são agrupadas, evitando picos fictícios. Acompanhe a fila instantânea com `/api/telemetry` (contagens em `runner`) ou `/api/status`, e o histórico com `/api/activity`.
+
+### Identidade local da estação
+
+As cores derivadas dos cadastros continuam iguais nos pacotes, vagas e gráficos. Para escolher o ícone pixel art de um projeto no Deck, crie `~/.local/share/deck-runner/appearance.json` (fora de `app/` e do Git):
+
+```json
+{
+  "projeto-exemplo": {"icon": "cargo"}
+}
+```
+
+Ícones disponíveis: `robot`, `dice`, `audio`, `cargo`, `music`, `hive`, `terminal`, `orbit`, `layers`, `grid`. A próxima leitura do painel aplica a alteração sem reiniciar o serviço. Arquivo ausente ou inválido e ícones desconhecidos retornam ao ícone determinístico; apenas os ícones válidos dos projetos cadastrados são servidos. Não inclua dados pessoais no repositório público.
