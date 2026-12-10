@@ -1,0 +1,86 @@
+import contextlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import server
+
+# Stands in for podman: image inspect prints an ID, run executes $FAKE_RUN, rm succeeds.
+FAKE_PODMAN = """#!/bin/sh
+case "$1" in
+  image) echo 0123456789abcdef0123456789abcdef ;;
+  run) eval "$FAKE_RUN" ;;
+esac
+"""
+
+
+class ExecuteOutcomeTest(unittest.TestCase):
+    """The executor's final state is what agents report as the test result."""
+
+    def setUp(self):
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(server, "ROOT", temp / "station"))
+        space = server.shutil.disk_usage(temp)._replace(free=64 * server.GIB)
+        self.enterContext(patch.object(server.shutil, "disk_usage", return_value=space))
+        bin_dir = temp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "podman").write_text(FAKE_PODMAN)
+        (bin_dir / "podman").chmod(0o755)
+        self.enterContext(patch.dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}"))
+        server.register(dict(name="alpha", common="/repos/alpha", profile="python", db_user="test", port=5434))
+        source = temp / "source"
+        git = ["git", "-c", "user.name=Test", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false"]
+        subprocess.run([*git, "init", "-q", str(source)], check=True)
+        (source / "test_ok.py").write_text("pass\n")
+        subprocess.run([*git, "-C", str(source), "add", "."], check=True)
+        subprocess.run([*git, "-C", str(source), "commit", "-qm", "base"], check=True)
+        self.bundle = temp / "snapshot.bundle"
+        subprocess.run(["git", "-C", str(source), "bundle", "create", "-q", str(self.bundle), "HEAD"],
+                       check=True, capture_output=True)
+
+        def rev(name):
+            return subprocess.check_output(["git", "-C", str(source), "rev-parse", name], text=True).strip()
+
+        self.commit, self.tree = rev("HEAD"), rev("HEAD^{tree}")
+
+    def run_job(self, job, fake_run, *, timeout=60, cancel=0, tree=None):
+        folder = server.ROOT / "jobs" / job
+        folder.mkdir(parents=True)
+        (folder / "snapshot.bundle").write_bytes(self.bundle.read_bytes())
+        meta = dict(project="alpha", command=["python3", "-m", "unittest"], timeout=timeout, lane=0,
+                    owner="test", label="outcome", source_commit=self.commit,
+                    snapshot_commit=self.commit, tree=tree or self.tree)
+        with contextlib.closing(server.db()) as c, c:
+            c.execute("INSERT INTO jobs(id,meta,state,created,started,cancel) VALUES(?,?,?,?,?,?)",
+                      (job, json.dumps(meta), "running", 1, 1, cancel))
+        with patch.dict(os.environ, FAKE_RUN=fake_run):
+            server.execute(job)
+        return server.jobrow(job)
+
+    def test_exit_code_decides_passed_or_failed(self):
+        passed = self.run_job("a00000000001", "exit 0")
+        failed = self.run_job("a00000000002", "exit 3")
+        self.assertEqual((passed["state"], passed["exit_code"]), ("passed", 0))
+        self.assertEqual((failed["state"], failed["exit_code"]), ("failed", 3))
+        log = (server.ROOT / "jobs" / "a00000000002" / "output.log").read_text()
+        self.assertIn("Executor result: failed; exit code: 3", log)
+        self.assertFalse((server.ROOT / "jobs" / "a00000000001" / "snapshot.bundle").exists())
+
+    def test_cancel_and_timeout_never_report_a_pass(self):
+        cancelled = self.run_job("b00000000001", "sleep 1; exit 0", cancel=1)
+        timed_out = self.run_job("b00000000002", "sleep 3; exit 0", timeout=1)
+        self.assertEqual(cancelled["state"], "cancelled")
+        self.assertEqual(timed_out["state"], "timeout")
+
+    def test_snapshot_identity_mismatch_fails_before_running(self):
+        row = self.run_job("c00000000001", "exit 0", tree="f" * 40)
+        self.assertEqual(row["state"], "failed")
+        self.assertIn("Snapshot identity mismatch", row["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()
