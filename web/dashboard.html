@@ -106,6 +106,7 @@
             <span class="instrument-name">GPU em uso</span><b id="gpu">—</b>
             <div class="resource-meter" aria-hidden="true"><i></i></div>
             <small id="gpu-detail">Sem leitura</small>
+            <span class="vcn-readout" id="vcn-readout" aria-label="Motor de vídeo sem leitura">VCN <b id="vcn-value">—</b></span>
           </div>
           <div class="instrument" id="ram-instrument">
             <span class="instrument-name">RAM livre</span><b id="ram">—</b>
@@ -127,6 +128,7 @@
           <div class="flow-grid">
             <figure class="flow-card" data-series="queued">
               <figcaption>Fila <b id="flow-queued">—</b></figcaption>
+              <div class="queue-cargo" id="queue-cargo" role="img" aria-label="Fila sem leitura"></div>
               <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Histórico da fila"></svg>
               <small class="flow-scale">Sem amostras</small>
             </figure>

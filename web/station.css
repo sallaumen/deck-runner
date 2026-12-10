@@ -1172,3 +1172,27 @@ main { gap: 9px; }
   .activity-key th, .activity-key td { line-height: 1.22; }
   #legend-pages button { min-height: 24px; }
 }
+
+/* One industrial station, not several competing illustrations. The light is
+   stateful; only actual admitted work animates the existing pilot. */
+body { --scene-hue: #3b5872; --scene-level: 0; background-color: #0d1622; background-image: radial-gradient(ellipse at 80% 0%, color-mix(in srgb,var(--scene-hue) 20%,transparent),transparent 65%); }
+body[data-scene="working"] { --scene-hue: #489b94; }
+body[data-scene="waiting"] { --scene-hue: #ae7a42; }
+body[data-scene="congested"] { --scene-hue: #b96d3e; }
+body[data-scene="paused"] { --scene-hue: #897755; }
+body[data-scene="offline"] { --scene-hue: #5a6370; }
+.display .overview, .overview { border-color: color-mix(in srgb,var(--scene-hue) 45%,#26384d); }
+.display .bay { background: linear-gradient(110deg,#11192d 15%,color-mix(in srgb,var(--scene-hue) 30%,#11192d)); }
+.bay-world::before { content:""; position:absolute; inset:0; pointer-events:none; background: radial-gradient(ellipse at 79% 65%,color-mix(in srgb,var(--scene-hue) 55%,transparent),transparent 47%); opacity: calc(.15 + var(--scene-level)*.48); transition:opacity .6s ease; }
+.display .work { background:#101b2b; }
+.display #work-space .empty { background: transparent; }
+.display .capacity { background: linear-gradient(115deg,color-mix(in srgb,var(--scene-hue) 14%,#21314a),#162238 82%); }
+.queue-cargo { display:flex; align-items:center;gap:3px;height:12px;min-height:12px;overflow:hidden; padding:2px 1px 2px 0; border-bottom:1px solid #30445b; }
+.queue-cargo i { flex:0 1 12px; height:8px; min-width:4px; border-radius:1px; }
+.queue-cargo .cargo-slot { border:1px dashed #506275; opacity:.55; }
+.queue-cargo .cargo-crate { --cargo-ink:#76cddd; background:linear-gradient(135deg,color-mix(in srgb,var(--cargo-ink) 72%,white) 0 22%,var(--cargo-ink) 23% 72%,color-mix(in srgb,var(--cargo-ink) 55%,#132236) 73%); border:1px solid #ffffff22; box-shadow:1px 1px #07121f; }
+.queue-cargo .cargo-overflow { font:650 9px/1 var(--mono); color:#ffca82; margin-left:1px; white-space:nowrap; }
+.vcn-readout { font-size:10px; color:#9ec6d2; white-space:nowrap; line-height:1; display:flex; justify-content:space-between; }.vcn-readout b { font:650 10px/1 var(--mono); color:#83dfb6; }
+#gpu-instrument { grid-template-rows:auto auto 5px auto auto; }
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:680px) { .queue-cargo{height:9px;min-height:9px;padding:0}.queue-cargo i{height:6px}.flow-card[data-series="queued"] svg{height:13px}.vcn-readout{font-size:9px}.vcn-readout b{font-size:9px} }
+@media(prefers-reduced-motion:reduce){.bay-world::before{transition:none}}

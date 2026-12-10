@@ -199,6 +199,7 @@ const FLOW_STEP = 15;
 const FLOW_BUCKETS = 120;
 let flowInstance, flowPrevious, flowSamples = new Map();
 let hardware, hardwareRead = 0, hardwarePending = false;
+let acceleratorSnapshot=null, acceleratorRead=0, acceleratorPending=false;
 let durableFlow, durableFlowStale = false;
 const validNumber = (value) => Number.isFinite(value) && value >= 0;
 const percent = (value) => validNumber(value) && value <= 100 ? value : null;
@@ -216,6 +217,7 @@ function recordFlow(status, interrupted) {
     flowPrevious = null;
     hardware = null;
     hardwareRead = 0;
+    acceleratorSnapshot=null;acceleratorRead=0;
   }
   if (!status.alive) {
     flowPrevious = null;
@@ -320,10 +322,50 @@ function setInstrument(id, value, usage, detail, tone) {
   if (detail != null) byId(id + "-detail").textContent = detail;
 }
 
+// Ambient direction is derived from work, not from animation or fabricated utilization.
+function renderStationScene(status, active, queued, stale) {
+  const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
+  const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
+  const waiting = live ? acceleratorSnapshot.active.filter(j=>j.state==='waiting'||j.state==='uploading').length : 0;
+  const slots = Math.max(1,status.slots||1);
+  const backlog = queued.length + waiting;
+  const state = stale ? 'offline' : status.paused ? 'paused' : backlog>=slots ? 'congested' : backlog ? 'waiting' : active.length+accelerated ? 'working' : 'idle';
+  document.body.dataset.scene=state;
+  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,(active.length+accelerated+backlog)/slots)));
+  const bay=document.querySelector('.bay');
+  bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  const lane=byId('queue-cargo');
+  const signature=stale?'unknown':JSON.stringify(queued.slice(0,8).map(j=>[j.id,j.meta.project]))+'|'+queued.length;
+  if(lane.dataset.signature!==signature){
+    lane.dataset.signature=signature;lane.replaceChildren();
+    if(stale){lane.setAttribute('aria-label','Fila sem leitura');lane.dataset.state='unknown';return;}
+    lane.dataset.state=queued.length?'loaded':'empty';
+    lane.setAttribute('aria-label',queued.length?`${queued.length} tarefas aguardando execução`:'Nenhuma tarefa aguardando');
+    if(!queued.length){for(let i=0;i<5;i++){const cell=document.createElement('i');cell.className='cargo-slot';lane.append(cell);}return;}
+    for(const job of queued.slice(0,8)){
+      const crate=document.createElement('i');crate.className='cargo-crate';crate.style.setProperty('--cargo-ink',projectColors.get(job.meta.project)||'#76cddd');crate.title=job.meta.project+' · '+job.meta.label;lane.append(crate);
+    }
+    if(queued.length>8){const more=document.createElement('span');more.className='cargo-overflow';more.textContent='+'+(queued.length-8);lane.append(more);}
+  }
+}
+
+async function refreshAccelerators(){
+  if(!data||offline||!data.alive||acceleratorPending||Date.now()-acceleratorRead<15000)return;
+  acceleratorPending=true;acceleratorRead=Date.now();
+  const instance=data.instance;
+  try{
+    const response=await fetch('/api/accelerators?hours=6',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!response.ok)throw Error();
+    const sample=await response.json();
+    if(data?.instance===instance&&!offline&&Array.isArray(sample.active)){acceleratorSnapshot=sample;renderInstruments(data,data.jobs.filter(j=>j.state==='running'),data.jobs.filter(j=>j.state==='queued'),!data.alive);}
+  }catch{acceleratorSnapshot=null;}finally{acceleratorPending=false;}
+}
+
 function renderInstruments(status, active, queued, stale) {
   const extra = !stale && hardware?.instance === status.instance && Date.now() - hardwareRead < 30000 ? hardware : {};
   const cpu = stale ? null : percent(status.cpu_percent);
   const gpu = stale ? null : percent(Object.hasOwn(status, "gpu_percent") ? status.gpu_percent : extra.gpu_percent);
+  const vcn = stale ? null : percent(Object.hasOwn(status,"vcn_percent")?status.vcn_percent:extra.vcn_percent);
   const ram = stale ? null : status.available_memory;
   const disk = stale ? null : status.disk_free;
   const ramUse = freePercent(ram, status.memory_total ?? extra.memory_total);
@@ -334,6 +376,8 @@ function renderInstruments(status, active, queued, stale) {
   setInstrument("cpu", pctValue(cpu), cpu, cpu == null ? "Sem leitura" :
     (status.cpu_count ? status.cpu_count + " CPUs lógicas" : "Uso do host"));
   setInstrument("gpu", pctValue(gpu), gpu, gpu == null ? "Sem leitura" : validNumber(status.gpu_vram_used) ? gib(status.gpu_vram_used) + " GiB VRAM" : "Uso do host");
+  byId("vcn-value").textContent=pctValue(vcn);
+  byId("vcn-readout").setAttribute("aria-label",vcn==null?"Motor de vídeo sem leitura":"Motor de vídeo "+pctValue(vcn));
   setInstrument("ram", gibValue(ram), ramUse, ramUse == null ? "Total indisponível" : Math.round(ramUse) + "% em uso");
   setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
   const reason = status.reason || "";
@@ -359,6 +403,7 @@ function renderInstruments(status, active, queued, stale) {
   const bay = document.querySelector(".bay");
   bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
   renderFlow(active, queued, stale);
+  renderStationScene(status, active, queued, stale);
 }
 
 async function refreshHardware() {
@@ -971,6 +1016,7 @@ async function refresh() {
     offline = false;
     render();
     void refreshHardware();
+    void refreshAccelerators();
     highlightOutput(previous);
     if (!previous || previous.instance !== data.instance)
       document.dispatchEvent(new Event("station-resync"));
