@@ -74,23 +74,10 @@
               ></div>
             </div>
           </div>
-          <p class="metrics">
-            <span>CPU em uso <b id="cpu">—</b></span
-            ><span>RAM livre <b id="ram">—</b></span
-            ><span>Disco livre <b id="disk">—</b></span>
-            <button
-              id="open-storage"
-              aria-haspopup="dialog"
-              aria-label="Ver armazenamento e limpeza"
-            >
-              Testes no disco <b id="storage-used">—</b>
-              <span aria-hidden="true">›</span>
-            </button>
-          </p>
         </div>
         <div class="capacity">
           <div class="capacity-title">
-            <h2>Ocupação do Deck</h2>
+            <h2>Ocupação do Deck <span id="station-load" class="station-load">Conectando</span></h2>
             <strong id="usage"
               ><span id="used-count">—</span><span id="slot-count"></span
             ></strong>
@@ -105,8 +92,57 @@
             aria-label="Ocupação do Deck"
           ></div>
           <p id="policy"></p>
+          <p id="bottleneck" class="bottleneck" aria-live="off">Aguardando leitura</p>
         </div>
       </div>
+      <section class="command-deck" aria-label="Instrumentos da estação">
+        <div class="metrics" aria-label="Recursos do Deck">
+          <div class="instrument" id="cpu-instrument">
+            <span class="instrument-name">CPU em uso</span><b id="cpu">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <small id="cpu-detail">Sem leitura</small>
+          </div>
+          <div class="instrument" id="gpu-instrument">
+            <span class="instrument-name">GPU em uso</span><b id="gpu">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <small id="gpu-detail">Sem leitura</small>
+          </div>
+          <div class="instrument" id="ram-instrument">
+            <span class="instrument-name">RAM livre</span><b id="ram">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <small id="ram-detail">Sem leitura</small>
+          </div>
+          <div class="instrument" id="disk-instrument">
+            <span class="instrument-name">Disco livre</span><b id="disk">—</b>
+            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <button id="open-storage" aria-haspopup="dialog" aria-label="Ver armazenamento e limpeza">
+              Testes <b id="storage-used">—</b><span aria-hidden="true">›</span>
+            </button>
+          </div>
+        </div>
+        <section class="flow-console" aria-label="Histórico de fluxo da estação">
+          <div class="flow-heading">
+            <strong>Fluxo de tarefas</strong><span id="flow-period">Sessão · até 30 min</span>
+          </div>
+          <div class="flow-grid">
+            <figure class="flow-card" data-series="queued">
+              <figcaption>Fila <b id="flow-queued">—</b></figcaption>
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Histórico da fila"></svg>
+              <small class="flow-scale">Sem amostras</small>
+            </figure>
+            <figure class="flow-card" data-series="running">
+              <figcaption>Executando <b id="flow-running">—</b></figcaption>
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Histórico de execuções"></svg>
+              <small class="flow-scale">Sem amostras</small>
+            </figure>
+            <figure class="flow-card" data-series="finished">
+              <figcaption>Concluídas <b id="flow-finished">—</b></figcaption>
+              <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Conclusões observadas por intervalo de 15 segundos"></svg>
+              <small class="flow-scale">Por 15 s</small>
+            </figure>
+          </div>
+        </section>
+      </section>
       <div class="toolbar hide-display">
         <label for="filter"
           >Projeto

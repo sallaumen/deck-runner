@@ -18,3 +18,22 @@ A estação acompanha testes a uma distância de braço, em uma tela de 1280 × 
 Os valores de cor e tipografia estão em `web/dashboard.css`. Valide mudanças em 1280 × 800 e 375 × 812, com a fila vazia, ativa, pausada e sem conexão. Use `scripts/preview.py` para imagens públicas.
 
 Na tela do Deck, cada execução tem sua própria faixa na cor do projeto, com agente e tarefa. A faixa abre o log daquela execução. Em 1280 × 800, duas execuções ganham linhas grandes e três ou mais usam até três linhas por página. O controle muda de página dentro da doca. Concluir uma tarefa real destaca as que já estavam rodando e continuam. Em espera, a doca mostra a primeira tarefa da fila ou o último resultado. A arte de carga aparece no espaço livre sob a lista e os gráficos usam a mesma paleta das faixas.
+
+## Instrumentos e fluxo
+
+A faixa de instrumentos é global, mesmo com o filtro de projeto ativo. CPU/GPU
+mostram porcentagem de uso; RAM e disco mostram espaço livre e uma régua de uso
+quando o total está disponível. Uma leitura ausente é "—", não zero. A reserva
+de disco e o motivo de admissão do executor têm prioridade sobre indicadores
+heurísticos de pressão. Nenhum controle altera automaticamente os limites.
+
+O fluxo usa os 24 intervalos de `/api/activity.queue` quando disponíveis:
+fila e execução mostram a ocupação ao fim do intervalo (linha sólida) e o
+pico (tracejado); conclusões mostram encerramentos por intervalo. O número de
+fila e execução no cartão é a leitura atual, não o último ponto histórico.
+Em executores antigos, a seção mantém apenas as observações desta sessão
+(até 30 minutos em intervalos de 15 s), sem preencher lacunas offline.
+
+A intensidade do piloto depende da carga real, com um único ciclo de patrulha
+e um único ciclo do reator, independente do número de tarefas. O painel
+continua respeitando movimento reduzido e as opções de efeitos.

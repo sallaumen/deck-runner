@@ -34,10 +34,10 @@ test(
       await page.getByRole("heading", { name: "estudio / atlas" }).waitFor();
       assert.equal(await page.locator("#connection").innerText(), "Executor ativo");
       assert.equal(await page.locator("#usage").innerText(), "2 / 5");
-      assert.match(
-        await page.locator(".metrics").innerText(),
-        /^CPU em uso\s+37%\s+RAM livre\s+7,4 GiB\s+Disco livre\s+84 GiB/,
-      );
+      assert.equal(await page.locator("#cpu").innerText(), "37%");
+      assert.equal(await page.locator("#gpu").innerText(), "12%");
+      assert.equal(await page.locator("#ram").innerText(), "7,4 GiB");
+      assert.equal(await page.locator("#disk").innerText(), "84 GiB");
       assert.equal(await page.locator("#history .history-row").count(), 4);
       const segment = page.locator("#trend a").first();
       await segment.click();

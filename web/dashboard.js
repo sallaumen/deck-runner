@@ -193,6 +193,196 @@ function renderCrew(active) {
     });
   }
 }
+// The flow recorder keeps only observations from this panel. Missing intervals
+// stay blank; the recent-results window is not a complete historical ledger.
+const FLOW_STEP = 15;
+const FLOW_BUCKETS = 120;
+let flowInstance, flowPrevious, flowSamples = new Map();
+let hardware, hardwareRead = 0, hardwarePending = false;
+let durableFlow, durableFlowStale = false;
+const validNumber = (value) => Number.isFinite(value) && value >= 0;
+const percent = (value) => validNumber(value) && value <= 100 ? value : null;
+const freePercent = (free, total) =>
+  validNumber(free) && validNumber(total) && total > 0 && free <= total
+    ? 100 * (1 - free / total) : null;
+
+function recordFlow(status, interrupted) {
+  const at = status.observed_at;
+  if (!Number.isFinite(at)) return;
+  if (flowInstance !== status.instance) {
+    if (flowInstance !== undefined) durableFlow = null;
+    flowInstance = status.instance;
+    flowSamples.clear();
+    flowPrevious = null;
+    hardware = null;
+    hardwareRead = 0;
+  }
+  if (!status.alive) {
+    flowPrevious = null;
+    return;
+  }
+  if (flowPrevious && at <= flowPrevious) return;
+  const bucket = Math.floor(at / FLOW_STEP);
+  const continuous = !interrupted && flowPrevious != null && at - flowPrevious <= 12;
+  const prior = flowSamples.get(bucket);
+  const completed = continuous
+    ? status.jobs.filter(j => Number.isFinite(j.finished) && j.finished > flowPrevious && j.finished <= at).length
+    : null;
+  flowSamples.set(bucket, {
+    queued: status.jobs.filter(j => j.state === "queued").length,
+    running: status.jobs.filter(j => j.state === "running").length,
+    finished: completed == null ? null : (prior?.finished ?? 0) + completed,
+  });
+  for (const key of flowSamples.keys()) {
+    if (key <= bucket - FLOW_BUCKETS) flowSamples.delete(key);
+  }
+  flowPrevious = at;
+}
+
+// /api/activity.queue is optional while older executors are still deployed.
+function updateDurableFlow(result, stale = false) {
+  const queue = result?.queue;
+  const keys = ["queued", "running", "finished", "queued_peak", "running_peak"];
+  if (result && queue && keys.every(key =>
+    Array.isArray(queue[key]) && queue[key].length === 24 && queue[key].every(validNumber)
+  ) && validNumber(result.bucket_seconds) && result.bucket_seconds > 0) {
+    durableFlow = result;
+  } else if (!stale) {
+    durableFlow = null;
+  }
+  durableFlowStale = stale;
+  if (data) renderFlow(
+    data.jobs.filter(j => j.state === "running"),
+    data.jobs.filter(j => j.state === "queued"),
+    offline || !data.alive
+  );
+}
+
+function renderFlow(active, queued, stale) {
+  const newest = Math.max(0, ...flowSamples.keys());
+  const history = durableFlow;
+  const interval = history ? history.bucket_seconds / 60 + " min" : "15 s";
+  const graphStale = stale || (history && durableFlowStale);
+  for (const card of document.querySelectorAll(".flow-card")) {
+    const key = card.dataset.series;
+    const values = history ? history.queue[key] : [...flowSamples.values()].map(sample => sample[key]).filter(validNumber);
+    const peaks = history && key !== "finished" ? history.queue[key + "_peak"] : values;
+    const peak = Math.max(1, ...peaks);
+    const current = key === "queued" ? queued.length : key === "running" ? active.length :
+      history ? values.at(-1) : flowSamples.get(newest)?.finished;
+    byId("flow-" + key).textContent = stale || !validNumber(current) ? "—" : current;
+    const axis = card.querySelector(".flow-scale");
+    axis.textContent = values.length ? "Pico " + Math.max(...peaks) + (key === "finished" ? " / " + interval : history ? " · fim + pico" : "") : "Sem amostras";
+    const svg = card.querySelector("svg");
+    const path = [], dots = [], peakPath = [];
+    let previous;
+    const point = (x, value) => x + " " + (29 - value / peak * 25).toFixed(2);
+    if (history) {
+      values.forEach((value, i) => {
+        const x = 2 + i * 116 / (values.length - 1);
+        path.push((i ? "L" : "M") + point(x, value));
+        if (key !== "finished") peakPath.push((i ? "L" : "M") + point(x, peaks[i]));
+      });
+    } else {
+      for (const [bucket, sample] of flowSamples) {
+        const value = sample[key];
+        if (!validNumber(value)) { previous = undefined; continue; }
+        const x = 119 - (newest - bucket);
+        path.push((previous === bucket - 1 ? "L" : "M") + point(x, value));
+        dots.push('<circle cx="' + x + '" cy="' + (29 - value / peak * 25).toFixed(2) + '" r="1.3"/>');
+        previous = bucket;
+      }
+    }
+    const markup = '<path class="flow-gridline" d="M0 4H120 M0 16H120 M0 29H120"/>' +
+      '<path class="flow-peak" d="' + peakPath.join(" ") + '"/>' +
+      '<path class="flow-trace" d="' + path.join(" ") + '"/>' + dots.join("");
+    if (svg.dataset.markup !== markup) {
+      svg.innerHTML = markup;
+      svg.dataset.markup = markup;
+    }
+    svg.setAttribute("aria-label", card.querySelector("figcaption").textContent.trim() +
+      " · " + axis.textContent + (history ? " · histórico do executor" : " · observações da sessão") +
+      (graphStale ? " · leitura interrompida" : ""));
+    card.title = history
+      ? "Intervalos de " + interval + " · " + clock(history.start) + "–" + clock(history.end) +
+        (key === "finished" ? " · tarefas encerradas por intervalo" : " · linha: fim do intervalo; tracejado: pico")
+      : "Observações desta sessão, até 30 min. Lacunas indicam ausência de leitura.";
+  }
+  byId("flow-period").textContent = graphStale ? "Histórico · sem sinal" :
+    history ? "Últimas " + Math.round((history.end - history.start) / 3600) + " h · " + interval : "Sessão · até 30 min";
+}
+
+function setInstrument(id, value, usage, detail, tone) {
+  byId(id).textContent = value;
+  const card = byId(id + "-instrument");
+  card.dataset.tone = tone || (usage == null ? "unknown" : usage >= 90 ? "critical" : usage >= 75 ? "warning" : "normal");
+  card.style.setProperty("--resource-load", usage == null ? "0%" : usage + "%");
+  if (detail != null) byId(id + "-detail").textContent = detail;
+}
+
+function renderInstruments(status, active, queued, stale) {
+  const extra = !stale && hardware?.instance === status.instance && Date.now() - hardwareRead < 30000 ? hardware : {};
+  const cpu = stale ? null : percent(status.cpu_percent);
+  const gpu = stale ? null : percent(Object.hasOwn(status, "gpu_percent") ? status.gpu_percent : extra.gpu_percent);
+  const ram = stale ? null : status.available_memory;
+  const disk = stale ? null : status.disk_free;
+  const ramUse = freePercent(ram, status.memory_total ?? extra.memory_total);
+  const diskUse = freePercent(disk, status.disk_total ?? extra.disk_total);
+  const gibValue = value => validNumber(value) ? gib(value) + " GiB" : "—";
+  const pctValue = value => value == null ? "—" : Math.round(value) + "%";
+  const diskBlocked = validNumber(disk) && validNumber(status.disk_admit) && disk < status.disk_admit;
+  setInstrument("cpu", pctValue(cpu), cpu, cpu == null ? "Sem leitura" :
+    (status.cpu_count ? status.cpu_count + " CPUs lógicas" : "Uso do host"));
+  setInstrument("gpu", pctValue(gpu), gpu, gpu == null ? "Sem leitura" : validNumber(status.gpu_vram_used) ? gib(status.gpu_vram_used) + " GiB VRAM" : "Uso do host");
+  setInstrument("ram", gibValue(ram), ramUse, ramUse == null ? "Total indisponível" : Math.round(ramUse) + "% em uso");
+  setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
+  const reason = status.reason || "";
+  const limited = queued.length > 0 && !!reason;
+  const pressure = [cpu, ramUse, gpu].some(value => value != null && value >= 90);
+  const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (active.length && pressure) || (queued.length && active.length >= status.slots) ? "saturated" :
+    active.length || queued.length ? "active" : "idle";
+  const labels = {offline:"Sem sinal", paused:"Pausado", saturated:"Saturado", active:"Operando", idle:"Ocioso"};
+  let bottleneck = "Sem bloqueio informado";
+  if (stale) bottleneck = "Leitura interrompida";
+  else if (status.paused) bottleneck = "Admissão pausada";
+  else if (diskBlocked) bottleneck = "Disco · abaixo da reserva de admissão";
+  else if (reason) bottleneck = reason;
+  else if (queued.length && active.length >= status.slots) bottleneck = "Limite global de concorrência";
+  else if (cpu != null && cpu >= 90) bottleneck = "CPU sob alta carga · observado";
+  else if (ramUse != null && ramUse >= 90) bottleneck = "RAM sob alta carga · observado";
+  else if (gpu != null && gpu >= 90) bottleneck = "GPU sob alta carga · observado";
+  else if (queued.length) bottleneck = "Tarefas aguardando admissão";
+  document.body.dataset.load = load;
+  byId("station-load").textContent = labels[load];
+  byId("bottleneck").textContent = bottleneck;
+  byId("bottleneck").title = bottleneck;
+  const bay = document.querySelector(".bay");
+  bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
+  renderFlow(active, queued, stale);
+}
+
+async function refreshHardware() {
+  if (!data || offline || !data.alive || hardwarePending || Date.now() - hardwareRead < 15000) return;
+  // Totals are available on existing telemetry endpoints, independent of the scheduler.
+  const instance = data.instance;
+  if (validNumber(data.memory_total) && validNumber(data.disk_total) && percent(data.gpu_percent) != null) return;
+  hardwarePending = true;
+  hardwareRead = Date.now();
+  try {
+    const response = await fetch("/api/telemetry", {cache:"no-store", signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw Error();
+    const sample = await response.json();
+    if (sample.instance === instance && data?.instance === instance && !offline) {
+      hardware = sample;
+      if (!document.hidden) renderInstruments(data, data.jobs.filter(j => j.state === "running"), data.jobs.filter(j => j.state === "queued"), !data.alive);
+    }
+  } catch {
+    hardware = null;
+  } finally {
+    hardwarePending = false;
+  }
+}
+
 function updateHeadline(active, queued) {
   const busy = active.length > 0 && data.alive && !offline;
   const scene = document.querySelector(".bay");
@@ -552,11 +742,7 @@ function render() {
       })
       .join("") + bars(0, Math.max(0, data.slots - active.length)),
   );
-  // Older executors and the first reading after a start have no CPU figure.
-  byId("cpu").textContent =
-    data.cpu_percent == null ? "—" : data.cpu_percent + "%";
-  byId("ram").textContent = gib(data.available_memory) + " GiB";
-  byId("disk").textContent = gib(data.disk_free) + " GiB";
+  renderInstruments(data, active, queued, offline || !data.alive);
   updateHeadline(active, queued);
   if (!offline && byId("message").textContent !== (data.reason || ""))
     byId("message").textContent = data.reason || "";
@@ -757,6 +943,9 @@ function render() {
 function showOffline() {
   byId("summary-name").textContent = "Reconectando…";
   document.body.dataset.state = "offline";
+  document.body.dataset.load = "offline";
+  byId("station-load").textContent = "Sem sinal";
+  byId("bottleneck").textContent = "Leitura interrompida";
   byId("connection").textContent = "Sem conexão";
   byId("connection").classList.remove("online");
   byId("pause").disabled = true;
@@ -776,10 +965,12 @@ async function refresh() {
     const incoming = await r.json();
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
+    recordFlow(incoming, !previous || previous.instance !== incoming.instance);
     data = incoming;
     lastRead = Date.now() / 1000;
     offline = false;
     render();
+    void refreshHardware();
     highlightOutput(previous);
     if (!previous || previous.instance !== data.instance)
       document.dispatchEvent(new Event("station-resync"));
@@ -794,6 +985,9 @@ async function refresh() {
     sampleTime = stationTime();
     advancing = false;
     offline = true;
+    flowPrevious = null;
+    hardware = null;
+    hardwareRead = 0;
     if (data) render();
     else showOffline();
   } finally {

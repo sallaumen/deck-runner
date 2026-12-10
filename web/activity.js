@@ -196,6 +196,7 @@
       const result = await response.json();
       if (request !== pending) return;
       sample = result;
+      updateDurableFlow(result);
       let inksChanged = false;
       for (const row of result.projects) {
         const ink = color(row);
@@ -207,6 +208,7 @@
       status.hidden = true;
     } catch {
       if (request !== pending) return;
+      updateDurableFlow(null, true);
       status.textContent = sample
         ? "Sem conexão · dados de " + hour(sample.end)
         : "Atividade indisponível. Tentando novamente…";
@@ -222,6 +224,7 @@
   }
   period.onchange = () => {
     sample = null;
+    updateDurableFlow(null);
     byId("legend-pages").hidden = true;
     pages.delete("activity-totals");
     for (const id of ["activity-totals", "request-plot", "runtime-plot"])
