@@ -18,7 +18,7 @@
   const hour = (seconds) => time.format(seconds * 1000);
   const sum = (values) => values.reduce((total, value) => total + value, 0);
   const color = (row) => projectInk(row.color);
-  let sample, pending, timer;
+  let sample, pending = false, rerun = false, suspended = false, timer;
   function marker(row, x, y) {
     const shapes = [
       '<circle r="3.5"/>',
@@ -138,16 +138,19 @@
     clearTimeout(chartUpdate);
     chartUpdate = null;
     clearTimeout(timer);
-    pending?.abort();
-    const request = (pending = new AbortController());
+    suspended = false;
+    if (pending) { rerun = true; return; }
+    pending = true;
+    const requestedPeriod = period.value;
+    // Keep one request in flight rather than repeatedly aborting a routed WebKit fetch.
     try {
-      const response = await fetch("/api/activity?hours=" + period.value, {
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+      const response = await fetch("/api/activity?hours=" + requestedPeriod, {
+        signal: AbortSignal.timeout(8000),
         cache: "no-store",
       });
       if (!response.ok) throw Error();
       const result = await response.json();
-      if (request !== pending) return;
+      if (suspended || document.hidden || requestedPeriod !== period.value) return;
       sample = result;
       updateDurableFlow(result);
       let inksChanged = false;
@@ -160,18 +163,19 @@
       render();
       status.hidden = true;
     } catch {
-      if (request !== pending) return;
+      if (suspended || document.hidden || requestedPeriod !== period.value) return;
       updateDurableFlow(null, true);
       status.textContent = sample
         ? "Sem conexão · dados de " + hour(sample.end)
         : "Atividade indisponível. Tentando novamente…";
       status.hidden = false;
     } finally {
-      if (request === pending) {
-        pending = null;
-        timer = setTimeout(() => {
-          if (!document.hidden) refresh();
-        }, 60000);
+      pending = false;
+      const again = rerun;
+      rerun = false;
+      if (!suspended && !document.hidden) {
+        if (again) queueMicrotask(refresh);
+        else timer = setTimeout(refresh, 60000);
       }
     }
   }
@@ -203,10 +207,11 @@
     clearTimeout(timer);
     clearTimeout(chartUpdate);
     chartUpdate = null;
-    pending?.abort();
-    pending = null;
+    suspended = true;
+    rerun = false;
   }
   window.addEventListener("pagehide", suspend);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) suspend();
     else refresh();
