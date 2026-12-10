@@ -1226,3 +1226,8 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
   .display .bay-world{aspect-ratio:2.75}
   .display .headline{align-content:center}
 }
+
+.bay-load-lamps{position:absolute;right:8%;bottom:5%;display:flex;gap:3px;z-index:1;padding:2px 3px;border:1px solid #63799166;background:#102032ad;border-radius:2px;}
+.bay-load-lamps i{height:3px;width:6px;background:#283d52;border-radius:1px;}
+.bay-load-lamps i.lit{background:color-mix(in srgb,var(--scene-hue) 70%,#dff6ef);box-shadow:0 0 4px color-mix(in srgb,var(--scene-hue) 75%,white);}
+@media(min-width:1100px) and (min-height:740px){.station-yard{min-height:57px;background-size:auto,auto 160px}.yard-track .queue-cargo{height:28px;min-height:28px}.yard-track .queue-cargo i{height:19px;flex-basis:23px}.yard-gate{height:34px;width:19px}}

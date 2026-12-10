@@ -335,6 +335,9 @@ function renderStationScene(status, active, queued, stale) {
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,(active.length+accelerated+backlog)/slots)));
   const bay=document.querySelector('.bay');
   bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  const lamps=bay.querySelectorAll(".bay-load-lamps i");
+  const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
+  lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
   if(!stale&&accelerated>0){bay.dataset.working="true";bay.dataset.intensity=active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
     if(!active.length&&!queued.length&&!status.paused&&!status.reason){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
   }

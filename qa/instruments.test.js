@@ -34,6 +34,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
     assert.equal(await page.locator("#queue-cargo .cargo-slot").count(),5);
+    assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");
     acceleratorActive=[{state:"running",engine:"vulkan"}];
     await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
@@ -56,6 +57,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
     assert.equal(await page.locator("#queue-cargo .cargo-crate").count(),8);
+    assert.equal(await page.locator(".bay-load-lamps .lit").count(),8);
     assert.equal(await page.locator("#queue-cargo .cargo-overflow").innerText(),"+68");
     assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
     assert.equal(await page.locator("#flow-running").innerText(), "32");
