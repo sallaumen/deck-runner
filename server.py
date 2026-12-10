@@ -1057,6 +1057,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             assets = Path(__file__).parent / "web"
             if path in (
                 "/assets/dashboard.css",
+                "/assets/accelerators.css",
+                "/assets/accelerators.js",
                 "/assets/dashboard.js",
                 "/assets/motion.js",
                 "/assets/motion.css",
@@ -1117,6 +1119,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(
                     json.dumps(row, indent=2, ensure_ascii=False), "application/json"
                 )
+            if path == "/accelerators":
+                return self.send((assets / "accelerators.html").read_text())
             if path != "/":
                 return self.send("Not found", code=404)
             page = (assets / "dashboard.html").read_text().replace("__TOKEN__", TOKEN)

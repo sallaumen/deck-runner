@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deck Runner · Aceleradores</title><link rel="stylesheet" href="/assets/accelerators.css"></head>
+<body><main>
+<header><div><p class="eyebrow">DECK RUNNER / COMPUTE</p><h1>Central de aceleradores</h1><p class="muted">Trabalho real por unidade de processamento.</p></div><a href="http://127.0.0.1:4040/">Fila de testes</a></header>
+<section class="connection" aria-live="polite"><span id="connection">Conectando…</span><label for="hours">Histórico <select id="hours"><option value="6">6 horas</option><option value="24" selected>24 horas</option><option value="168">7 dias</option></select></label></section>
+<section class="meters" aria-label="Ocupação do hardware">
+<article><h2>CPU <span>Testes e compilação</span></h2><strong id="cpu">—</strong><progress id="cpu-bar" max="100"></progress><p id="queue" class="muted">Fila indisponível</p></article>
+<article><h2>GPU <span>Vulkan / 3D</span></h2><strong id="gpu">—</strong><progress id="gpu-bar" max="100"></progress><p id="gpu-extra" class="muted">Sensores indisponíveis</p></article>
+<article><h2>VCN <span>Motor de vídeo AMD</span></h2><strong id="vcn">—</strong><progress id="vcn-bar" max="100"></progress><p class="muted">Codificação / decodificação</p></article>
+</section>
+<section><h2>Atividade dos aceleradores</h2><div id="engines" class="engines"></div><p class="hint">O gráfico mostra segundos de execução dos jobs registrados, não porcentagem do driver. Tarefas antigas aos recibos não são inventadas.</p></section>
+<section><h2>Em andamento <span id="active-count" class="count">—</span></h2><div class="scroll"><table><thead><tr><th>Motor</th><th>Workload</th><th>Estado</th><th>Tempo</th><th>Entrada</th></tr></thead><tbody id="active"></tbody></table></div></section>
+<section><h2>Últimas entregas</h2><div class="scroll"><table><thead><tr><th>Motor</th><th>Workload</th><th>Resultado</th><th>Duração</th><th>Entrada / saída</th></tr></thead><tbody id="recent"></tbody></table></div></section>
+</main><script src="/assets/accelerators.js" defer></script></body></html>
