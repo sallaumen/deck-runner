@@ -56,6 +56,14 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.evaluate(() => refresh());
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
+    const name = job.meta.project;
+    shown.appearance = {[name]:{icon:'robot'}};
+    await page.evaluate(() => refresh());
+    assert.equal(await page.locator('#running-packs .packet-project').first().getAttribute('data-icon'),'robot');
+    shown.appearance = {[name]:{icon:'cargo'}};
+    await page.evaluate(() => refresh());
+    assert.equal(await page.locator('#running-packs .packet-project').first().getAttribute('data-icon'),'cargo');
+    assert.equal(await page.locator(`#projects [data-project-select="${name}"] .project-emblem`).getAttribute('data-icon'),'cargo');
     const parcels = await page.locator("#waiting-packs .rail-pack.loaded").count();
     assert.ok(parcels > 0 && parcels <= 7);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),8);

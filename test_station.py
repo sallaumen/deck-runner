@@ -106,6 +106,23 @@ class HttpTest(unittest.TestCase):
         )
         self.assertEqual(json.loads(self.request("/api/status")[2])["slots"], 5)
 
+    def test_local_appearance_is_optional_and_only_returns_valid_registered_icons(self):
+        path = server.ROOT / 'appearance.json'
+        projects = [{'name': 'atlas'}, {'name': 'orbita'}, {'name': 'sinal'}]
+        self.assertEqual(server.station_appearance(projects), {})
+        path.write_text('{')
+        self.assertEqual(server.station_appearance(projects), {})
+        path.write_text(json.dumps({
+            'atlas': {'icon': 'robot', 'unrelated': 'ignored'},
+            'orbita': {'icon': 'invalid'},
+            'sinal': {'icon': ['cargo']},
+            'other': {'icon': 'music'},
+        }))
+        self.assertEqual(server.station_appearance(projects), {'atlas': {'icon': 'robot'}})
+        with contextlib.closing(server.db()) as c, c:
+            c.execute('INSERT INTO projects VALUES (?,?,?)', ('atlas', '/repo/.git', '{"name":"atlas"}'))
+        self.assertEqual(json.loads(self.request('/api/status')[2])['appearance'], {'atlas': {'icon': 'robot'}})
+
     def test_weekly_is_bounded_and_does_not_fabricate_early_days(self):
         from datetime import datetime, timezone, timedelta
         now = datetime.now(timezone.utc)

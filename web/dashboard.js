@@ -840,7 +840,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
   const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
-  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),packetKind(j).id,facts.get(j.id)?.code,facts.get(j.id)?.rank]),jobs.length]);
+  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.code,facts.get(j.id)?.rank]),jobs.length]);
   if(target.dataset.signature===signature)return;
   const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
   const order=JSON.stringify(jobs.map(j=>j.id));
