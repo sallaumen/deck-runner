@@ -1,5 +1,6 @@
 """Receive a WAV on stdin and return the completed whisper.cpp JSON on stdout."""
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,23 @@ import time
 
 def cancel(_signal, _frame):
     raise InterruptedError("transcription canceled")
+
+
+def check_lease(stream, wait):
+    if select.select([stream], [], [], wait)[0] and not os.read(stream.fileno(), 1):
+        raise InterruptedError("transcription client disconnected")
+
+
+def acquire_gpu(lock, stream, deadline):
+    """Only one model owns the shared GPU at a time; waiters can disconnect."""
+    while True:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("station transcription timed out")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            check_lease(stream, .2)
 
 
 def main():
@@ -38,7 +56,8 @@ def main():
                 out.write(block)
                 length -= len(block)
         command = [str(cache / "whisper-cli-vulkan"), "-m", str(model), "-l", "pt",
-                   "-f", str(audio), "-oj", "-of", str(prefix)]
+                   "-f", str(audio), "-ojf" if header.get("full_json") is True else "-oj",
+                   "-of", str(prefix)]
         for flag, key in [("-np", "quiet"), ("-sns", "suppress"), ("-sow", "split")]:
             if header.get(key) is True:
                 command.append(flag)
@@ -47,28 +66,43 @@ def main():
             raise ValueError("invalid segment length")
         if limit:
             command.extend(["-ml", str(limit)])
+        dtw = header.get("dtw")
+        no_flash = header.get("no_flash") is True
+        if dtw is not None and (dtw != "large.v3.turbo" or not no_flash):
+            raise ValueError("invalid token alignment preset")
+        if no_flash:
+            command.append("-nfa")
+        if dtw is not None:
+            command.extend(["-dtw", dtw])
+        context = header.get("max_context")
+        if context is not None:
+            if type(context) is not int or not -1 <= context <= 4096:
+                raise ValueError("invalid context length")
+            command.extend(["-mc", str(context)])
         # sshd can leave a non-interactive process running after its client exits.
         # Keep stdin open as a lease, release the inference group when it closes.
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   start_new_session=True)
-        try:
-            deadline = time.monotonic() + 3600
-            while process.poll() is None:
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("station transcription timed out")
-                if select.select([stream], [], [], .2)[0] and not os.read(stream.fileno(), 1):
-                    raise InterruptedError("transcription client disconnected")
-            if process.returncode:
-                raise RuntimeError(f"whisper-cli exited with status {process.returncode}")
-            with prefix.with_suffix(".json").open() as source:
-                result = json.load(source)
-            if not isinstance(result.get("transcription"), list):
-                raise ValueError("station returned incomplete transcription JSON")
-            json.dump(result, sys.stdout, ensure_ascii=False)
-        finally:
-            if process.poll() is None:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
+        deadline = time.monotonic() + 3600
+        with (cache / ".gpu.lock").open("a+b") as lock:
+            acquire_gpu(lock, stream, deadline)
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       start_new_session=True)
+            try:
+                while process.poll() is None:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("station transcription timed out")
+                    check_lease(stream, .2)
+                if process.returncode:
+                    raise RuntimeError(f"whisper-cli exited with status {process.returncode}")
+                with prefix.with_suffix(".json").open() as source:
+                    result = json.load(source)
+                if not isinstance(result.get("transcription"), list):
+                    raise ValueError("station returned incomplete transcription JSON")
+                json.dump(result, sys.stdout, ensure_ascii=False)
+            finally:
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+
 
 
 if __name__ == "__main__":
