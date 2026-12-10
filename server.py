@@ -3,6 +3,7 @@
 
 from collections import Counter
 import activity
+import accelerator_activity
 import live
 import storage
 import telemetry
@@ -1083,6 +1084,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if len(values) != 1 or values[0] not in tuple(map(str, activity.PERIODS)):
                     return self.send("Unsupported period", code=400)
                 return self.send(json.dumps(self.activity(int(values[0]))), "application/json")
+            if path == "/api/accelerators":
+                values = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True).get("hours", ["24"])
+                if len(values) != 1 or values[0] not in ("6", "24", "168"):
+                    return self.send("Unsupported period", code=400)
+                return self.send(json.dumps(accelerator_activity.snapshot(ROOT / "accelerators", int(values[0])), allow_nan=False), "application/json")
             if path == "/api/events":
                 return self.server.changes.stream(self)
             if path == "/api/storage":
