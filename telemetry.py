@@ -1,6 +1,7 @@
 """Read-only Linux hardware sample for the station and its SSH-compatible clients."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import time
@@ -85,6 +86,30 @@ def memory(path):
     return total, available
 
 
+def gpu(drm=Path("/sys/class/drm")):
+    """AMD's real driver counters; prefer the boot GPU and ignore connectors."""
+    unknown = dict(gpu_percent=None, gpu_vram_used=None, gpu_vram_total=None,
+                   gpu_gtt_used=None, gpu_gtt_total=None)
+    try:
+        cards = [p / "device" for p in drm.iterdir() if re.fullmatch(r"card[0-9]+", p.name)
+                 and read_text(p / "device" / "vendor") == "0x1002"]
+    except OSError:
+        return unknown
+    if not cards:
+        return unknown
+    cards.sort(key=lambda p: (read_text(p / "boot_vga") != "1", int(p.parent.name[4:])))
+    device = cards[0]
+    busy = integer(device / "gpu_busy_percent")
+    result = dict(unknown, gpu_percent=busy if busy is not None and 0 <= busy <= 100 else None)
+    for kind in ("vram", "gtt"):
+        used = integer(device / ("mem_info_" + kind + "_used"))
+        total = integer(device / ("mem_info_" + kind + "_total"))
+        result["gpu_" + kind + "_total"] = total if total is not None and total > 0 else None
+        result["gpu_" + kind + "_used"] = (used if used is not None and used >= 0
+                                             and (total is None or used <= total) else None)
+    return result
+
+
 def cpu_ticks(path="/proc/stat"):
     with open(path) as source:
         fields = source.readline().split()
@@ -106,7 +131,8 @@ def brief_cpu():
     return None
 
 
-def sample(root, cpu=brief_cpu, meminfo=Path("/proc/meminfo"), supplies=Path("/sys/class/power_supply")):
+def sample(root, cpu=brief_cpu, meminfo=Path("/proc/meminfo"), supplies=Path("/sys/class/power_supply"),
+           drm=Path("/sys/class/drm")):
     total, available = memory(meminfo)
     try:
         disk = shutil.disk_usage(root)
@@ -114,7 +140,7 @@ def sample(root, cpu=brief_cpu, meminfo=Path("/proc/meminfo"), supplies=Path("/s
         disk = None
     return dict(schema=SCHEMA, cpu_percent=cpu(), memory_total=total, memory_available=available,
                 disk_free=disk.free if disk else None, disk_total=disk.total if disk else None,
-                battery=battery(supplies))
+                battery=battery(supplies), **gpu(drm))
 
 
 if __name__ == "__main__":

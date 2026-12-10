@@ -503,6 +503,7 @@ def status():
         alive=alive,
         available_memory=available_memory(),
         cpu_percent=cpu_usage(),
+        **telemetry.gpu(),
         cpu_count=os.cpu_count(),
         disk_free=shutil.disk_usage(ROOT).free,
         disk_reserve=storage.RESERVE,
