@@ -1209,3 +1209,9 @@ body[data-scene="offline"] { --scene-hue: #5a6370; }
 body[data-scene=congested] #yard-open b,body[data-scene=waiting] #yard-open b {color:#ffc57e;}body[data-scene=congested] .yard-gate {border-color:#ffca82;box-shadow:0 0 9px #e6a84266;}
 body[data-scene=offline] #yard-open b {color:#9ba9b9;}
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (max-height:680px){.station-yard{min-height:33px;padding:3px 7px;gap:6px}.yard-track .queue-cargo{height:16px;min-height:16px;gap:3px}.yard-track .queue-cargo i{height:10px;flex-basis:12px}.yard-gate{height:21px;width:12px}#yard-open span{font-size:8px}#yard-open b{font-size:10px}}
+/* Environment changes are intentionally legible without turning the station into a warning screen. */
+body[data-scene=working] header { border-bottom-color:#507f80; }
+body[data-scene=waiting] header,body[data-scene=congested] header { border-bottom-color:#b68a55; }
+body[data-scene=congested] { background-image:radial-gradient(ellipse at 82% 0%,#8b4f2d44,transparent 67%); }
+body[data-scene=congested] .station-yard { background-image:linear-gradient(90deg,#342a23 0%,#342c2a 45%,#182b3be0),url("/assets/cargo.webp"); border-top-color:#a67c49; }
+body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,0 0 6px color-mix(in srgb,var(--cargo-ink) 35%,transparent);}
