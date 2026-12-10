@@ -323,6 +323,7 @@ function setInstrument(id, value, usage, detail, tone) {
 }
 
 // Ambient direction is derived from work, not from animation or fabricated utilization.
+byId('yard-open').addEventListener('click',()=>document.querySelector('[data-view=waiting]').click());
 function renderStationScene(status, active, queued, stale) {
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
@@ -338,6 +339,7 @@ function renderStationScene(status, active, queued, stale) {
     if(!active.length&&!queued.length&&!status.paused&&!status.reason){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
   }
   const lane=byId('queue-cargo');
+  byId('yard-count').textContent=stale?'Sem sinal':queued.length===0?'Doca livre':queued.length+' aguardando';
   const signature=stale?'unknown':JSON.stringify(queued.slice(0,8).map(j=>[j.id,j.meta.project]))+'|'+queued.length;
   if(lane.dataset.signature!==signature){
     lane.dataset.signature=signature;lane.replaceChildren();

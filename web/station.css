@@ -1196,3 +1196,16 @@ body[data-scene="offline"] { --scene-hue: #5a6370; }
 #gpu-instrument { grid-template-rows:auto auto 5px auto auto; }
 @media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:680px) { .queue-cargo{height:9px;min-height:9px;padding:0}.queue-cargo i{height:6px}.flow-card[data-series="queued"] svg{height:13px}.vcn-readout{font-size:9px}.vcn-readout b{font-size:9px} }
 @media(prefers-reduced-motion:reduce){.bay-world::before{transition:none}}
+
+/* The queue has a physical place in the dock. Keep the art beneath the list, never behind text. */
+.station-yard {position:relative;overflow:hidden;flex:none;min-height:42px;display:flex;align-items:center;gap:9px;padding:5px 10px;border-top:1px solid #3c5366;background:linear-gradient(90deg,#172a3b 0%,#122433 62%,#14283bba),url("/assets/cargo.webp") right bottom/auto 125px no-repeat;}
+.station-yard::before {content:"";position:absolute;inset:auto 0 0;height:4px;background:repeating-linear-gradient(125deg,#bb9b5b 0 5px,#273a4d 5px 10px);opacity:.5;pointer-events:none;}
+#yard-open {flex:none;display:grid;gap:2px;text-align:left;min-height:0;padding:2px 6px;color:#cad9e8;background:#101b2b8c;border:1px solid #40556b;border-radius:3px;cursor:pointer;}
+#yard-open span {font:650 9px/1 var(--mono);letter-spacing:.07em;color:#93b7c9;}#yard-open b {font:700 12px/1.2 var(--mono);color:var(--mint);white-space:nowrap;}
+.yard-track {min-width:0;flex:1;perspective:120px;position:relative;}
+.yard-track .queue-cargo {height:21px;min-height:21px;gap:4px;transform:rotateX(12deg);transform-origin:bottom;align-items:flex-end;padding:2px 3px 4px;border-bottom:2px solid #7c91a5;background:repeating-linear-gradient(90deg,#65819a22 0 2px,transparent 2px 20px);}
+.yard-track .queue-cargo i {height:14px;flex-basis:17px;position:relative;box-shadow:2px 2px #081421;}.yard-track .cargo-crate::after {content:"";position:absolute;left:0;right:0;top:4px;bottom:2px;background:repeating-linear-gradient(90deg,transparent 0 3px,#122b3b44 3px 4px);}.yard-track .cargo-overflow {font-size:11px;}
+.yard-gate {width:14px;height:29px;border:2px solid #9ba9b9;border-bottom:0;border-radius:4px 4px 0 0;opacity:.65;flex:none;box-shadow:0 0 7px #9ab7d034;}
+body[data-scene=congested] #yard-open b,body[data-scene=waiting] #yard-open b {color:#ffc57e;}body[data-scene=congested] .yard-gate {border-color:#ffca82;box-shadow:0 0 9px #e6a84266;}
+body[data-scene=offline] #yard-open b {color:#9ba9b9;}
+@media(min-width:720px) and (min-aspect-ratio:6/5) and (max-height:680px){.station-yard{min-height:33px;padding:3px 7px;gap:6px}.yard-track .queue-cargo{height:16px;min-height:16px;gap:3px}.yard-track .queue-cargo i{height:10px;flex-basis:12px}.yard-gate{height:21px;width:12px}#yard-open span{font-size:8px}#yard-open b{font-size:10px}}

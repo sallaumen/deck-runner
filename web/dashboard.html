@@ -128,7 +128,6 @@
           <div class="flow-grid">
             <figure class="flow-card" data-series="queued">
               <figcaption>Fila <b id="flow-queued">—</b></figcaption>
-              <div class="queue-cargo" id="queue-cargo" role="img" aria-label="Fila sem leitura"></div>
               <svg viewBox="0 0 120 32" preserveAspectRatio="none" role="img" aria-label="Histórico da fila"></svg>
               <small class="flow-scale">Sem amostras</small>
             </figure>
@@ -185,6 +184,7 @@
             <div id="running"></div>
             <div id="waiting" hidden></div>
           </div>
+          <div class="station-yard" aria-label="Doca de entrada dos testes"><button type="button" id="yard-open" aria-label="Abrir lista de tarefas na fila"><span>DOCA DE ENTRADA</span><b id="yard-count">—</b></button><div class="yard-track"><div class="queue-cargo" id="queue-cargo" role="img" aria-label="Fila sem leitura"></div></div><span class="yard-gate" aria-hidden="true"></span></div>
         </section>
         <section class="board archive" aria-label="Resultados e projetos">
           <div class="board-head">
