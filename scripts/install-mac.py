@@ -32,7 +32,8 @@ def tunnel(host, legacy):
             "-NT",
             *ssh_options(),
             "-o",
-            "ControlMaster=yes",
+            # auto unlinks a socket left by a crashed master; yes disables sharing for good.
+            "ControlMaster=auto",
             "-o",
             "ExitOnForwardFailure=yes",
             *forwards,
