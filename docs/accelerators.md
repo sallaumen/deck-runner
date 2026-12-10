@@ -1,0 +1,30 @@
+# Central de aceleradores
+
+A fila existente continua responsável por testes e compilação. Os adaptadores explícitos de vídeo e áudio usam unidades diferentes e registram recibos de trabalho reais no Deck, sem copiar nomes de arquivos, áudio, letras, vídeos ou resultados para a telemetria.
+
+| Unidade | Trabalho | Medição |
+|---|---|---|
+| CPU | Mix, lint, builds | `/api/telemetry` e fila existente |
+| GPU Vulkan | Whisper/alinhamento de tokens | `gpu_percent`; recibos Vulkan |
+| VCN (AMD) | H.264 VA-API | `vcn_percent` quando o driver fornece; recibos VA-API |
+
+Para consultar a estação antes mesmo de instalar uma revisão do servidor:
+
+```sh
+./acceleratorctl.py capabilities
+./acceleratorctl.py status --hours 24
+python3 scripts/accelerator-preview.py
+```
+
+A prévia ao vivo abre em `http://127.0.0.1:4042/accelerators` e consulta o Deck via SSH e pelo túnel existente, sem modificar a fila. Após atualização normal do serviço, o painel também estará em `http://127.0.0.1:4040/accelerators`.
+
+## Medição explícita
+
+```sh
+python3 scripts/benchmark-accelerator.py video /caminho/video.mov --local-cpu-reference
+python3 scripts/benchmark-accelerator.py whisper /caminho/audio-mono-16k.wav
+```
+
+A medição executa somente o arquivo escolhido, não é automática e descarta as saídas temporárias. O JSON informa tempo total, duração da entrada, tamanho, codec, SSIM de vídeo e novos recibos correspondentes. O tempo de execução do motor não inclui transferência; o tempo do cliente inclui SSH. A referência CPU roda no Mac e **não** permite concluir que a GPU do Deck é mais rápida que sua própria CPU. SSIM é uma métrica objetiva de semelhança, não substitui inspeção de qualidade de vídeos reais. Para Whisper, confira também a qualidade de transcrição em material autorizado.
+
+O endpoint `/api/accelerators?hours=6|24|168` lista estados ativos, últimos recibos e 24 intervalos de segundos de trabalho reais por motor. É diferente de utilização instantânea pelo driver. O histórico começa quando clientes novos passam a emitir recibos; ausência de recibo antigo não significa ausência de atividade histórica. Recibos são retidos por até sete dias. Se um worker morrer sem finalizar o recibo, o PID/start-time/boot do Linux permite mostrá-lo como interrompido.
