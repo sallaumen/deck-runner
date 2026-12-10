@@ -2087,3 +2087,45 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
   #legend-pages button { min-height:28px; }
   .activity-key table { line-height:1.25; }
 }
+/* Reserve the diagnostic action's height even when no action is needed. */
+@media (min-width:720px) and (min-height:681px) and (min-aspect-ratio:6/5) {
+  .attention-strip { block-size:35px; }
+}
+@media (min-width:720px) and (min-height:681px) and (max-height:760px) and (min-aspect-ratio:6/5) {
+  .display .project-activity { block-size:132px!important; }
+}
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  .display .capacity-title { grid-template-rows:19px 28px; }
+  .display .capacity-title #edit-limits { height:28px; min-height:28px; }
+  .activity-key .activity-heading { min-height:24px; height:24px; }
+  .activity-key .activity-heading select { min-height:22px; }
+  .activity-key table { line-height:1.1; }
+  #legend-pages button { min-height:20px; height:20px; min-width:32px; }
+}
+/* The controls add a toolbar and explicit actions, so budget their space
+   separately instead of clipping the job manifest under the diagnostics. */
+@media (min-width:720px) and (min-height:681px) and (max-height:760px) and (min-aspect-ratio:6/5) {
+  body:not(.display) .overview { block-size:86px; }
+  body:not(.display) .project-activity { block-size:132px!important; }
+  body:not(.display) .instrument, body:not(.display) .aux-meter { min-height:64px; padding-block:4px; }
+}
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  body:not(.display) .overview { block-size:64px; }
+  body:not(.display) .capacity { padding-block:0; }
+  body:not(.display) .capacity #policy, body:not(.display) .capacity #bottleneck { display:none; }
+  body:not(.display) .instrument, body:not(.display) .aux-meter { min-height:46px; padding-block:2px; gap:2px; }
+  body:not(.display) .project-activity { block-size:96px!important; }
+  body:not(.display) .task-header { padding-block:2px; gap:2px; }
+  body:not(.display) .work .task-views .task-tab { min-height:32px; padding-block:2px; }
+  body:not(.display) .task-heading { min-height:16px; }
+  body:not(.display) #work-space { --row-height:44px; }
+  body:not(.display) #work-space .task-row { min-height:44px; height:44px; }
+  body:not(.display) #work-space .links .danger { min-height:30px; }
+}
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  .activity-key table th, .activity-key table td { line-height:1; }
+  #legend-pages { min-height:20px; height:20px; }
+}
+@media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
+  body:not(.display) main { gap:4px; }
+}

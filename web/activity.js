@@ -68,10 +68,10 @@
     target.innerHTML=`<div class="activity-y"><span title="${number.format(left)}">${tick(left)}</span><span title="${number.format(left/2)}">${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span title="${number.format(right)} min">${tick(right)}m</span><span title="${number.format(right/2)} min">${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
   }
   const shortDisplay = matchMedia(
-    "(min-width: 720px) and (max-height: 680px) and (min-aspect-ratio: 6/5)",
+    "(min-width: 720px) and (max-height: 760px) and (min-aspect-ratio: 6/5)",
   );
   shortDisplay.addEventListener("change", render);
-  const mediumDisplay=matchMedia("(min-width: 720px) and (min-height: 681px) and (max-height: 900px) and (min-aspect-ratio: 6/5)");
+  const mediumDisplay=matchMedia("(min-width: 720px) and (min-height: 761px) and (max-height: 900px) and (min-aspect-ratio: 6/5)");
   mediumDisplay.addEventListener("change",render);
   let order = "count";
   const choices = document.querySelectorAll("[data-order]");

@@ -1145,7 +1145,7 @@ function render() {
     for(const tile of byId('projects').querySelectorAll('.project-tile')){
       tile.style.setProperty('--project-ink',projectColors.get(tile.dataset.projectSelect)||'#81dfc3');
       const previous=previousTiles.get(tile.dataset.projectSelect);
-      if(previous!==undefined&&previous!==tile.dataset.activityKey)tile.classList.add('project-transition');
+      if(dispatchScene&&previous!==undefined&&previous!==tile.dataset.activityKey)tile.classList.add('project-transition');
     }
   } else {
     writeRows(
@@ -1213,6 +1213,7 @@ async function refresh() {
     if (!r.ok) throw Error();
     const previous = offline || resync ? null : data;
     const incoming = await r.json();
+    if (!previous?.alive || previous.instance !== incoming.instance) petEvent = null;
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
     recordFlow(incoming, !previous || previous.instance !== incoming.instance);

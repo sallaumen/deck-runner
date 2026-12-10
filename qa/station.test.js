@@ -260,10 +260,12 @@ test(
         .getByRole("heading", { name: "Reconectando…" })
         .waitFor({ timeout: 12000 });
       mode = "idle";
+      await page.evaluate(() => refresh());
       await page
         .getByRole("heading", { name: "Pronto para testar" })
         .waitFor({ timeout: 12000 });
       mode = "paused";
+      await page.evaluate(() => refresh());
       await page
         .getByRole("heading", { name: "Fila pausada" })
         .waitFor({ timeout: 12000 });

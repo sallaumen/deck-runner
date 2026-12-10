@@ -17,7 +17,7 @@
     !matchMedia("(prefers-reduced-motion: reduce)").matches &&
     !document.querySelector("dialog[open]");
   function prepare(previous, incoming, display) {
-    if (!display || !incoming?.alive || !permitted()) return null;
+    if (!display || !previous?.alive || !incoming?.alive || previous.instance !== incoming.instance || !permitted()) return null;
     const cells = new Map([...document.querySelectorAll("#running-packs [data-package],#waiting-packs [data-package]")].map(e => [e.dataset.package,e]));
     const moves = plan(previous,incoming).flatMap(move => {
       const node=cells.get(move.id),rect=node?.getBoundingClientRect();
