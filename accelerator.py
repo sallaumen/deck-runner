@@ -1,0 +1,142 @@
+"""Private, crash-tolerant receipts for opt-in accelerator workloads."""
+
+import contextlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+import uuid
+
+ENGINES = ("vulkan", "vaapi")
+ACTIVE = ("uploading", "waiting", "running", "returning")
+TERMINAL = ("passed", "failed", "cancelled", "timeout", "interrupted")
+RETENTION = 7 * 86400
+
+
+def root():
+    return Path(os.environ.get("DECK_RUNNER_HOME", Path.home() / ".local/share/deck-runner")) / "accelerators"
+
+
+def process_identity(pid):
+    """Linux PID plus start tick and boot identity prevents PID reuse confusion."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return [Path("/proc/sys/kernel/random/boot_id").read_text().strip(), stat[19]]
+    except (OSError, IndexError):
+        return None
+
+
+def atomic_write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix="receipt-", delete=False) as f:
+        staged = Path(f.name)
+        try:
+            f.write(json.dumps(value, separators=(",", ":"), allow_nan=False).encode())
+            f.flush()
+            os.replace(staged, path)
+        finally:
+            staged.unlink(missing_ok=True)
+
+
+def read_receipts(directory=None, now=None, limit=2000):
+    directory = directory or root()
+    now = time.time() if now is None else now
+    try:
+        paths = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return []
+    rows = []
+    for path in paths[:limit]:
+        try:
+            if not re.fullmatch(r"[0-9a-f]{32}\.json", path.name) or path.stat().st_size > 4096:
+                continue
+            row = json.loads(path.read_text())
+            if (row.get("id") != path.stem or row.get("engine") not in ENGINES or
+                    row.get("state") not in ACTIVE + TERMINAL or type(row.get("created")) not in (int, float)):
+                continue
+            if row["state"] in ACTIVE and row.get("identity") is not None:
+                if process_identity(row.get("pid")) != row["identity"]:
+                    row = dict(row, state="interrupted", finished=row["updated"])
+            if row.get("finished") is not None and row["finished"] < now - RETENTION:
+                continue
+            # Local process attribution never leaves the station via the API.
+            rows.append({k: v for k, v in row.items() if k not in ("pid", "identity")})
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return sorted(rows, key=lambda row: row["created"], reverse=True)
+
+
+class Receipt:
+    def __init__(self, engine, workload, input_bytes, directory=None):
+        if engine not in ENGINES or not re.fullmatch(r"[a-z0-9_-]{1,40}", workload):
+            raise ValueError("invalid accelerator workload")
+        self.directory = directory or root()
+        now = time.time()
+        self.row = dict(id=uuid.uuid4().hex, engine=engine, workload=workload, state="uploading",
+                        created=now, updated=now, started=None, finished=None,
+                        input_bytes=input_bytes, output_bytes=None, pid=os.getpid(),
+                        identity=process_identity(os.getpid()))
+        self.path = self.directory / (self.row["id"] + ".json")
+        self.write()
+
+    def write(self):
+        try:
+            atomic_write(self.path, self.row)
+        except OSError as error:
+            # Observability must not interrupt the underlying workload.
+            print(f"accelerator receipt unavailable: {error.__class__.__name__}", file=sys.stderr)
+
+    def phase(self, state, *, output_bytes=None):
+        if state not in ACTIVE + TERMINAL:
+            raise ValueError("unknown accelerator phase")
+        now = time.time()
+        self.row.update(state=state, updated=now)
+        if state == "running" and self.row["started"] is None:
+            self.row["started"] = now
+        if state in TERMINAL:
+            self.row["finished"] = now
+        if output_bytes is not None:
+            self.row["output_bytes"] = output_bytes
+        self.write()
+
+    def finish(self, error=None):
+        if error is None:
+            state = "passed"
+        elif isinstance(error, TimeoutError):
+            state = "timeout"
+        elif isinstance(error, (InterruptedError, BrokenPipeError, KeyboardInterrupt)):
+            state = "cancelled"
+        else:
+            state = "failed"
+        self.phase(state)
+
+    def prune(self):
+        # Only delete old terminal receipts; never delete a live request.
+        cutoff = time.time() - RETENTION
+        for path in self.directory.glob("*.json"):
+            try:
+                if path.stat().st_mtime >= cutoff or not re.fullmatch(r"[0-9a-f]{32}\.json", path.name):
+                    continue
+                row = json.loads(path.read_text())
+                if row.get("state") in TERMINAL and row.get("finished", cutoff) < cutoff:
+                    path.unlink(missing_ok=True)
+                elif row.get("state") in ACTIVE and row.get("identity") is not None and process_identity(row.get("pid")) != row["identity"]:
+                    path.unlink(missing_ok=True)
+            except (OSError, ValueError, TypeError):
+                continue
+
+
+@contextlib.contextmanager
+def track(engine, workload, input_bytes, directory=None):
+    receipt = Receipt(engine, workload, input_bytes, directory)
+    try:
+        receipt.prune()
+        yield receipt
+    except BaseException as error:
+        receipt.finish(error)
+        raise
+    else:
+        receipt.finish()
