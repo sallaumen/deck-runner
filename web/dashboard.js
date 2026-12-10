@@ -334,7 +334,9 @@ function renderStationScene(status, active, queued, stale) {
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,(active.length+accelerated+backlog)/slots)));
   const bay=document.querySelector('.bay');
   bay.dataset.operational=String(!stale && active.length+accelerated>0);
-  if(!stale&&accelerated>0){bay.dataset.working="true";bay.dataset.intensity=active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";}
+  if(!stale&&accelerated>0){bay.dataset.working="true";bay.dataset.intensity=active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
+    if(!active.length&&!queued.length&&!status.paused&&!status.reason){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
+  }
   const lane=byId('queue-cargo');
   const signature=stale?'unknown':JSON.stringify(queued.slice(0,8).map(j=>[j.id,j.meta.project]))+'|'+queued.length;
   if(lane.dataset.signature!==signature){

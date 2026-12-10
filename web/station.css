@@ -1175,7 +1175,7 @@ main { gap: 9px; }
 
 /* One industrial station, not several competing illustrations. The light is
    stateful; only actual admitted work animates the existing pilot. */
-body { --scene-hue: #3b5872; --scene-level: 0; background-color: #0d1622; background-image: radial-gradient(ellipse at 80% 0%, color-mix(in srgb,var(--scene-hue) 20%,transparent),transparent 65%); }
+body, body.display { --scene-hue: #3b5872; --scene-level: 0; background-color: #0d1622; background-image: radial-gradient(ellipse at 80% 0%, color-mix(in srgb,var(--scene-hue) 20%,transparent),transparent 65%); }
 body[data-scene="working"] { --scene-hue: #489b94; }
 body[data-scene="waiting"] { --scene-hue: #ae7a42; }
 body[data-scene="congested"] { --scene-hue: #b96d3e; }

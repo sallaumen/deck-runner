@@ -22,7 +22,9 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const queue = {queued:series(7), running:series(5), finished:series(11),
       queued_peak:series(7).map(n=>n+4), running_peak:series(5).map(n=>n+1)};
     let history = {...activity, queue};
-    let shown = {...base, instance:"qa", jobs:[]};
+    let shown = {...base, instance:"qa", jobs:[],vcn_percent:0};
+    let acceleratorActive=[];
+    await page.route("**/api/accelerators?hours=6", route=>route.fulfill({json:{active:acceleratorActive}}));
     await page.route("**/api/activity?hours=*", route => route.fulfill({json:history}));
     await page.route("**/api/status", route => shown ? route.fulfill({json:{...shown, observed_at:Date.now()/1000}}) : route.abort());
     const errors = [];
@@ -31,6 +33,15 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.body.dataset.load === "idle");
     await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
+    assert.equal(await page.locator("#queue-cargo .cargo-slot").count(),5);
+    assert.equal(await page.locator("#vcn-value").innerText(),"0%");
+    acceleratorActive=[{state:"running",engine:"vulkan"}];
+    await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
+    await page.waitForFunction(()=>document.body.dataset.scene==="working");
+    assert.equal(await page.locator("#station-load").textContent(),"Acelerando");
+    assert.equal(await page.locator(".bay").getAttribute("data-working"),"true");
+    acceleratorActive=[];
+    await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
     assert.equal(await page.locator("#flow-running").innerText(), "0");
     assert.equal(await page.locator("#gpu").innerText(), "12%");
     assert.match(await page.locator('[data-series="queued"] .flow-peak').getAttribute("d"), /^M.*L/);
@@ -44,6 +55,9 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.evaluate(() => refresh());
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
+    assert.equal(await page.locator("#queue-cargo .cargo-crate").count(),8);
+    assert.equal(await page.locator("#queue-cargo .cargo-overflow").innerText(),"+68");
+    assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
     assert.equal(await page.locator("#flow-running").innerText(), "32");
     assert.equal(await page.locator("#cpu-instrument").getAttribute("data-tone"), "critical");
     assert.equal(await page.locator("#gpu-instrument").getAttribute("data-tone"), "warning");
@@ -80,6 +94,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     shown = null;
     await page.evaluate(() => refresh());
     assert.equal(await page.locator("#station-load").textContent(), "Sem sinal");
+    assert.equal(await page.locator("#queue-cargo").getAttribute("data-state"),"unknown");
     assert.equal(await page.locator("#flow-queued").innerText(), "—");
     assert.equal(await page.locator("#ram").innerText(), "—");
     assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "idle");
