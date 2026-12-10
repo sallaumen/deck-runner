@@ -6,6 +6,7 @@ import activity
 import live
 import storage
 import telemetry
+import scheduler
 import argparse
 import contextlib
 import fcntl
@@ -92,19 +93,41 @@ def change_limits(form):
     return True, new
 
 
-def pool_budget(slots):
-    # Leave overhead inside the tests' cgroup as well as RAM for the desktop.
-    ceiling = max(POOL_MIB, slots * DEFAULT_MIB)
+def kernel_pool_budget():
+    """Finite ancestor cgroup ceiling, less executor overhead; unknown is None."""
+    limits = []
     path = DECK_SLICE
     try:
         while path != CGROUP_ROOT:
             limit = (path / "memory.max").read_text().strip()
             if limit != "max":
-                ceiling = min(ceiling, max(0, int(limit) // MIB - 512))
+                limits.append(max(0, int(limit) // MIB - 512))
             path = path.parent
     except (OSError, ValueError):
-        return min(ceiling, POOL_MIB)
-    return ceiling
+        return None
+    return min(limits) if limits else None
+
+
+def kernel_headroom():
+    """Remaining bytes in every finite ancestor, including sibling usage."""
+    remaining = []
+    path = DECK_SLICE
+    try:
+        while path != CGROUP_ROOT:
+            limit = (path / "memory.max").read_text().strip()
+            if limit != "max":
+                current = int((path / "memory.current").read_text())
+                remaining.append(max(0, int(limit) - current - 512 * MIB))
+            path = path.parent
+    except (OSError, ValueError):
+        return None
+    return min(remaining) if remaining else None
+
+
+def pool_budget(slots):
+    ceiling = max(POOL_MIB, slots * DEFAULT_MIB)
+    kernel = kernel_pool_budget()
+    return min(ceiling, POOL_MIB if kernel is None else kernel)
 
 
 def db():
@@ -272,15 +295,64 @@ def gate():
     return ""
 
 
-def capacity_bytes(active, pool_mib):
-    reservations = [
-        (m.get("budget_mib", DEFAULT_MIB) * MIB, used) for m, used in active
-    ]
+def capacity_bytes(active, pool_mib, available=None):
+    reservations = [(scheduler.budget_mib(m) * MIB, used) for m, used in active]
     reserved = sum(limit for limit, _ in reservations)
     unused = sum(max(0, limit - used) for limit, used in reservations)
-    return min(
-        pool_mib * MIB - reserved, available_memory() - DESKTOP_MIB * MIB - unused
-    )
+    if available is None:
+        available = available_memory()
+    return min(pool_mib * MIB - reserved, available - DESKTOP_MIB * MIB - unused)
+
+
+def admission_plan(c, active, queue, slots, project_slots):
+    """One decision for claim and status. Keep FIFO within each project."""
+    pool = pool_budget(slots)
+    kernel = kernel_pool_budget()
+    if kernel is not None:
+        pool = min(pool, kernel)
+    hard_pool = pool if kernel is None else kernel
+    available = available_memory()
+    nominal = capacity_bytes(active, pool, available)
+    hard = capacity_bytes(active, hard_pool, available)
+    headroom = kernel_headroom()
+    if headroom is not None:
+        unused = sum(max(0, scheduler.budget_mib(m) * MIB - used) for m, used in active)
+        hard = min(hard, headroom - unused)
+    reserved = sum(scheduler.reservation_mib(m, used) for m, used in active)
+    soft = (pool - reserved) * MIB
+    sample = scheduler.pressure()
+    elastic = headroom is not None and scheduler.permits_elastic(sample)
+    metrics = dict(nominal_pool_mib=pool, hard_pool_mib=hard_pool,
+                   hard_reserved_mib=sum(scheduler.budget_mib(m) for m, _ in active),
+                   estimated_reserved_mib=reserved, pressure=sample, elastic_allowed=elastic,
+                   elastic_capacity_mib=max(0, hard // MIB) if elastic else None)
+    if not queue:
+        return None, "", metrics
+    if len(active) >= slots:
+        return None, f"Limite do Deck atingido ({len(active)} em execução, limite de {slots}).", metrics
+    counts = Counter(m["project"] for m, _ in active)
+    seen = set()
+    eligible = False
+    for job, meta in sorted(queue, key=lambda item: counts[item[1]["project"]]):
+        name = meta["project"]
+        if name in seen:
+            continue
+        seen.add(name)
+        if counts[name] >= project_slots:
+            continue
+        eligible = True
+        estimate = scheduler.estimate(c, meta)
+        budget = scheduler.budget_mib(meta) * MIB
+        # Preserve the existing admission rule. Elastic admission may spend the
+        # unused kernel headroom, but NEVER overcommit the combined hard caps
+        # against the live host memory or cgroup ceiling.
+        if budget <= nominal or (elastic and budget <= hard and estimate * MIB <= soft):
+            return (job, dict(meta, reservation_mib=estimate)), "", metrics
+    reason = ("Aguardando memória para a próxima tarefa." if eligible else
+              f"Os projetos na fila atingiram o limite de {project_slots} por projeto.")
+    if eligible and hard > nominal and not elastic:
+        reason += " Margem elástica indisponível por pressão do sistema ou falta de telemetria."
+    return None, reason, metrics
 
 
 def tail_log(path, size, *, whole_lines=False):
@@ -384,6 +456,10 @@ def status():
                         ORDER BY finished DESC, id DESC LIMIT 1)
                 FROM projects AS p WHERE coalesce(json_extract(config,'$.enabled'),1) = 1
             ) ORDER BY created DESC""").fetchall()
+        active = [(json.loads(r["meta"]), r["memory"]) for r in rows if r["state"] == "running"]
+        queue = [(r["id"], json.loads(r["meta"])) for r in sorted(rows, key=lambda r: (r["created"], r["id"]))
+                 if r["state"] == "queued"]
+        _, admission_reason, admission = admission_plan(c, active, queue, slots, project_slots)
     jobs = []
     for row in rows:
         j = dict(row)
@@ -396,21 +472,8 @@ def status():
             )
             j["activity"] = tail[-1][-160:] if tail else ""
         jobs.append(j)
-    reason = gate()
-    active = [(j["meta"], j["memory"]) for j in jobs if j["state"] == "running"]
-    counts = Counter(m["project"] for m, _ in active)
-    waiting = [j["meta"] for j in jobs if j["state"] == "queued"]
-    pool = pool_budget(slots)
-    eligible = [m for m in waiting if counts[m["project"]] < project_slots]
-    if waiting and not reason:
-        if len(active) >= slots:
-            reason = f"Limite do Deck atingido ({len(active)} em execução, limite de {slots})."
-        elif not eligible:
-            reason = f"Os projetos na fila atingiram o limite de {project_slots} por projeto."
-        elif min(
-            m.get("budget_mib", DEFAULT_MIB) * MIB for m in eligible
-        ) > capacity_bytes(active, pool):
-            reason = "Aguardando memória para a próxima tarefa."
+    reason = gate() or admission_reason
+    pool = admission["nominal_pool_mib"]
     return dict(
         instance=setting("instance_id"),
         observed_at=observed_at,
@@ -430,6 +493,7 @@ def status():
         projects=registry,
         memory_limit=DEFAULT_MIB * MIB,
         pool_mib=pool,
+        scheduler=admission,
         reserve_mib=DESKTOP_MIB,
         cpu_limit=3,
         pool_cpus=5,
@@ -501,6 +565,7 @@ def ingest(stream):
                         raise ValueError("Espaço insuficiente para armazenar o teste.")
                     f.write(chunk)
         package.unlink()
+        meta.pop("reservation_mib", None)
         meta["bundle_sha256"] = file_digest(folder / "snapshot.bundle")
         with contextlib.closing(db()) as c, c:
             c.execute("BEGIN IMMEDIATE")
@@ -537,35 +602,23 @@ def claim():
         slots, project_slots = slot_limits(c)
         if len(active) >= slots or shutil.disk_usage(ROOT).free < storage.ADMIT_AT:
             return None
-        counts = Counter(m["project"] for m, _ in active)
-        capacity = capacity_bytes(active, pool_budget(slots))
         queue = [
             (row["id"], json.loads(row["meta"]))
             for row in c.execute(
                 "SELECT id,meta FROM jobs WHERE state='queued' ORDER BY created,id"
             )
         ]
-        # Stable sort keeps FIFO within each project; favor projects using fewer slots.
-        seen_projects = set()
-        for job, m in sorted(queue, key=lambda item: counts[item[1]["project"]]):
-            name = m["project"]
-            if name in seen_projects:
-                continue
-            seen_projects.add(name)
-            if (
-                counts[name] >= project_slots
-                or m.get("budget_mib", DEFAULT_MIB) * MIB > capacity
-            ):
-                continue
-            used = {
-                other.get("lane", 0) for other, _ in active if other["project"] == name
-            }
-            m["lane"] = next(i for i in range(project_slots) if i not in used)
-            c.execute(
-                "UPDATE jobs SET state='running',started=?,meta=? WHERE id=?",
-                (time.time(), json.dumps(m), job),
-            )
-            return job
+        decision, _, _ = admission_plan(c, active, queue, slots, project_slots)
+        if decision is None:
+            return None
+        job, m = decision
+        used = {other.get("lane", 0) for other, _ in active if other["project"] == m["project"]}
+        m["lane"] = next(i for i in range(project_slots) if i not in used)
+        c.execute(
+            "UPDATE jobs SET state='running',started=?,meta=? WHERE id=?",
+            (time.time(), json.dumps(m), job),
+        )
+        return job
 
 
 def cancel(job):

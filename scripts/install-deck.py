@@ -50,6 +50,7 @@ def install():
             "live.py",
             "storage.py",
             "telemetry.py",
+            "scheduler.py",
             "profiles.py",
             "settings.py",
             "run-project.sh",

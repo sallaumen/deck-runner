@@ -1,0 +1,79 @@
+"""Conservative, history-aware admission above the nominal test pool."""
+
+import json
+import math
+from pathlib import Path
+import time
+
+from profiles import DEFAULT_MIB, MIB
+
+HISTORY_DAYS = 14
+HISTORY_LIMIT = 8
+MIN_SAMPLES = 3
+MARGIN_MIB = 256
+QUANTUM_MIB = 128
+
+
+def budget_mib(meta):
+    return meta.get("budget_mib", DEFAULT_MIB)
+
+
+def padded_mib(peak):
+    return math.ceil((peak * 1.25 / MIB + MARGIN_MIB) / QUANTUM_MIB) * QUANTUM_MIB
+
+
+def estimate(connection, meta, now=None):
+    """Use the maximum recent successful peak for the exact project/command.
+
+    Failed, incomplete or unmeasured runs make the estimate conservative.
+    Aligned command arguments distinguish focused tests and coverage/lint.
+    The estimate is not a change to the user's container memory limit.
+    """
+    budget = budget_mib(meta)
+    if budget <= DEFAULT_MIB or not isinstance(meta.get("command"), list):
+        return budget
+    cutoff = (time.time() if now is None else now) - HISTORY_DAYS * 86400
+    rows = connection.execute("""
+        SELECT state, peak FROM jobs
+        WHERE json_extract(meta,'$.project') = ?
+          AND json_extract(meta,'$.command') = ?
+          AND finished >= ?
+        ORDER BY finished DESC, id DESC LIMIT ?
+    """, (meta["project"], json.dumps(meta["command"], separators=(",", ":"), ensure_ascii=False),
+          cutoff, HISTORY_LIMIT)).fetchall()
+    if len(rows) < MIN_SAMPLES or any(state != "passed" or peak <= 0 for state, peak in rows):
+        return budget
+    return min(budget, max(DEFAULT_MIB, padded_mib(max(peak for _, peak in rows))))
+
+
+def reservation_mib(meta, used=0):
+    """An active reservation never goes below its forecast or padded live use."""
+    budget = budget_mib(meta)
+    estimate = meta.get("reservation_mib", budget)
+    if type(estimate) is not int or not DEFAULT_MIB <= estimate <= budget:
+        estimate = budget
+    return min(budget, max(estimate, padded_mib(used)))
+
+
+def pressure_avg(path, category, window):
+    try:
+        for line in Path(path).read_text().splitlines():
+            name, *fields = line.split()
+            if name == category:
+                value = float(dict(field.split("=", 1) for field in fields)[window])
+                return value if math.isfinite(value) and 0 <= value <= 100 else None
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+def pressure():
+    return dict(cpu_some_avg60=pressure_avg("/proc/pressure/cpu", "some", "avg60"),
+                memory_full_avg10=pressure_avg("/proc/pressure/memory", "full", "avg10"))
+
+
+def permits_elastic(sample):
+    cpu, memory = sample["cpu_some_avg60"], sample["memory_full_avg10"]
+    # PSI measures time stalled waiting for a resource, not just utilization.
+    # Missing telemetry or sustained contention never enables extra admission.
+    return cpu is not None and memory is not None and cpu < 25 and memory < 1

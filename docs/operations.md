@@ -92,7 +92,7 @@ Abra **Testes no disco** para consultar o uso por projeto e a margem para novos 
 | Disco | Reserva de 10 GiB. Abaixo de 15 GiB, novos envios são recusados e a fila aguarda espaço. A 12 GiB, envios e execuções em andamento são interrompidos para dar margem ao sistema |
 | Retenção | Worktrees por 24 horas, logs e referências das tarefas por 7 dias. O histórico de resultados continua em SQLite |
 
-A admissão considera o saldo de memória reservado às tarefas ativas. A próxima tarefa de um projeto pode aguardar enquanto outro projeto com trabalho menor avança. Cada execução Mix usa um cache separado por projeto, imagem, lockfile e vaga. Uma tarefa aceita segue no Deck se o túnel fechar. Uma execução interrompida por reinício recebe o estado *interrompido*.
+A admissão considera o saldo de memória reservado às tarefas ativas e pode usar margem elástica com base no histórico de consumo e na pressão real de CPU/RAM do sistema. As reservas estimadas não mudam o limite de um container e a margem extra nunca ultrapassa os tetos de memória do host e cgroups. Sem histórico suficiente ou sensores, o executor mantém a admissão nominal. Consulte `scheduler` no JSON de `deck-runner status --json` para ver as reservas e os limites. A próxima tarefa de um projeto pode aguardar enquanto outro projeto com trabalho menor avança. Cada execução Mix usa um cache separado por projeto, imagem, lockfile e vaga. Uma tarefa aceita segue no Deck se o túnel fechar. Uma execução interrompida por reinício recebe o estado *interrompido*.
 
 ## Atualize e preserve a fila
 
