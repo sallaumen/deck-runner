@@ -955,7 +955,8 @@ def cleanup():
         work = ROOT / "worktrees" / row["id"]
         if age > 86400 and work.exists():
             storage.remove_checkout(ROOT, row["id"], json.loads(row["meta"])["project"])
-        if age > 7 * 86400:
+        # Rows are kept forever; the folder marks a job whose files are still on disk.
+        if age > 7 * 86400 and (ROOT / "jobs" / row["id"]).exists():
             shutil.rmtree(ROOT / "jobs" / row["id"], ignore_errors=True)
             subprocess.run(
                 ["git", "-C", str(repo), "update-ref", "-d", "refs/jobs/" + row["id"]],

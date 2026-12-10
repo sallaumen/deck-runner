@@ -118,6 +118,34 @@ class StationStorageTest(unittest.TestCase):
             self.assertTrue(path.exists())
         self.assertEqual(server.jobrow(finished)["state"], "failed")
 
+    def test_expired_job_files_and_ref_are_removed_once(self):
+        repo = self.root / "repos" / "alpha.git"
+        repo.parent.mkdir()
+        self.git("init", "--bare", repo)
+        blob = subprocess.run(["git", "-C", repo, "hash-object", "-w", "--stdin"], input=b"x",
+                              check=True, capture_output=True).stdout.decode().strip()
+        now = time.time()
+        jobs = {"a" * 12: now - 8 * 86400, "b" * 12: now - 2 * 86400}
+        with contextlib.closing(server.db()) as c, c:
+            for job, finished in jobs.items():
+                c.execute("INSERT INTO jobs(id,meta,state,created,finished) VALUES(?,?,?,?,?)",
+                          (job, json.dumps({"project": "alpha"}), "passed", finished, finished))
+        for job in jobs:
+            (self.root / "jobs" / job).mkdir(parents=True)
+            self.git("-C", repo, "update-ref", "refs/jobs/" + job, blob)
+
+        def refs():
+            return subprocess.run(["git", "-C", repo, "for-each-ref", "--format=%(refname)"],
+                                  check=True, capture_output=True, text=True).stdout.split()
+
+        server.cleanup()
+        self.assertFalse((self.root / "jobs" / ("a" * 12)).exists())
+        self.assertTrue((self.root / "jobs" / ("b" * 12)).exists())
+        self.assertEqual(refs(), ["refs/jobs/" + "b" * 12])
+        with patch.object(server.subprocess, "run") as run:
+            server.cleanup()
+        run.assert_not_called()
+
     def test_unregistered_directory_and_symlink_are_preserved(self):
         name = "f" * 12
         work = self.root / "worktrees"
