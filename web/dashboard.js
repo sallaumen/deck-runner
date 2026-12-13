@@ -1662,16 +1662,54 @@ weeklyOpen.addEventListener('click', () => weeklyDialog.showModal());
 byId('weekly-back').addEventListener('click', () => weeklyDialog.close());
 weeklyDialog.addEventListener('close', () => weeklyOpen.focus({preventScroll:true}));
 const sumDays = values => values.reduce((sum, count) => sum + (count ?? 0), 0);
+function compareDays(counts, dates, length) {
+  const periods = [0,1].map(index => {
+    const end = counts.length - 1 - index * length; // Today is still open.
+    const values = counts.slice(end-length,end);
+    return {
+      dates:dates[end-length]+' – '+dates[end-1],
+      total:values.includes(null) ? null : sumDays(values),
+      active:values.filter(n=>n>0).length,
+      peak:Math.max(...values)
+    };
+  });
+  const [recent, prior] = periods;
+  const delta = periods.some(p=>p.total===null) ? null : recent.total-prior.total;
+  const signed = delta === null ? null : (delta>0?'+':'')+delta;
+  return {periods, signed};
+}
+function showComparison({periods, signed}, length) {
+  const [recent, prior] = periods;
+  const scale = Math.max(1,recent.total,prior.total);
+  const rows = periods.map(period=>{
+    const row = document.createElement('div');
+    const bar = document.createElement('i'), amount = document.createElement('b');
+    bar.style.setProperty('--share',100*period.total/scale+'%');
+    amount.textContent = period.total===null ? 'Sem série completa' :
+      period.total+(period.total===1?' envio':' envios');
+    row.append(period.dates,bar,amount);
+    return row;
+  });
+  const note = document.createElement('p');
+  note.textContent = signed===null ? 'Histórico insuficiente para comparar dois períodos completos.' :
+    signed+' no período mais recente · '+recent.active+' de '+length+' dias ativos · pico de '+recent.peak+' em um dia';
+  byId('weekly-comparison').replaceChildren(...rows,note);
+}
 function renderWeeklyDetails(counts, dates, total, active) {
   const summary = (active===1?'1 dia ativo':active+' dias ativos') + ' · ' + total + (total===1?' envio':' envios');
-  byId('weekly-description').textContent = summary + ' nos dias conhecidos; hoje ainda está em andamento.';
-  const recent = counts.slice(-8,-1), prior = counts.slice(-15,-8);
-  const complete = [...recent,...prior].every(count => count !== null);
-  const delta = sumDays(recent) - sumDays(prior), signed = (delta > 0 ? '+' : '') + delta;
-  byId('weekly-comparison').textContent = complete
-    ? 'Últimos 7 dias completos: ' + sumDays(recent) + ' envios · 7 anteriores: ' + sumDays(prior) + ' (' + signed + ')'
-    : 'Comparação de 7 dias indisponível: histórico incompleto.';
-  byId('weekly-summary').textContent = complete ? '7d: ' + sumDays(recent) + ' · ' + signed + ' vs. anterior' : summary;
+  byId('weekly-description').textContent = summary + ' · UTC. A comparação exclui hoje.';
+  const buttons = byId('weekly-period').querySelectorAll('button');
+  const week = compareDays(counts, dates, 7);
+  const compare = button => {
+    for(const item of buttons) item.setAttribute('aria-pressed',String(item===button));
+    const length = Number(button.value);
+    showComparison(length===7 ? week : compareDays(counts,dates,length), length);
+  };
+  for(const button of buttons) button.onclick = () => compare(button);
+  const {periods, signed} = week;
+  const selected = byId('weekly-period').querySelector('[aria-pressed=true]');
+  compare(selected);
+  byId('weekly-summary').textContent = signed===null ? summary : '7d: ' + periods[0].total + ' · ' + signed + ' vs. anterior';
   weeklyOpen.title = summary + ' · Consultar períodos';
   const rows = [];
   const peak = Math.max(1, ...counts);
