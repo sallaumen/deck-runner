@@ -953,36 +953,81 @@ function showChange(view) {
     byId(view).animate([{ opacity: 0.68 }, { opacity: 1 }], { duration: 130 });
   }
 }
+const jump = byId("page-dialog"), destination = byId("page-range");
+const pageTitles = {
+  running: "Em execução", waiting: "Na fila", projects: "Projetos",
+  history: "Resultados", "crew-lines": "Doca", "activity-totals": "Atividade por projeto"
+};
+function pageReading() {
+  byId("page-reading").value = "Página " + destination.value + " de " + destination.max;
+}
+destination.oninput = pageReading;
+destination.onkeydown = event => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  byId("page-go").click();
+};
+jump.querySelector(".page-steps").onclick = event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.id === "page-first") destination.value = destination.min;
+  else if (button.id === "page-last") destination.value = destination.max;
+  else destination.valueAsNumber += Number(button.dataset.step);
+  pageReading();
+};
+byId("page-back").onclick = () => jump.close();
+
 function pager(id, redraw) {
   const nav = byId(id);
   const label = nav.getAttribute("aria-label");
   nav.innerHTML =
     '<button type="button" aria-label="Página anterior · ' +
     label +
-    '"><i class="chevron prev"></i></button><span aria-live="polite"></span><button type="button" aria-label="Próxima página · ' +
+    '"><i class="chevron prev"></i></button><button class="page-counter" type="button" aria-haspopup="dialog"><span aria-live="polite"></span></button><button type="button" aria-label="Próxima página · ' +
     label +
     '"><i class="chevron"></i></button>';
-  const [prev, next] = nav.querySelectorAll("button");
+  const [prev, choose, next] = nav.querySelectorAll("button");
   const counter = nav.querySelector("span");
   let key, last;
-  function turn(delta) {
-    const n = (pages.get(key) || 0) + delta;
+  function goTo(n) {
     if (n < 0 || n > last) return;
     pages.set(key, n);
     redraw();
     showChange(key);
   }
-  prev.onclick = () => turn(-1);
-  next.onclick = () => turn(1);
+  choose.onclick = () => {
+    jump.dataset.pageKey = key;
+    byId("page-title").textContent = pageTitles[key];
+    destination.max = last + 1;
+    destination.value = (pages.get(key) || 0) + 1;
+    pageReading();
+    byId("page-go").onclick = () => {
+      jump.close();
+      goTo(destination.valueAsNumber - 1);
+      if (!nav.hidden) choose.focus({ preventScroll:true });
+    };
+    jump.showModal();
+  };
+  prev.onclick = () => goTo(pages.get(key) - 1);
+  next.onclick = () => goTo(pages.get(key) + 1);
   return (items, size, view) => {
+    const picking = jump.open && jump.dataset.pageKey === key;
     key = view;
     last = Math.max(0, Math.ceil(items.length / size) - 1);
     const page = Math.min(pages.get(key) || 0, last);
     pages.set(key, page);
     nav.hidden = !last;
+    if (picking) {
+      if (!last || jump.dataset.pageKey !== key) jump.close();
+      else if (Number(destination.max) !== last + 1) {
+        destination.max = last + 1;
+        pageReading();
+      }
+    }
     if (last) {
       const text = page + 1 + "/" + (last + 1);
       if (counter.textContent !== text) counter.textContent = text;
+      choose.setAttribute("aria-label", pageTitles[key] + " · Escolher página · " + text);
       prev.setAttribute("aria-disabled", page === 0);
       next.setAttribute("aria-disabled", page === last);
     }

@@ -3,6 +3,11 @@ function connectPad(backAction) {
     const vertical = key === "ArrowUp" || key === "ArrowDown";
     const sign = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
     const active = document.activeElement;
+    if (!vertical && active.matches('input[type="range"]')) {
+      active.stepUp(sign);
+      active.dispatchEvent(new Event("input", { bubbles:true }));
+      return;
+    }
     if (
       vertical &&
       active?.matches("[data-scroll]") &&
@@ -114,7 +119,9 @@ function connectPad(backAction) {
       if (input === "back") backAction();
       else if (input === "accept") {
         const active = document.activeElement;
-        if (active instanceof HTMLSelectElement && active.length) {
+        if (active.matches('input[type="range"]')) {
+          active.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}));
+        } else if (active instanceof HTMLSelectElement && active.length) {
           active.selectedIndex = (active.selectedIndex + 1) % active.length;
           active.dispatchEvent(new Event("change"));
         } else if (active.matches("button, a, input, summary")) active.click();
