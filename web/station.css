@@ -1782,7 +1782,8 @@ body.display[data-art=ready]{
   overflow:hidden;
   text-overflow:ellipsis;
 }
-.display #summary #summary-name:has(span+span) {
+/* The separator keeps the original line box when a second name appears. */
+.display #summary-name:has(span+span) span {
   font-size:clamp(16px,2.15vw,30px);
   letter-spacing:normal;
 }
