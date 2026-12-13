@@ -967,6 +967,8 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
   const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
   if(target.dataset.signature===signature)return;
+  // Replacing a receiving cell also invalidates its transfer destination.
+  if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stop();
   const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
   const order=JSON.stringify(jobs.map(j=>j.id));
   const animate=!!target.dataset.signature&&target.dataset.order!==order&&target.dataset.scope===scope&&!!dispatchScene&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!stale;
@@ -989,11 +991,26 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   }
   if(jobs.length>limit&&!stale){const more=document.createElement('span');more.className='rail-more';more.textContent='+'+(jobs.length-limit);more.title=(jobs.length-limit)+' tarefas adicionais';target.append(more);}
   const tab=target.closest('button');tab.title=running?'Estações de processamento · '+jobs.length+' tarefas':'Ordem de chegada · FIFO dentro de cada projeto; admissão pode alternar projetos';
-  if(animate){
-    for(const cell of target.querySelectorAll('[data-package]')){
-      const old=previous.get(cell.dataset.package),next=cell.getBoundingClientRect();
-      if(old){const dx=old.left-next.left;if(Math.abs(dx)>1)cell.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:430,easing:'cubic-bezier(.2,.7,.2,1)'});}
-      else if(!dispatchScene?.transfers.has(cell.dataset.package))cell.animate([{opacity:0,transform:'translateX(18px) scale(.92)'},{opacity:1,transform:'translateX(-2px) scale(1.03)',offset:.72},{opacity:1,transform:'none'}],{duration:500,easing:'cubic-bezier(.2,.7,.2,1)'});
+  if (!animate) return;
+  const timing = {id:'dispatch-index',duration:430,easing:'cubic-bezier(.35,0,.25,1)'};
+  for (const cell of target.querySelectorAll('[data-package]')) {
+    const old = previous.get(cell.dataset.package);
+    if (old) {
+      const dx = old.left - cell.getBoundingClientRect().left;
+      if (Math.abs(dx) <= 1) continue;
+      const frames = [{transform:'translateX('+dx+'px)'},{transform:'none'}];
+      cell.animate(frames,timing);
+      // Only the section under the shifted cargo advances. A blocked head stays put.
+      if (!running && dx > 0 && !target.querySelector('.queue-chain')) {
+        const chain = document.createElement('span');
+        chain.className = 'queue-chain';
+        chain.style.left = cell.offsetLeft+'px';
+        target.append(chain);
+        const step = chain.animate(frames,timing);
+        step.onfinish = step.oncancel = () => chain.remove();
+      }
+    } else if (!dispatchScene.transfers.has(cell.dataset.package)) {
+      cell.animate([{opacity:0,transform:'translateX(18px)'},{opacity:1,transform:'none'}],timing);
     }
   }
 }

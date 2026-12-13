@@ -17,10 +17,22 @@
     !matchMedia("(prefers-reduced-motion: reduce)").matches &&
     !document.querySelector("dialog[open]");
   function prepare(previous, incoming, display) {
-    if (!display || !previous?.alive || !incoming?.alive || previous.instance !== incoming.instance || !permitted()) return null;
+    if (!display || !permitted()) return null;
+    if (!previous?.alive || !incoming?.alive || previous.instance !== incoming.instance) {
+      stop();
+      return null;
+    }
+    const changes = plan(previous, incoming);
+    if (!changes.length) return {moves:[],transfers:new Set()};
+    // A short job can finish before its carriage has reached the running rail.
+    const underway = new Map([...document.querySelectorAll(".dispatch-ghost")].map(node =>
+      [node.dataset.cargo, node.getBoundingClientRect()]));
+    if (underway.size) stop();
     const cells = new Map([...document.querySelectorAll("#running-packs [data-package],#waiting-packs [data-package]")].map(e => [e.dataset.package,e]));
-    const moves = plan(previous,incoming).flatMap(move => {
-      const node=cells.get(move.id),rect=node?.getBoundingClientRect();
+    const moves = changes.flatMap(move => {
+      const node=cells.get(move.id);
+      if (!node) return [];
+      const rect=underway.get(move.id) || node.getBoundingClientRect();
       return rect?.width && rect.height ? [{...move,rect,ghost:node.cloneNode(true)}] : [];
     }).slice(0,3);
     return {moves,transfers:new Set(moves.filter(m=>m.kind==="admit").map(m=>m.id))};
@@ -29,6 +41,9 @@
     for(const ghost of document.querySelectorAll(".dispatch-ghost")){
       ghost.getAnimations().forEach(a=>a.cancel());ghost.remove();
     }
+    for (const rail of document.querySelectorAll(".task-rail"))
+      for (const animation of rail.getAnimations({subtree:true}))
+        if (animation.id === "dispatch-index") animation.cancel();
     for (const node of document.querySelectorAll("#pet-console .pet-speech, #pet-console .pet-portrait"))
       for (const animation of node.getAnimations())
         if (["pet-speech", "pet-gesture"].includes(animation.id)) animation.cancel();
@@ -49,22 +64,33 @@
       const b=target.getBoundingClientRect(),a=move.rect;
       if(!b.width||!b.height)continue;
       const ghost=move.ghost,dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
-      ghost.classList.add("dispatch-ghost");ghost.dataset.transfer=move.kind;ghost.dataset.result=move.state;
+      ghost.classList.add("dispatch-ghost");ghost.dataset.cargo=move.id;ghost.dataset.transfer=move.kind;ghost.dataset.result=move.state;
       delete ghost.dataset.package;ghost.removeAttribute("title");ghost.setAttribute("aria-hidden","true");
       for(const rank of ghost.querySelectorAll(".packet-rank"))rank.remove();
       Object.assign(ghost.style,{left:a.left+"px",top:a.top+"px",width:a.width+"px",height:a.height+"px"});
       moving.append(ghost);
-      const delay=index*85,duration=move.kind==="admit"?720:950;
-      const curve=move.kind==="admit"?
-        [{transform:"none",opacity:1},{transform:"translate("+dx*.5+"px,"+(dy*.5-16)+"px) scale(1.1)",opacity:1,offset:.48},{transform:"translate("+dx+"px,"+dy+"px) scale(1)",opacity:.15}]:
-        [{transform:"none",opacity:1},{transform:"translate("+dx*.48+"px,"+(dy*.32-12)+"px) scale(.9)",opacity:1,offset:.42},{transform:"translate("+dx+"px,"+dy+"px) scale(.18)",opacity:.05}];
-      const animation=ghost.animate(curve,{id:"dispatch-flight",duration,delay,easing:"cubic-bezier(.25,.7,.22,1)",fill:"both"});
+      const admit = move.kind === "admit";
+      const delay = index * 85, duration = admit ? 720 : 950;
+      // Lift clear of the rollers, traverse, then lower onto the receiving bed.
+      const lift = Math.round(a.height * .22);
+      const at = (x,y) => 'translate('+x+'px,'+y+'px)';
+      const curve = admit ? [
+        {transform:"none"},
+        {transform:at(0,-lift),offset:.16,easing:"ease-in-out"},
+        {transform:at(dx,dy-lift),offset:.84},
+        {transform:at(dx,dy)}
+      ] : [
+        {transform:"none",opacity:1},
+        {transform:at(dx*.48,dy*.32-12)+" scale(.9)",opacity:1,offset:.42},
+        {transform:at(dx,dy)+" scale(.18)",opacity:.05}
+      ];
+      const animation=ghost.animate(curve,{id:"dispatch-flight",duration,delay,easing:admit?"linear":"cubic-bezier(.25,.7,.22,1)",fill:"both"});
       animation.finished.then(()=>ghost.remove(),()=>ghost.remove());
       target.dataset.dispatchTouched="true";
-      const settle=target.animate(move.kind==="admit"?
-        [{opacity:.15,transform:"scale(.92)"},{opacity:1,transform:"scale(1.07)",offset:.55},{opacity:1,transform:"none"}]:
+      const settle=target.animate(admit?
+        [{opacity:0},{opacity:1,transform:"translateY(1px)",offset:.08},{opacity:1,transform:"none"}]:
         [{transform:"scaleY(1)"},{transform:"scaleY(1.8)",offset:.5},{transform:"scaleY(1)"}],
-        {id:"dispatch-settle",duration:380,delay:delay+duration-160,easing:"ease-out",fill:move.kind==="admit"?"backwards":"none"});
+        {id:"dispatch-settle",duration:admit?190:380,delay:delay+duration-(admit?12:160),easing:"ease-out",fill:admit?"backwards":"none"});
       settle.finished.then(()=>delete target.dataset.dispatchTouched,()=>delete target.dataset.dispatchTouched);
     }
   }
@@ -76,6 +102,7 @@
   guard.observe(document.documentElement,{attributes:true,attributeFilter:["data-effects"]});
   for (const dialog of document.querySelectorAll("dialog"))
     guard.observe(dialog,{attributes:true,attributeFilter:["open"]});
+  document.getElementById("filter").addEventListener("change", stop);
   window.addEventListener("resize", stop);
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",()=>{if(!permitted())stop();});
 })();

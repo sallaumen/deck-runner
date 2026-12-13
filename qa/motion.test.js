@@ -41,7 +41,12 @@ test(
         Element.prototype.animate = function (frames, options) {
           if (options?.id === "dispatch-flight") window.flights++;
           if (options?.id === "dispatch-flight" && this.dataset.transfer === "finish") window.handoffs++;
-          return animate.call(this, frames, options);
+          const animation = animate.call(this, frames, options);
+          if (window.holdTransfer && options?.id?.startsWith("dispatch-")) {
+            animation.pause();
+            animation.currentTime = options.duration / 2;
+          }
+          return animation;
         };
         window.mediaStarts = 0;
         HTMLMediaElement.prototype.play = () => {
@@ -274,6 +279,30 @@ test(
         await page.evaluate(() => window.handoffs),
         beforeHandoff + 1,
       );
+      // Freeze the transfer between the lanes, then finish before touchdown.
+      await page.evaluate(() => { window.holdTransfer = true; });
+      const head = job(100, "queued", 21), tail = job(101, "queued", 22);
+      await update([head, tail]);
+      await update([job(100, "running", 23), tail]);
+      const carriage = page.locator(".dispatch-ghost");
+      assert.equal(await carriage.getAttribute("data-transfer"), "admit");
+      assert.equal(await page.locator("#running-packs .loaded").evaluate(el => getComputedStyle(el).opacity), "0");
+      const travel = await page.locator("#waiting-packs .loaded, .queue-chain")
+        .evaluateAll(nodes => nodes.map(node => getComputedStyle(node).transform));
+      assert.equal(travel.length, 2);
+      assert.notEqual(travel[0], "none");
+      assert.equal(travel[0], travel[1]);
+      const crossing = await carriage.boundingBox();
+      await update([job(100, "passed", 24), tail]);
+      assert.equal(await carriage.count(), 1);
+      assert.equal(await carriage.getAttribute("data-transfer"), "finish");
+      const originX = await carriage.evaluate(node => parseFloat(node.style.left));
+      assert.ok(Math.abs(originX - crossing.x) < 1);
+      await page.locator("#filter").evaluate(el => {
+        el.value = "atlas";
+        el.dispatchEvent(new Event("change"));
+      });
+      assert.equal(await carriage.count(), 0);
       await page.route("**/api/status", (route) =>
         route.fulfill({ status: 503, body: "Offline" }),
       );
