@@ -93,6 +93,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator('#pet-detail').textContent(),'GPU 99% · CPU 96% · VCN 92%');
     assert.equal(await page.locator('#vcn-readout').getAttribute('data-tone'),'critical');
     assert.equal(await page.locator('#attention-action').getAttribute('data-action'),'motors');
+    await page.setViewportSize({width:375,height:812});
+    await page.locator('body[data-art="ready"]').waitFor();
+    assert.ok(await page.locator('#pet-title').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    const bubble=await page.locator('#pet-console').boundingBox();
+    const heading=await page.locator('#summary').boundingBox();
+    assert.ok(heading.width>=290 && heading.y+heading.height<=bubble.y);
+    await page.setViewportSize({width:1280,height:800});
     shown={...shown,cpu_percent:base.cpu_percent,gpu_percent:base.gpu_percent,vcn_percent:0};
     await observe();
 
