@@ -15,7 +15,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const [line] = await once(output, "line", {signal: AbortSignal.timeout(8000)});
     const url = new URL(line.match(/http:\/\/\S+/)[0]);
     browser = await webkit.launch();
-    const page = await browser.newPage({viewport:{width:1280,height:800}, reducedMotion:"reduce"});
+    const page = await browser.newPage({viewport:{width:1280,height:800}, reducedMotion:"reduce",hasTouch:true});
     const base = await (await page.request.get(url.origin + "/api/status")).json();
     const activity = await (await page.request.get(url.origin + "/api/activity?hours=6")).json();
     const series = n => Array.from({length:24}, (_, i) => i % n);
@@ -111,7 +111,14 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     // Both Deck landscape sizes expose the real global flow without moving tasks.
     for (const [width,height] of [[1280,800],[800,500]]) {
       await page.setViewportSize({width,height});
+      await page.locator('[data-view="running"]').click();
       const before = await page.locator('#work-space').boundingBox();
+      await page.locator('#running .job').first().tap({position:{x:12,y:33}});
+      assert.equal(await page.locator('#station-dialog').isVisible(),true);
+      await page.locator('#dialog-back').tap();
+      await page.locator('#disk-instrument').tap({position:{x:10,y:12}});
+      assert.equal(await page.locator('#storage-dialog').isVisible(),true);
+      await page.locator('#storage-back').tap();
       await page.getByRole('button',{name:'Mostrar fluxo global da estação'}).click();
       assert.equal(await page.locator('#flow-console').isVisible(),true);
       assert.equal(await page.locator('#request-plot').isVisible(),false);
