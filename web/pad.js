@@ -31,7 +31,10 @@ function connectPad(backAction) {
         const dy = (r.top + r.bottom - origin.top - origin.bottom) / 2;
         const forward = sign * (vertical ? dy : dx);
         if (forward <= 2) continue;
-        const perpendicular = Math.abs(vertical ? dx : dy);
+        // A full-width scroll area is directly below even a right-aligned control.
+        const perpendicular = vertical && item.matches("[data-scroll]")
+          ? Math.max(0, Math.abs(dx) - r.width / 2)
+          : Math.abs(vertical ? dx : dy);
         const score = forward + perpendicular * 3;
         if (score < cost) {
           best = item;

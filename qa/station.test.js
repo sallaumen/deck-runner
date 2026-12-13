@@ -360,6 +360,24 @@ test(
           await tick();
         }, input);
       }
+      for (const width of [800, 1280]) {
+        await page.setViewportSize({width, height:width * 5 / 8});
+        await page.locator("#weekly-open:enabled").focus();
+        await gamepad(0);
+        await gamepad("right");
+        await gamepad("right");
+        await gamepad(0);
+        assert.equal(await page.locator('#weekly-period [aria-pressed=true]').innerText(), "28 dias");
+        await gamepad(13);
+        const table = page.locator(".weekly-table");
+        assert.ok(await table.evaluate(el => el === document.activeElement));
+        await gamepad(13);
+        assert.ok(await table.evaluate(el => el.scrollTop > 0 || el.clientHeight >= el.scrollHeight));
+        await gamepad(12);
+        assert.equal(await table.evaluate(el => el.scrollTop), 0);
+        await gamepad(1);
+        assert.equal(await page.evaluate(() => document.activeElement.id), "weekly-open");
+      }
       await page.locator("#edit-limits").focus();
       await gamepad(0);
       await page.locator("#limits-dialog[open]").waitFor();
