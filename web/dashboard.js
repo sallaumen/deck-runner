@@ -354,9 +354,9 @@ function renderPet(title,detail,tone){
   const available = tone === 'normal' || tone === 'idle' || (urgent && title === 'Estação sob alta carga');
   const event = available && petEvent && Date.now() < petEvent.until ? petEvent : null;
   if (event && urgent) tone = event.state === 'interrupted' ? 'warning' : 'critical';
-  const speechTitle=event?.title||(['Aceleradores','Estação sob alta carga'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
+  const speechTitle=event?.title||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||detail||title;
-  const signature=speechTitle+'|'+speechDetail.replace(/\d+%/g,'%')+'|'+tone;
+  const signature=speechTitle+'|'+speechDetail.replace(/\d+(?:[.,]\d+)?%/g,'%')+'|'+tone;
   pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
   pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
@@ -393,13 +393,10 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
   else if(margin < 0){title='Armazenamento insuficiente';detail='Libere '+diskBytes(-margin)+' para novos testes';tone='critical';action='storage';label='Ver disco';}
   else if(waiting&&reason){
     title='Admissão aguardando';detail=reason;tone='warning';action='queue';label='Ver fila';
-    const pressure=status.scheduler?.pressure||{};
-    if(reason.includes('Aguardando memória')&&reason.includes('Margem elástica indisponível')&&status.scheduler?.elastic_allowed===false){
-      const parts=['Memória insuficiente'];
-      if(Number.isFinite(pressure.cpu_some_avg60)&&pressure.cpu_some_avg60>=25)parts.push('CPU sob pressão ('+pressure.cpu_some_avg60.toLocaleString('pt-BR')+'% PSI)');
-      if(Number.isFinite(pressure.memory_full_avg10)&&pressure.memory_full_avg10>=1)parts.push('RAM sob pressão');
-      if(parts.length===1)parts.push('Margem extra indisponível');
-      title='Margem extra restrita';detail=parts.join(' · ');
+    const memory = memoryWait(status);
+    if (memory) {
+      title = memory.title;
+      detail = memory.detail;
     }
   }
   else if(waiting&&!active.length){title='Fila sem execução';detail=waiting+' aguardando · '+free+' vagas nominais';tone='warning';action='queue';label='Ver fila';}
@@ -826,6 +823,34 @@ function diskMargin({disk_free, disk_admit}) {
   if (!Number.isFinite(disk_free) || disk_free < 0 || !Number.isFinite(disk_admit) || disk_admit < 0) return null;
   return disk_free - disk_admit;
 }
+function memoryWait({reason, scheduler}) {
+  if (typeof reason !== 'string' || !reason.includes('Aguardando memória')) return null;
+  const {nominal_pool_mib:pool, hard_reserved_mib:reserved, pressure} = scheduler || {};
+  const restricted = reason.includes('Margem elástica indisponível') && scheduler?.elastic_allowed === false;
+  const cpu = restricted && Number.isFinite(pressure?.cpu_some_avg60) && pressure.cpu_some_avg60 >= 25;
+  const ram = restricted && Number.isFinite(pressure?.memory_full_avg10) && pressure.memory_full_avg10 >= 1;
+  const parts = [];
+  // The executor reserves job caps against its own pool. Free host RAM is a different reading.
+  if (reason.includes('próxima tarefa') && Number.isInteger(pool) && pool > 0 &&
+      Number.isInteger(reserved) && reserved >= 0) {
+    const gib = pool % 1024 === 0 && reserved % 1024 === 0;
+    const unit = gib ? 1024 : 1;
+    const suffix = gib ? ' GiB' : ' MiB';
+    parts.push(reserved <= pool
+      ? (reserved / unit) + ' de ' + (pool / unit) + suffix + ' reservados'
+      : (reserved / unit) + suffix + ' reservados · nominal ' + (pool / unit) + suffix);
+  }
+  if (!parts.length && restricted) parts.push('Aguardando memória');
+  if (cpu) parts.push('CPU sob pressão (' + pressure.cpu_some_avg60.toLocaleString('pt-BR') + '% PSI)');
+  if (ram) parts.push('RAM sob pressão');
+  if (restricted && !cpu && !ram) parts.push('Margem extra indisponível');
+  return {
+    title: restricted ? 'Margem extra restrita' : 'RAM para testes',
+    short: cpu && ram ? 'CPU + RAM' : cpu ? 'CPU · margem' : ram ? 'RAM · margem' : 'Memória',
+    code: cpu ? 'cpu' : 'memory',
+    detail: parts.join(' · ') || reason,
+  };
+}
 // The current executor guarantees FIFO per project, not across all projects.
 // Blockers are derived from the published reason and limits; pressure alone
 // is not a claim that a specific job was refused.
@@ -833,11 +858,9 @@ let currentQueueFacts = new Map();
 function queueFacts(status,active,queued,stale){
   const counts=new Map(),positions=new Map(),facts=new Map();
   for(const j of active)counts.set(j.meta.project,(counts.get(j.meta.project)||0)+1);
-  const reason=String(status.reason||''),pressure=status.scheduler?.pressure||{};
-  const cpu=Number.isFinite(pressure.cpu_some_avg60)&&pressure.cpu_some_avg60>=25;
-  const ram=Number.isFinite(pressure.memory_full_avg10)&&pressure.memory_full_avg10>=1;
-  const blockedDisk=diskMargin(status) < 0;
-  const limitedMargin=reason.includes('Margem elástica indisponível')&&status.scheduler?.elastic_allowed===false;
+  const reason = String(status.reason || '');
+  const memory = memoryWait(status);
+  const blockedDisk = diskMargin(status) < 0;
   for(const [index,j] of queued.entries()){
     const p=j.meta.project,within=(positions.get(p)||0)+1;positions.set(p,within);
     let code='waiting',short=within>1?'Anterior do projeto':'Admissão',detail=within>1?'Aguarda tarefas anteriores do mesmo projeto':'Aguardando admissão do executor';
@@ -846,8 +869,7 @@ function queueFacts(status,active,queued,stale){
     else if(blockedDisk){code='disk';short='Disco';detail='Armazenamento abaixo da reserva de admissão';}
     else if(active.length>=status.slots){code='slots';short='Limite Deck';detail='Todas as vagas globais estão ocupadas';}
     else if((counts.get(p)||0)>=status.project_slots){code='project';short='Limite projeto';detail='Projeto atingiu o limite de concorrência';}
-    else if(limitedMargin&&(cpu||ram)){code=cpu?'cpu':'memory';short=cpu&&ram?'CPU + RAM':cpu?'CPU · margem':'RAM · margem';detail='Margem elástica indisponível por pressão observada'+(cpu?' de CPU ('+pressure.cpu_some_avg60+'% PSI)':'')+(ram?' de memória ('+pressure.memory_full_avg10+'% PSI)':'')+'; '+reason;}
-    else if(reason.includes('Aguardando memória')){code='memory';short='Memória';detail=reason;}
+    else if(memory){({code,short,detail}=memory);}
     else if(reason){code='reason';short='Admissão';detail=reason;}
     if(within>1&&!['offline','paused','disk','slots','project'].includes(code)){
       detail='Aguarda a tarefa anterior do mesmo projeto. Condição de admissão: '+detail;

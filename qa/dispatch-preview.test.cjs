@@ -56,3 +56,15 @@ test('global gate overrides unproven per-task causes',()=>{
   assert.equal(queueFacts({...status,slots:1},[job('a','a')],q,false).get('1').code,'slots');
   assert.equal(queueFacts(status,[],q,true).get('1').code,'offline');
 });
+test('a reported memory wait separates test reservations from host memory',()=>{
+  const reason='Aguardando memória para a próxima tarefa. Margem elástica indisponível por pressão do sistema ou falta de telemetria.';
+  const scheduler={nominal_pool_mib:10240, hard_reserved_mib:10240, elastic_allowed:false,pressure:{cpu_some_avg60:35.5}};
+  const detail = overrides => queueFacts({...status,reason,scheduler,...overrides},[],[job('a','b')],false).get('a').detail;
+  assert.equal(detail({}), '10 de 10 GiB reservados · CPU sob pressão (35,5% PSI)');
+  assert.equal(detail({scheduler:{...scheduler,pressure:{}}}), '10 de 10 GiB reservados · Margem extra indisponível');
+  assert.equal(detail({scheduler:null}), reason);
+  assert.match(detail({scheduler:{...scheduler,hard_reserved_mib:11264}}), /11 GiB reservados · nominal 10 GiB/);
+  assert.match(detail({scheduler:{...scheduler,hard_reserved_mib:7680}}), /7680 de 10240 MiB reservados/);
+  assert.equal(detail({reason:'Aguardando memória livre no Deck.'}), 'Aguardando memória livre no Deck.');
+  assert.doesNotMatch(detail({reason:''}), /reservados/);
+});
