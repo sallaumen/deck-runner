@@ -327,7 +327,8 @@ function setInstrument(id, value, usage, detail, tone) {
 const attentionAction=byId('attention-action');
 attentionAction.addEventListener('click',()=>{
   const action=attentionAction.dataset.action;
-  if(action==='queue')document.querySelector('[data-view=waiting]').click();
+  if(action==='motors')byId('vcn-readout').click();
+  else if(action==='queue')document.querySelector('[data-view=waiting]').click();
   else if(action==='projects'){const tab=document.querySelector('[data-view=projects]');tab.click();tab.focus();}
   else if(action==='storage')byId('open-storage').click();
   else if(action==='controls'){if(display)byId('switch').click();else byId('pause').focus();}
@@ -337,7 +338,7 @@ let petEvent=null,petLastMessage='',dispatchScene=null;
 function renderPet(title,detail,tone){
   const pet=byId('pet-console');
   const event=petEvent&&Date.now()<petEvent.until&&['normal','idle'].includes(tone)?petEvent:null;
-  const speechTitle=event?.title||({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title);
+  const speechTitle=event?.title||(title==='Aceleradores'?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||detail||title;
   const signature=speechTitle+'|'+speechDetail+'|'+tone;
   pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
@@ -367,7 +368,7 @@ byId('pet-action').addEventListener('click',()=>{
   if(!attentionAction.hidden)attentionAction.click();
   else {const tab=document.querySelector('[data-view=running]');tab.click();tab.focus();}
 });
-function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiting,high=false){
+function renderAttention(status,active,queued,stale,motor,high=false){
   const free=Math.max(0,(status.slots||0)-active.length),waiting=queued.length,
     reason=String(status.reason||''),diskBlocked=validNumber(status.disk_free)&&validNumber(status.disk_admit)&&status.disk_free<status.disk_admit;
   let title,detail,tone='normal',action='',label='';
@@ -388,9 +389,13 @@ function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiti
   else if(waiting&&!active.length){title='Fila sem execução';detail=waiting+' aguardando · '+free+' vagas nominais';tone='warning';action='queue';label='Ver fila';}
   else if(waiting&&free===0){title='Todas as vagas ocupadas';detail=waiting+' aguardando · revise carga antes de ampliar';tone='warning';action='queue';label='Ver fila';}
   else if(waiting){title='Fila em movimento';detail=waiting+' aguardando · '+free+' vagas nominais';action='queue';label='Ver fila';}
-  else if(active.length||accelerated||acceleratorWaiting){
+  else if(motor&&!active.length&&!high){
+    title='Aceleradores';detail=motor.detail;action='motors';label='Ver motores';
+    if(motor.label==='Aguardando')tone='warning';
+  }
+  else if(active.length){
     title=high?'Carga elevada':'Estação trabalhando';
-    detail=high?'Revise os instrumentos antes de ampliar as vagas':free+' vagas nominais'+(accelerated?' · acelerador ativo':'');
+    detail=high?'Revise os instrumentos antes de ampliar as vagas':free+' vagas nominais'+(motor?' · '+motor.detail:'');
     if(high)tone='warning';
   }
   else if(high){title='Estação sob alta carga';detail='Sem testes em execução · revise os instrumentos';tone='warning';}
@@ -404,11 +409,21 @@ function renderAttention(status,active,queued,stale,accelerated,acceleratorWaiti
 function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked) {
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
-  const waiting = live ? acceleratorSnapshot.active.filter(j=>j.state==='waiting'||j.state==='uploading').length : 0;
+  const motors = live ? acceleratorSnapshot.active : [];
+  const waiting = motors.filter(j=>j.state==='waiting').length;
+  const phases = {running:'Acelerando',waiting:'Aguardando',uploading:'Enviando',returning:'Retornando'};
+  const task = motors.find(j=>j.state==='running') || motors.find(j=>j.state==='waiting') || motors[0];
+  const label = phases[task?.state];
+  const motor = label && {
+    label,
+    detail: (task.engine==='vaapi'?'VCN':task.engine==='vulkan'?'Vulkan':'Motor')+' · '+
+      (task.state==='waiting'&&task.waiting_reason==='shared_memory'?'Aguardando memória':label)+
+      (motors.length>1?' +'+(motors.length-1):'')
+  };
   const slots = Math.max(1,status.slots||1);
   const backlog = queued.length + waiting;
   const high=resourceLoad>=90;
-  const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : high ? 'pressure' : backlog ? 'waiting' : active.length+accelerated ? 'working' : 'idle';
+  const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : high ? 'pressure' : backlog ? 'waiting' : active.length||motor ? 'working' : 'idle';
   document.body.dataset.scene=state;
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
   const bay=document.querySelector('.bay');
@@ -416,10 +431,15 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   const lamps=bay.querySelectorAll(".bay-load-lamps i");
   const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
   lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
-  if(!stale&&accelerated>0){bay.dataset.working="true";bay.dataset.intensity=active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
-    if(!active.length&&!queued.length&&!status.paused&&!status.reason&&!high&&!diskBlocked){document.body.dataset.load="active";byId("station-load").textContent="Acelerando";byId("bottleneck").textContent="Aceleradores em execução";}
+  if (accelerated) {
+    bay.dataset.intensity = active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
   }
-  renderAttention(status,active,queued,stale,accelerated,waiting,high);
+  if(motor&&!active.length&&!queued.length&&!status.paused&&!status.reason&&!high&&!diskBlocked){
+    document.body.dataset.load='active';
+    byId('station-load').textContent=motor.label;
+    byId('bottleneck').title=byId('bottleneck').textContent=motor.detail;
+  }
+  renderAttention(status,active,queued,stale,motor,high);
 }
 
 async function refreshAccelerators(){
@@ -430,8 +450,10 @@ async function refreshAccelerators(){
     const response=await fetch('/api/accelerators?hours=6',{cache:'no-store',signal:AbortSignal.timeout(5000)});
     if(!response.ok)throw Error();
     const sample=await response.json();
-    if(data?.instance===instance&&!offline&&Array.isArray(sample.active)){acceleratorSnapshot=sample;renderInstruments(data,data.jobs.filter(j=>j.state==='running'),data.jobs.filter(j=>j.state==='queued'),!data.alive);}
+    if(!Array.isArray(sample.active))throw Error();
+    if(data?.instance===instance&&!offline)acceleratorSnapshot=sample;
   }catch{acceleratorSnapshot=null;}finally{acceleratorPending=false;}
+  if(data?.instance===instance&&!offline&&!document.hidden)render();
 }
 
 function renderInstruments(status, active, queued, stale) {
@@ -587,6 +609,7 @@ function updateHeadline(active, queued) {
             ? "Envios bloqueados"
             : queued.length || data.reason
               ? "Aguardando vaga"
+              : document.body.dataset.load === "active" ? byId("station-load").textContent
               : document.body.dataset.load === "pressure" ? "Carga elevada" : "Pronto para testar";
   }
   context.hidden = !busy;
@@ -1214,7 +1237,7 @@ function render() {
       : "Última leitura · ") + clock(lastRead);
 }
 function showOffline() {
-  if(!data)renderAttention({slots:0},[],[],true,0,0);
+  if(!data)renderAttention({slots:0},[],[],true,null);
   byId("summary-name").textContent = "Reconectando…";
   document.body.dataset.state = "offline";
   document.body.dataset.load = "offline";
