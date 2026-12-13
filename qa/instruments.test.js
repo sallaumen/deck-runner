@@ -58,8 +58,20 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(()=>document.body.dataset.scene==="working");
     assert.equal(await page.locator("#station-load").textContent(),"Acelerando");
     assert.equal(await page.locator(".bay").getAttribute("data-working"),"true");
+    assert.equal(await page.locator('.idle-dock').count(),0);
+    assert.equal(await page.locator('#summary-name').textContent(),'Acelerando');
+    assert.equal(await page.locator('#running-packs .loaded').count(),0);
+    for (const [state,signal] of [['waiting','Aguardando'],['uploading','Enviando'],['returning','Retornando']]) {
+      acceleratorActive=[{state,engine:'vaapi',waiting_reason:'shared_memory'}];
+      await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
+      assert.equal(await page.locator('#station-load').textContent(),signal);
+      assert.equal(await page.locator('#attention-action').getAttribute('data-action'),'motors');
+      assert.equal(await page.locator('.bay').getAttribute('data-working'),'false');
+      if(state==='waiting') assert.match(await page.locator('#pet-detail').textContent(),/memória/);
+    }
     acceleratorActive=[];
     await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
+    assert.equal(await page.locator('#station-load').textContent(),'Ocioso');
     assert.equal(await page.locator("#flow-running").innerText(), "0");
     shown={...shown,cpu_percent:96};
     await observe();
