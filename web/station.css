@@ -2271,3 +2271,21 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   #icon-grid button { grid-template-columns:40px 1fr; align-items:center; padding-right:6px; }
   .fx-footer { gap:5px; }
 }
+
+@media(max-width:719px) {
+  .display[data-art=ready] .headline {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto;
+    padding:10px 12px;
+    gap:4px;
+  }
+  .display[data-art=ready] .headline :is(#summary,.notice-slot,.bay-caption) {
+    width:100%;
+    max-width:100%;
+  }
+  .display[data-art=ready] .bay-readout { height:auto; }
+  .display[data-art=ready] .bay-caption:has(#bay-job[hidden]) { display:none; }
+  .display[data-art=ready] .pet-console { position:static; order:1; width:100%; }
+  .display #pet-title { font-size:15px; white-space:normal; }
+  .display #pet-action { width:56px; height:60px; }
+}

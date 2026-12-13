@@ -1376,7 +1376,7 @@ footer {
 #station-dialog.reader[open] {
   display: grid;
   block-size: min(36rem, 85dvh);
-  grid-template-rows: minmax(0, 4.8rem) minmax(0, 1fr) 1.6rem 44px;
+  grid-template-rows: minmax(0, min(7rem, 23dvh)) minmax(0, 1fr) 1.6rem 44px;
   gap: 8px;
 }
 .reader #reader-heading,
@@ -1685,4 +1685,9 @@ footer {
     [data-state="output_limit"]
   )::before {
   background: var(--red);
+}
+
+.reader :is(#reader-resources,#reader-duration):not([hidden]) {
+  display:inline-block;
+  margin:4px 1em 0 0;
 }
