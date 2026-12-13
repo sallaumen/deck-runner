@@ -551,7 +551,7 @@ function updateHeadline(active, queued) {
     for (const name of names.slice(0, 2)) {
       const label = document.createElement("span");
       label.textContent = name;
-      label.style.borderColor = projectColors.get(name) || "var(--mint)";
+      label.style.boxShadow = "inset 0 -2px " + (projectColors.get(name) || "var(--mint)");
       if (summary.firstChild) summary.append(" / ");
       summary.append(label);
     }

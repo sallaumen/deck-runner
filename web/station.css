@@ -1814,7 +1814,6 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 #summary-name span {
   overflow:hidden;
   text-overflow:ellipsis;
-  border-bottom:2px solid transparent;
 }
 #summary-name:has(span+span) span { min-width:0; }
 .display .headline #summary-more{font-family:var(--sans);font-size:14px}
