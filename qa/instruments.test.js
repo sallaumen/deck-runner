@@ -59,6 +59,28 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");
+    shown = {...shown, disk_free:null};
+    await observe();
+    assert.equal(await page.locator("#connection").innerText(), "Executor ativo");
+    assert.equal(await page.locator("#summary-name").textContent(), "Pronto para testar");
+    assert.equal(await page.locator("#disk").innerText(), "—");
+    await page.locator("#open-storage").tap();
+    assert.match(await page.locator("#disk-headroom").innerText(), /indisponível/);
+    assert.doesNotMatch(await page.locator("#disk-policy").innerText(), /0 B livres/);
+    shown = {...shown, disk_free:base.disk_admit - 256 * 1024 ** 2};
+    await observe();
+    assert.equal(await page.locator("#connection").innerText(), "Envios bloqueados");
+    assert.equal(await page.locator("#station-load").textContent(), "Disco baixo");
+    assert.match(await page.locator("#disk-headroom").innerText(), /256 MiB/);
+    assert.match(await page.locator("#pet-detail").textContent(), /256 MiB/);
+    await page.keyboard.press("Escape");
+    shown = {...shown, disk_free:base.disk_admit};
+    await observe();
+    assert.equal(await page.locator("#connection").innerText(), "Executor ativo");
+    assert.equal(await page.locator("#disk-instrument").getAttribute("data-blocked"), "false");
+    assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "critical");
+    shown = {...shown, disk_free:base.disk_free};
+    await observe();
     acceleratorActive=[{state:"running",engine:"vulkan"}];
     await page.evaluate(()=>{acceleratorRead=0;return refreshAccelerators();});
     await page.waitForFunction(()=>document.body.dataset.scene==="working");
@@ -247,6 +269,8 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#waiting-packs").getAttribute("data-stale"),"true");
     assert.equal(await page.locator("#flow-queued").innerText(), "—");
     assert.equal(await page.locator("#ram").innerText(), "—");
+    assert.equal(await page.locator("#disk-instrument").getAttribute("data-blocked"), "false");
+    assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "unknown");
     assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "idle");
     assert.deepEqual(errors, []);
   } finally {
