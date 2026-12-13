@@ -157,6 +157,15 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
       await page.keyboard.press('Escape');
       await page.unroute('**/logs/*');
     }
+    const pair = ['mecanica','observador-x'];
+    shown = {...shown,jobs:pair.map((project,i)=>({...job,id:String(i),meta:{...job.meta,project}}))};
+    await observe();
+    for (const width of [800,1280]) {
+      await page.setViewportSize({width,height:width*5/8});
+      const heading = page.locator('#summary-name span');
+      assert.deepEqual(await heading.allTextContents(),pair);
+      assert.ok(await heading.evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth)));
+    }
     const longNames=['observatorio-de-qualidade','laboratorio-de-integracao','atlas'];
     shown={...shown,jobs:longNames.map((project,i)=>({...job,id:String(i),meta:{...job.meta,project}}))};
     await observe();
