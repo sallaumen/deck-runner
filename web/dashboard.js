@@ -906,13 +906,13 @@ function render() {
   if (JSON.stringify(allNames) !== filter.dataset.names) {
     const old =
       filter.value ||
-      (!display && new URL(location.href).searchParams.get("project"));
+      new URL(location.href).searchParams.get("project");
     filter.innerHTML =
       '<option value="">Todos os projetos</option>' +
       allNames.map((n) => "<option>" + esc(n) + "</option>").join("");
     filter.value = allNames.includes(old) ? old : "";
     filter.dataset.names = JSON.stringify(allNames);
-    if (!display) syncProjectAddress(filter.value);
+    syncProjectAddress(filter.value);
     document.dispatchEvent(new Event("station-filter"));
   }
   byId('clear-project').hidden=!filter.value;
@@ -1302,11 +1302,16 @@ function syncProjectAddress(name) {
   const url = new URL(location.href);
   if (name) url.searchParams.set("project", name);
   else url.searchParams.delete("project");
+  const motors = new URL("/accelerators", location.origin);
+  if (display) motors.searchParams.set("screen", "1");
+  if (url.searchParams.get("station") === "1") motors.searchParams.set("station", "1");
+  if (name) motors.searchParams.set("project", name);
+  byId("vcn-readout").href = motors.href;
   if (url.href !== location.href)
     window.history.replaceState(window.history.state, "", url);
 }
 byId("filter").onchange = () => {
-  if (!display) syncProjectAddress(byId("filter").value);
+  syncProjectAddress(byId("filter").value);
   pages.clear();
   if (data) render();
 };
