@@ -73,3 +73,8 @@ Em logs longos, **Ir ao início** permite revisar as linhas disponíveis. Se che
 outra saída enquanto você lê, **Ver nova saída** leva ao lote mais recente.
 Nos detalhes de aceleração, as réguas comparam a duração de cada etapa à mais
 longa daquele recibo. Etapas sem medição ficam sem régua.
+
+O contador entre as setas abre a seleção de página. No controle, use o
+direcional no seletor para mudar de página e A para confirmar. B volta sem
+alterar a seleção. Há atalhos para as extremidades e saltos de dez páginas.
+Se a fila encolher, o destino acompanha a última página disponível.

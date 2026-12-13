@@ -336,6 +336,23 @@
         <button id="appearance-back">Voltar</button>
       </div>
     </dialog>
+    <dialog id="page-dialog" aria-labelledby="page-title">
+      <h2 id="page-title"></h2>
+      <output id="page-reading" for="page-range"></output>
+      <input type="range" min="1" id="page-range" aria-label="Página de destino">
+      <div class="page-steps">
+        <button id="page-first">Início</button>
+        <button data-step="-10">−10</button>
+        <button data-step="-1">−1</button>
+        <button data-step="1">+1</button>
+        <button data-step="10">+10</button>
+        <button id="page-last">Fim</button>
+      </div>
+      <div class="dialog-actions">
+        <button id="page-back">Voltar</button>
+        <button id="page-go">Ir à página</button>
+      </div>
+    </dialog>
     <dialog id="interval-dialog" aria-labelledby="interval-title">
       <h2 id="interval-title">Ritmo por projeto</h2>
       <div class="interval-controls">

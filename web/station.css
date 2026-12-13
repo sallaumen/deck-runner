@@ -2443,3 +2443,29 @@ body #filter, body #activity-period, body #fx-mode {
   .reader .dialog-actions { gap:5px; }
   .reader .dialog-actions button { padding-inline:7px; font-size:13px; }
 }
+
+.pager .page-counter {
+  padding-inline:3px;
+  font:inherit;
+  color:#ffda98;
+  text-decoration:underline dotted;
+  text-underline-offset:3px;
+}
+.pager .page-counter:hover { background:#384438; }
+#page-dialog { width:min(480px,94vw); }
+#page-dialog h2 { margin:0 0 12px; }
+#page-reading { display:block; text-align:center; font:600 22px "Chakra Petch",var(--sans); }
+#page-range { width:100%; height:44px; accent-color:var(--mint); margin:0; }
+.page-steps { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; }
+.page-steps button { padding:0; min-width:0; }
+#page-dialog .dialog-actions { margin-top:18px; }
+#page-go { background:var(--mint); color:#102322; font-weight:700; }
+@media (max-height:600px) {
+  #interval-list :is(th,td) { padding-block:4px; }
+  #interval-list { max-height:48dvh; }
+  #interval-dialog[open] { gap:9px; }
+}
+@media (max-width:400px) {
+  .page-steps { gap:3px; }
+  .page-steps button { font-size:13px; }
+}
