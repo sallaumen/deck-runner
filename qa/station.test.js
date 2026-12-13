@@ -30,7 +30,12 @@ test(
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
       const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => errors.push(page.url() + " " + error.message));
+      const chart = page.locator("#request-plot > svg");
+      const nextActivity = () =>
+        page.waitForEvent("requestfinished", request =>
+          request.url() === url.origin + "/api/activity?hours=6"
+        );
       await page.goto(url.href);
       await page.getByRole("heading", { name: "estudio / atlas" }).waitFor();
       assert.equal(await page.locator("#connection").innerText(), "Executor ativo");
@@ -237,14 +242,13 @@ test(
       await page.getByRole("link", { name: "Abrir controles" }).click();
       await page.locator("#filter").selectOption("atlas");
       assert.equal(new URL(page.url()).searchParams.get("project"), "atlas");
+      const filtered = page.locator("#activity-totals th").getByText("atlas", { exact: true });
+      await filtered.waitFor();
       await page.reload();
       await page.locator("#running .job").first().waitFor();
       assert.equal(await page.locator("#filter").inputValue(), "atlas");
       assert.equal(await page.locator("#running .job").count(), 1);
-      await page
-        .locator("#activity-totals th")
-        .getByText("atlas", { exact: true })
-        .waitFor();
+      await filtered.waitFor();
       assert.equal(await page.locator("#activity-totals tr").count(), 1);
       assert.equal(await page.locator("#request-plot polyline:not([stroke-dasharray])").count(), 1);
       await page
@@ -309,6 +313,7 @@ test(
         await page.evaluate(() => document.activeElement.id),
         "leave",
       );
+      await chart.waitFor({ state: "attached" });
       // B/Escape offers confirmation; the explicit close button takes one press.
       await page.keyboard.press("Escape");
       assert.equal(
@@ -401,6 +406,7 @@ test(
       await page.unroute("**/api/status");
       await page.goto(url.href + "&station=1");
       await page.setViewportSize({ width: 1280, height: 800 });
+      await chart.waitFor({ state: "attached" });
       const job = sample.jobs.find((j) => j.state === "running");
       const logPath = "/logs/" + job.id;
       let outputText = "Preparando tarefa";
@@ -474,7 +480,8 @@ test(
           },
         }),
       );
-      await refresh();
+      // A finished job schedules a chart update. Let it finish before changing routes.
+      await Promise.all([nextActivity(), refresh()]);
       await page
         .locator("#dialog-context")
         .getByText(/Passou/)
@@ -812,6 +819,7 @@ test(
       shown = { ...sample, jobs: [] };
       await page.goto(url.origin + "/?screen=1&station=1");
       await page.locator("#usage").getByText("0 / 5").waitFor();
+      await chart.waitFor({ state: "attached" });
       const pushedJob = {
         ...job,
         created: Date.now() / 1000,
@@ -838,11 +846,11 @@ test(
       shown.jobs = [
         { ...pushedJob, started: Date.now() / 1000, state: "running" },
       ];
-      await pushQueue();
-      await page
-        .locator("#live-note")
-        .getByText(/Começou/)
-        .waitFor({ timeout: 1800 });
+      await Promise.all([
+        nextActivity(),
+        pushQueue(),
+        page.locator("#live-note").getByText(/Começou/).waitFor({ timeout: 1800 }),
+      ]);
       assert.equal(
         await page
           .locator("#running .job")
@@ -884,6 +892,7 @@ test(
           const second = page.locator(
             '#running [data-job="' + jobs[1].id + '"] time',
           );
+          await chart.waitFor({ state: "attached" });
           await first.waitFor({ state: "attached" });
           assert.equal(await first.textContent(), "00:59");
           assert.equal(await second.textContent(), "59:59");
