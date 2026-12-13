@@ -1579,15 +1579,19 @@ body[data-art=ready] header{background:#102326;border-bottom:1px solid #b18a53}
 .display[data-art=ready] .overview{border-color:#6c5d49;background:#1b262b}
 .display[data-art=ready] .bay{background:#192126}
 .display[data-art=ready] .bay-world {
-  background-image:url("/assets/station-scene.webp");
-  mask-image:linear-gradient(90deg,transparent,black 24%,black 70%,transparent);
-  background-size:cover;
-  background-position:center;
-  right:28%;
-  width:48%;
+  right:0;
+  width:100%;
+  background:url("/assets/skyline.webp") 37% 43% / 76% auto no-repeat;
   aspect-ratio:auto;
 }
-.display[data-art=ready] .bay-world::before{background:radial-gradient(ellipse at 75% 65%,color-mix(in srgb,var(--scene-hue) 57%,transparent),transparent 49%)}
+.display[data-art=ready] .bay-world::before {
+  background:linear-gradient(0deg,var(--scene-hue),transparent 40%);
+}
+.display[data-art=ready] .bay-load-lamps { right:49%; bottom:1px; }
+.display[data-art=ready] .bay-readout { text-shadow:0 1px 3px #061215,0 0 7px #061215; }
+.display[data-scene=offline] .bay-world { filter:grayscale(1); }
+.display[data-scene=paused] .bay-world { filter:saturate(.45); }
+.display[data-scene=working] .bay-world { filter:saturate(1.12); }
 .display[data-art=ready] .bay-gate,.display[data-art=ready] .bay-wave,.display[data-art=ready] .bay-courier{display:none}
 .display[data-art=ready] .bay-runner{bottom:7%;left:61%;height:48%;filter:drop-shadow(0 2px 3px #050b0d)}
 .display[data-art=ready] .bay-runner .fx-pilot{background:url("/assets/station-pilot.webp") center/contain no-repeat!important;image-rendering:auto!important;animation:none!important}
@@ -1787,8 +1791,8 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 @media(max-height:680px) { .pet-portrait { width:32px; height:32px; } }
 .pet-signal{position:absolute;right:4px;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--pet-ink);box-shadow:0 0 6px var(--pet-ink)}
 .display #pet-action:hover{border-color:var(--pet-ink)}
-.display[data-art=ready] .bay-world{opacity:.65}
-.display[data-art=ready] .bay::after{background:linear-gradient(90deg,#0d2024 4%,#0d2024ed 21%,transparent 54%)}
+
+.display[data-art=ready] .bay::after{background:linear-gradient(90deg,#0a1b20 10%,#0a1b20f5 21%,#0a1b20a1 35%,transparent 45%,transparent 56%,#0a1b20 83%)}
 .fifo-note{font-size:10px!important;letter-spacing:.015em;font-weight:500;color:#9daad1;margin-left:4px}
 .display[data-art=ready] .work .task-views .task-tab{grid-template-rows:auto 43px;min-height:70px;padding-block:4px 5px}
 .display[data-art=ready] .work .task-tab .task-rail{height:43px;gap:3px;padding:2px 4px 4px;align-items:stretch;background:repeating-linear-gradient(90deg,#192428 0 5px,#354240 5px 8px,#202b2f 8px 11px);border:1px solid #56625d;border-top-color:#747564;border-bottom:3px solid #77694f;box-shadow:inset 0 2px 5px #0a1216}
@@ -2249,11 +2253,11 @@ body[data-art=ready] {
   --line:#304749;
   --muted:#bacdc9;
 }
-body:not(.display):has(.rail-pack.loaded):not([data-state=offline]) .headline {
+body:not(.display) .headline {
   background:linear-gradient(90deg,#102326 22%,#102326db 50%,transparent 90%),
-    url("/assets/station-scene.webp") right 55%/58% auto no-repeat;
+    url("/assets/skyline.webp") right 47%/60% auto no-repeat;
 }
-.display:not(:has(.rail-pack.loaded)) .bay-world, .display[data-state=offline] .bay-world { background-image:none; }
+
 body:not(.display) .headline #summary { font-family:"Chakra Petch",var(--sans); letter-spacing:0; }
 .command-deck :is(.instrument-name,.aux-meter>span) svg {
   height:12px;
@@ -2429,7 +2433,8 @@ body #filter, body #activity-period, body #fx-mode {
   .command-deck .flow-card .flow-scale { font-family:var(--sans); white-space:normal; }
   .combined-figure .activity-unit { font-family:var(--sans); }
   #inspect-activity strong { font-size:13px; }
-  .display[data-art=ready] .bay-world { right:0; width:75%; }
+  .display[data-art=ready] .bay-world { background-size:cover; }
+  .display[data-art=ready] .bay::after { background:linear-gradient(90deg,#0a1b20f0,transparent 92%); }
 }
 #station-dialog #dialog-log {
   font:14px/1.5 var(--mono);
