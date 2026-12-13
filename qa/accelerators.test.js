@@ -32,6 +32,8 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.getByText('Concluído no Deck',{exact:true}).waitFor();
     assert.equal(await page.locator('#active-panel').isVisible(),false);
     await page.getByRole('button',{name:'Ver etapas de Codificação H.264'}).click();
+    const ratios = await page.locator('#detail-phases progress').evaluateAll(bars=>bars.map(b=>Math.round(100*b.position)));
+    assert.deepEqual(ratios, [33,33,100,33]);
     assert.equal(await page.locator('#detail-phases').innerText(), 'Envio\n0.10 s\nEspera\n0.10 s\nExecução\n0.30 s\nRetorno\n0.10 s');
     await page.getByRole('button',{name:'Fechar detalhes'}).click();
     assert.equal(await page.locator('#receipt-detail').isVisible(),false);
@@ -67,6 +69,7 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.waitForFunction(()=>document.getElementById('recent-count').textContent==='0',null,{timeout:2500});
     assert.equal(await page.locator('#gpu').textContent(),'—');
     assert.equal(await page.locator('#hardware-history article').count(),0);
+    assert.match(await page.locator('#hardware-history').innerText(), /Sem histórico de sensores/);
     await page.unroute('**/api/telemetry');
     await page.goto(url.origin+'/?screen=1&station=1&unrelated=ignore');
     await page.locator('[data-project-select="atlas"]').click();

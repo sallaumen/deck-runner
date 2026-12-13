@@ -456,6 +456,8 @@ test(
       await body.getByText("Linha 149", { exact: false }).waitFor();
       assert.deepEqual(await boxes(readerParts), readerBefore);
       assert.ok(await body.evaluate((e) => e.scrollTop > 0));
+      await page.locator("#log-start").click();
+      assert.equal(await body.evaluate(e => e.scrollTop), 0);
       await body.evaluate((e) => {
         e.focus();
         e.scrollTop = 80;
@@ -513,7 +515,7 @@ test(
         "ExUnit · 22 testes, 0 falhas",
       );
       assert.equal(await body.evaluate((e) => e.scrollTop), 80);
-      await page.getByRole("button", { name: "Ir ao fim" }).click();
+      await page.getByRole("button", { name: "Ver nova saída" }).click();
       await body.getByText(/Fim do teste/).waitFor();
       assert.deepEqual(await boxes(readerParts), readerBefore);
       await page.locator("#reader-heading").focus();
@@ -633,6 +635,10 @@ test(
             mode + " at " + w + "x" + h + " " + geometry,
           );
           assert.ok(geometry[5] <= h + 1);
+          assert.ok(await page.locator("#projects .project-art-shell").evaluateAll(icons =>
+            icons.every(icon => icon.getBoundingClientRect().right <=
+              icon.nextElementSibling.getBoundingClientRect().left + 1)),
+          "Project icons must leave room for their labels at " + w);
           await page.locator('[data-view="history"]').click();
           const badges = page.locator("#history .history-row > b");
           assert.ok(

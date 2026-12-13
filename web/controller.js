@@ -5,6 +5,7 @@
   const note = byId("dialog-message"),
     log = byId("dialog-log");
   const context = byId("dialog-context"),
+    start = byId("log-start"),
     end = byId("log-end");
   const station = new URLSearchParams(location.search).get("station") === "1";
   let reading = null;
@@ -25,9 +26,16 @@
     const hide = !dialog.open || log.hidden || atEnd();
     if (hide && document.activeElement === end)
       log.focus({ preventScroll: true });
+    start.hidden = !dialog.open || log.hidden || log.scrollHeight <= log.clientHeight + 3;
     end.hidden = hide;
+    end.textContent = !hide && reading?.output !== log.textContent ? "Ver nova saída" : "Ir ao fim";
   }
   log.addEventListener("scroll", updateEndButton);
+  start.onclick = () => {
+    log.scrollTop = 0;
+    log.focus({ preventScroll: true });
+    updateEndButton();
+  };
   end.onclick = () => {
     log.scrollTop = log.scrollHeight;
     log.focus({ preventScroll: true });
@@ -238,7 +246,7 @@
     heading.scrollTop = 0;
     byId("suite-summary").hidden = true;
     log.textContent = "";
-    log.hidden = confirm.hidden = end.hidden = true;
+    log.hidden = confirm.hidden = start.hidden = end.hidden = true;
     note.textContent = "Carregando…";
     dialog.showModal();
     back.focus();
@@ -274,7 +282,7 @@
     byId("dialog-title").textContent = "Voltar à área de trabalho?";
     note.textContent = "Os testes continuam rodando no Deck.";
     byId("reader-resources").hidden = true;
-    context.hidden = log.hidden = end.hidden = true;
+    context.hidden = log.hidden = start.hidden = end.hidden = true;
     byId("suite-summary").hidden = true;
     confirm.hidden = false;
     dialog.showModal();
