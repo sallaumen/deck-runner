@@ -174,7 +174,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const identity = page.locator('#appearance-open');
     await identity.tap();
     await page.locator('#appearance-project').selectOption(name);
+    await page.locator('#station-machine').selectOption('mac');
+    assert.equal(await identity.textContent(),'Mac');
+    await page.locator('#station-machine').selectOption('windows');
+    assert.equal(await identity.textContent(),'Windows');
     await page.locator('#station-alias').fill('Bancada 2');
+    const symbols = await page.locator('#icon-grid svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d')));
+    assert.equal(new Set(symbols).size,10);
     await page.getByRole('button',{name:'Dado',exact:true}).tap();
     await page.locator('#appearance-back').tap();
     const symbol=page.locator('#running-packs .packet-project').first();
@@ -186,6 +192,16 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     shown={...shown,instance:'qa'};
     await observe();
     assert.equal(await identity.textContent(),'Bancada 2');
+    assert.equal(await page.locator('#station-machine').inputValue(),'windows');
+    for(const width of [800,1280]) {
+      await page.setViewportSize({width,height:width*5/8});
+      await observe();
+      assert.ok(await page.locator('.task-rail [data-package]').evaluateAll(packs=>packs.length && packs.every(pack=>{
+        const icon=pack.querySelector('svg').getBoundingClientRect();
+        const text=(pack.querySelector('.packet-rank') || pack.querySelector('.packet-code')).getBoundingClientRect();
+        return icon.width>=12 && text.width>0 && (icon.right<=text.left || icon.bottom<=text.top);
+      })));
+    }
     assert.equal(await symbol.getAttribute('data-icon'),'dice');
     await identity.tap();
     await page.locator('#appearance-project').selectOption(name);

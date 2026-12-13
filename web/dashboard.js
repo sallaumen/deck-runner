@@ -702,19 +702,36 @@ Promise.all(['station-atlas.webp','station-scene.webp','station-pilot.webp'].map
 }))).then(()=>document.body.dataset.art='ready').catch(()=>{});
 const petAtlas=new Image();petAtlas.onload=()=>document.body.dataset.petArt='ready';petAtlas.src='/assets/pet-expressions.webp';
 const pixelAtlas=new Image();pixelAtlas.onload=()=>document.body.dataset.pixelArt='ready';pixelAtlas.src='/assets/station-pixel-atlas.webp';
-const packetAtlas=new Image();packetAtlas.onload=()=>document.body.dataset.packetArt='ready';packetAtlas.src='/assets/task-atlas.webp';
-const projectGlyphs={
-  robot:'<rect x="5" y="6" width="14" height="13" rx="3"/><path d="M12 2v4M2 10v5m20-5v5M8 15h8"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/>',
-  dice:'<rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(-9 12 12)"/><path d="M8 8h.01m8 0h.01m-4 4h.01m-4 4h.01m8 0h.01" stroke-width="3"/>',
-  audio:'<path d="M3 12h2m2-5v10m3-14v18m4-14v10m3-8v6m4-3h1"/>',
-  cargo:'<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v9l9 5 9-5V8M12 13v9m-4.5-16.5 9 5"/>',
-  music:'<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
-  hive:'<path d="m12 3 8 5v8l-8 5-8-5V8l8-5Zm0 0v9m-8-4 8 4 8-4m-8 4v9m-8-5 8-4 8 4"/>',
-  terminal:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 4 3-4 3m6 0h4"/>',
-  orbit:'<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-35 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(35 12 12)"/>',
-  layers:'<path d="m12 3 10 6-10 6L2 9l10-6Zm-9 11 9 5 9-5m-18 4 9 5 9-5"/>',
-  grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'
+// One silhouette per project. The smallest carrier has room for 12 pixels.
+const projectGlyphs = {
+  robot: "M5 0h2v3h3v2h2v4h-2v2H2V9H0V5h2V3h3z M3 5v3h2V5z M7 5v3h2V5z",
+  dice: "M1 1h10v10H1z M2 2v2h2V2z M8 2v2h2V2z M5 5v2h2V5z M2 8v2h2V8z M8 8v2h2V8z",
+  audio: "M0 5h2v3H0z M3 1h2v10H3z M6 3h2v6H6z M9 4h2v4H9z",
+  cargo: "M1 3h4v3h2V3h4v8H1z M0 1h12v2H0z",
+  music: "M4 1h7v8H7V6h2V4H6v7H1V8h3z",
+  hive: "M4 0h4v1h1v3H8v1H4V4H3V1h1z M1 6h3v1h1v3H4v1H1v-1H0V7h1z M8 6h3v1h1v3h-1v1H8v-1H7V7h1z",
+  terminal: "M1 1h2v2h2v2h2v2H5v2H3v2H1V8h2V7h1V5H3V4H1z M6 9h6v2H6z",
+  orbit: "M4 1h4v1h1v2H7v1H5v1H3V3h1z M0 7h4V6h3V5h3V4h2v2h-2v1H7v1H4v1H0z M4 9h3V8h2V7h1v2H9v1H8v1H4z",
+  layers: "M5 0h2v1h2v1h2v2H9v1H7v1H5V5H3V4H1V2h2V1h2z M1 6h2v1h2v1h2V7h2V6h2v3H9v1H7v1H5v-1H3V9H1z",
+  grid: "M1 1h4v4H1z M7 1h4v4H7z M1 7h4v4H1z M7 7h4v4H7z"
 };
+const machines = {
+  deck: "M1 3h10v1h1v5h-1v1H1V9H0V4h1z M3 4v5h6V4z M1 5v1h1V5z M10 7v1h1V7z",
+  windows: "M1 1h7v7H5v1h2v1H2V9h2V8H1z M2 2v4h5V2z M9 1h3v9H9z M10 3v1h1V3z",
+  mac: "M1 2h10v6H1z M2 3v4h8V3z M0 9h12v1H0z"
+};
+function glyph(path) {
+  return '<svg aria-hidden="true" viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg>';
+}
+const machine = byId("station-machine");
+function identify(name, type) {
+  machine.value = Object.hasOwn(machines,type) ? type : "deck";
+  const label = machine.selectedOptions[0].text;
+  appearanceButton.dataset.alias = name;
+  appearanceButton.innerHTML = glyph(machines[machine.value]);
+  appearanceButton.append(name || label);
+  appearanceButton.title = label + " · Personalizar nome e ícones";
+}
 const appearanceButton = byId("appearance-open");
 const appearanceDialog = byId("appearance-dialog");
 const choice = byId("appearance-project");
@@ -730,14 +747,15 @@ function loadAppearance() {
   if (appearanceDialog.open) appearanceDialog.close();
   appearanceKey = key;
   localIcons = new Map();
-  let name = "";
+  let name = "", type;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
+    if (typeof saved?.machine === "string") type = saved.machine;
     if (typeof saved?.name === "string") name = saved.name.slice(0,24);
     for (const [project, icon] of Object.entries(saved?.icons || {}))
       if (typeof icon === "string" && Object.hasOwn(projectGlyphs, icon)) localIcons.set(project, icon);
   } catch { /* Storage is optional on the dedicated display. */ }
-  appearanceButton.textContent = name || "Steam Deck";
+  identify(name, type);
   appearanceButton.disabled = !data.instance;
 }
 
@@ -752,7 +770,7 @@ function markIcon() {
 appearanceButton.onclick = () => {
   choice.replaceChildren(...data.projects.map(p => new Option(p.name, p.name)));
   if (byId("filter").value) choice.value = byId("filter").value;
-  alias.value = appearanceButton.textContent === "Steam Deck" ? "" : appearanceButton.textContent;
+  alias.value = appearanceButton.dataset.alias;
   byId("appearance-note").textContent = "Só neste navegador e neste executor.";
   if (!iconGrid.childElementCount) {
     for (const [icon,label] of Object.entries(iconLabels)) {
@@ -771,9 +789,9 @@ appearanceButton.onclick = () => {
 function saveAppearance(event) {
   if (appearanceKey !== "deck-runner:appearance:" + data.instance) return;
   const name = alias.value.trim();
-  appearanceButton.textContent = name || "Steam Deck";
+  identify(name, machine.value);
   try {
-    localStorage.setItem(appearanceKey, JSON.stringify({name, icons:Object.fromEntries(localIcons)}));
+    localStorage.setItem(appearanceKey, JSON.stringify({name, machine:machine.value, icons:Object.fromEntries(localIcons)}));
     byId("appearance-note").textContent = "Salvo neste navegador para este executor.";
   } catch {
     byId("appearance-note").textContent = "Armazenamento indisponível. Vale até recarregar.";
@@ -782,7 +800,7 @@ function saveAppearance(event) {
   if (event?.target !== alias) render();
 }
 choice.onchange = markIcon;
-alias.oninput = saveAppearance;
+alias.oninput = machine.onchange = saveAppearance;
 byId("restore-icon").onclick = () => { localIcons.delete(choice.value); saveAppearance(); };
 byId("appearance-back").onclick = () => appearanceDialog.close();
 
@@ -793,7 +811,7 @@ function projectIcon(name){
   return Object.hasOwn(projectGlyphs,configured)?configured:keys[hash%keys.length];
 }
 function projectEmblem(name, icon=projectIcon(name)){
-  return '<span class="project-art-shell" aria-hidden="true"><span class="project-emblem" data-icon="'+icon+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">'+projectGlyphs[icon]+'</svg></span></span>';
+  return '<span class="project-art-shell" aria-hidden="true"><span class="project-emblem" data-icon="'+icon+'" aria-hidden="true">'+glyph(projectGlyphs[icon])+'</span></span>';
 }
 // Derive a readable category from the submitted argv, never from a
 // project name or by executing the command. Ambiguous wrappers stay generic.
@@ -1004,7 +1022,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
   const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
-  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
+  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,compact,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
   if(target.dataset.signature===signature)return;
   // Replacing a receiving cell also invalidates its transfer destination.
   if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stop();
@@ -1020,10 +1038,11 @@ function renderTabPacks(id,jobs,slots,stale,facts){
       pack.dataset.package=job.id;pack.dataset.kind=kind.id;pack.dataset.cause=fact?.code||'running';
       pack.style.setProperty('--pack-ink',projectColors.get(job.meta.project)||'#81dfc3');
       pack.title=[job.meta.project,kind.label,job.meta.label,fact?'Chegada #'+fact.rank+' · projeto #'+fact.within+' · '+fact.detail:'Em execução'].join(' · ');
-      const art=document.createElement('span');art.className='packet-art';art.dataset.kind=kind.id;
       const project=document.createElement('span');project.className='packet-project';project.dataset.icon=projectIcon(job.meta.project);
-      const label=document.createElement('span');label.className='packet-code';label.textContent=kind.code;
-      pack.append(art,project,label);
+      project.innerHTML=glyph(projectGlyphs[project.dataset.icon]);
+      const label=document.createElement('span');label.className='packet-code';
+      label.textContent=compact?kind.code.slice(0,2):kind.code;
+      pack.append(project,label);
       if(fact){const rank=document.createElement('span');rank.className='packet-rank';rank.textContent=String(fact.rank);pack.append(rank);}
     }
     target.append(pack);

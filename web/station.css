@@ -1384,8 +1384,12 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .archive #projects .project-tile{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left;color:#e3eff4;height:52px;min-height:52px;padding:5px 7px;background:linear-gradient(115deg,color-mix(in srgb,var(--project-ink) 9%,#1b2939),#15202d);border:1px solid #354a5f;border-left:2px solid var(--project-ink);border-radius:4px 9px 4px 4px;width:100%;max-width:100%;font-weight:600;white-space:normal;overflow:hidden}
 .archive #projects .project-tile:hover,.archive #projects .project-tile[aria-pressed=true]{border-color:var(--project-ink);background:color-mix(in srgb,var(--project-ink) 16%,#152432)}
 .archive #projects .project-tile[data-demand=waiting]{border-right:2px solid #e5b077}
-.project-emblem{width:34px;height:34px;border:1px solid color-mix(in srgb,var(--project-ink) 45%,#243447);background:linear-gradient(135deg,color-mix(in srgb,var(--project-ink) 21%,#263b4c),#132334);display:grid;place-items:center;clip-path:polygon(0 0,85% 0,100% 15%,100% 100%,15% 100%,0 85%);color:var(--project-ink)}
-.project-emblem svg{width:23px;height:23px;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--project-ink) 25%,transparent))}
+.project-emblem { display:grid; place-items:center; color:var(--project-ink,#ffcf89); }
+.project-emblem svg { width:24px; height:24px; }
+#appearance-open svg { width:18px; height:18px; vertical-align:middle; margin-right:5px; }
+.station-identity { display:grid; grid-template-columns:2fr 3fr; gap:10px; }
+.station-identity :is(input,select) { margin-top:4px; }
+.station-identity label { min-width:0; }
 .tile-copy{display:grid;gap:3px;min-width:0;overflow:hidden}
 .tile-copy strong{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
 .tile-state{font:10px/1.1 var(--mono);color:#a3b9ca;white-space:nowrap}
@@ -1406,7 +1410,7 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
   .archive:has(#projects:not([hidden])) #archive-space{--row-height:39px}
   #projects:not([hidden]){grid-auto-rows:35px;gap:4px;padding:4px}
   .archive #projects .project-tile{height:35px;min-height:35px;grid-template-columns:23px minmax(0,1fr) 24px;gap:3px;padding:3px 3px}
-  .project-emblem{width:23px;height:23px}.project-emblem svg{width:16px;height:16px}.tile-copy{gap:2px}.tile-copy strong{font-size:10px}.tile-state{font-size:8px}.tile-signal{gap:4px}.tile-queue{font-size:8px;height:8px}.tile-meter{width:24px;gap:1px}.tile-meter i{height:4px}
+.tile-copy{gap:2px}.tile-copy strong{font-size:10px}.tile-state{font-size:8px}.tile-signal{gap:4px}.tile-queue{font-size:8px;height:8px}.tile-meter{width:24px;gap:1px}.tile-meter i{height:4px}
 }
 @media(max-width:719px),(max-aspect-ratio:6/5){#projects:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.attention-copy{display:grid;gap:2px}}
 @media(prefers-reduced-motion:reduce){.attention-strip[data-tone=idle] .attention-lamp{animation:none}}
@@ -1493,8 +1497,6 @@ body.display{background-color:var(--station-chassis);background-image:radial-gra
 .display .archive #projects .project-tile[data-demand=waiting]{border-right:2px solid #ffc781;background:#252b30}
 .display .archive #projects .project-tile[data-demand=running]{background:#1d3038}
 .display .archive #projects .project-tile:hover,.display .archive #projects .project-tile[aria-pressed=true]{background:color-mix(in srgb,var(--project-ink) 14%,#172431);border-left-color:var(--project-ink);outline:1px solid var(--project-ink);outline-offset:-1px}
-.display .project-emblem{clip-path:none;border-radius:3px;box-shadow:none;background:#1e3142;border-color:color-mix(in srgb,var(--project-ink) 44%,#263d4c)}
-.display .project-emblem svg{filter:none}
 .display .tile-copy strong{font-weight:650;font-size:12px;letter-spacing:-.005em}
 .display .tile-state{font:10px/1.15 system-ui,sans-serif;color:#aebfcc}
 .display .tile-state[data-outcome=passed]{color:#9fdbb9}
@@ -1620,18 +1622,6 @@ body.display[data-art=ready]{
 .display[data-art=ready] .archive #projects .project-tile[data-demand=running]{background:linear-gradient(120deg,#31403c,#1e2b2d)}
 .display[data-art=ready] .archive #projects .project-tile[data-demand=waiting]{border-right:2px solid #ba965e;background:linear-gradient(130deg,#35382f,#253033)}
 .display[data-art=ready] .archive #projects .project-tile:hover,.display[data-art=ready] .archive #projects .project-tile[aria-pressed=true]{background:linear-gradient(130deg,color-mix(in srgb,var(--project-ink) 15%,#263539),#1e2a30)}
-.display[data-art=ready] .project-emblem{width:45px;height:45px;border:0;border-radius:0;background:url("/assets/station-atlas.webp") 0 0/400% 300% no-repeat;filter:drop-shadow(0 2px 2px #070d11);clip-path:none}
-body[data-art=ready] .project-emblem svg{display:none}
-body[data-art=ready] .project-emblem[data-icon=robot]{background-position:0 0}
-body[data-art=ready] .project-emblem[data-icon=dice]{background-position:33.3333% 0}
-body[data-art=ready] .project-emblem[data-icon=audio]{background-position:66.6667% 0}
-body[data-art=ready] .project-emblem[data-icon=cargo]{background-position:100% 0}
-body[data-art=ready] .project-emblem[data-icon=music]{background-position:0 50%}
-body[data-art=ready] .project-emblem[data-icon=hive]{background-position:33.3333% 50%}
-body[data-art=ready] .project-emblem[data-icon=terminal]{background-position:66.6667% 50%}
-body[data-art=ready] .project-emblem[data-icon=orbit]{background-position:100% 50%}
-body[data-art=ready] .project-emblem[data-icon=layers]{background-position:0 100%}
-body[data-art=ready] .project-emblem[data-icon=grid]{background-position:33.3333% 100%}
 .display[data-art=ready] .tile-copy strong{color:#f0eee5}
 .display[data-art=ready] .tile-meter i{background:#3a494a}
 .display[data-art=ready] .tile-meter i.used{background:var(--project-ink)}
@@ -1652,25 +1642,12 @@ body[data-art=ready] .project-emblem[data-icon=grid]{background-position:33.3333
   .display[data-art=ready] .rail-pack.vacant{height:11px}
   .display[data-art=ready] .rail-pack.loaded::after{inset:auto 2px 0;height:1px}
   .display[data-art=ready] .archive #projects .project-tile{grid-template-columns:27px minmax(0,1fr) 24px;gap:3px;padding:2px 3px}
-  .display[data-art=ready] .project-emblem{width:27px;height:27px}
   .display[data-art=ready] .idle-dock::before{opacity:.62}
 }
 @media(prefers-reduced-motion:reduce){.display[data-art=ready] .rail-pack.arriving{animation:none!important}}
 
 /* Bring the machinery closer in the banner while leaving its text safe. */
 .display[data-art=ready] .bay-world{width:45%;aspect-ratio:auto;background-size:cover;background-position:right 60%;mask-image:linear-gradient(90deg,transparent,black 19%)}
-body:not(.display)[data-art=ready] .project-emblem{background:url("/assets/station-atlas.webp") 0 0/400% 300% no-repeat;border:0;border-radius:0;clip-path:none;filter:drop-shadow(0 2px 2px #070d11)}
-/* Non-display control view uses the same generated objects and identifiers. */
-body:not(.display)[data-art=ready] .project-emblem[data-icon=robot]{background-position:0 0}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=dice]{background-position:33.3333% 0}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=audio]{background-position:66.6667% 0}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=cargo]{background-position:100% 0}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=music]{background-position:0 50%}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=hive]{background-position:33.3333% 50%}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=terminal]{background-position:66.6667% 50%}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=orbit]{background-position:100% 50%}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=layers]{background-position:0 100%}
-body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-position:33.3333% 100%}
 
 /* V6: type and motion are part of the machinery, not decorations.
  * Barlow is distributed locally under OFL 1.1. System fallback remains. */
@@ -1719,7 +1696,6 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 .display[data-art=ready] .archive #projects .project-tile[data-demand=running]{background:linear-gradient(120deg,#2a3b39,#203033)}
 .display[data-art=ready] .archive #projects .project-tile[data-demand=waiting]{background:linear-gradient(120deg,#363a30,#273035)}
 .display[data-art=ready] .project-art-shell{width:48px;height:48px;border-radius:4px;background:radial-gradient(ellipse at 50% 48%,#30403c 0,#1c292e 62%,#111b21 100%);border-color:#535b53;box-shadow:inset 0 1px 4px #090f12,0 1px 0 #60706855}
-.display[data-art=ready] .project-art-shell .project-emblem{width:42px;height:42px;filter:drop-shadow(0 2px 2px #050c0e);background-color:transparent}
 .display[data-art=ready] .project-tile:hover .project-art-shell,.display[data-art=ready] .project-tile[aria-pressed=true] .project-art-shell{border-color:color-mix(in srgb,var(--project-ink) 70%,#4c605f)}
 .display[data-art=ready] .project-tile:active .project-art-shell{transform:translateY(1px)}
 .display[data-art=ready] .tile-meter i{border-radius:1px;background:#414e4c}
@@ -1761,7 +1737,6 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
   .display .activity-heading h2,.display .activity-figure figcaption strong{font-size:12px}
   .display[data-art=ready] .archive #projects .project-tile{grid-template-columns:30px minmax(0,1fr) 22px;gap:3px;padding:2px 3px}
   .display[data-art=ready] .project-art-shell{width:30px;height:30px}
-  .display[data-art=ready] .project-art-shell .project-emblem{width:26px;height:26px}
   .project-art-shell::after{right:2px;bottom:2px;width:3px;height:3px}
   .display .tile-copy strong{font-size:11px}
   .display .tile-state{font-size:9px}
@@ -1844,27 +1819,16 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 .display[data-art=ready] .waiting-rail .rail-pack.loaded{background:#2b2b25;border-color:#756247}
 .display[data-art=ready] .rail-pack.vacant{height:100%;background:linear-gradient(#132026,#263336);border:1px solid #52635e;opacity:.7}
 .display[data-art=ready] .rail-pack.loaded::after{inset:auto 2px 0;height:2px;background:var(--pack-ink);border-radius:1px;opacity:1;box-shadow:0 0 3px var(--pack-ink)}
-.packet-art{display:block;position:absolute;width:28px;height:28px;left:2px;top:1px;background:url("/assets/station-atlas.webp") 66.6667% 100%/400% 300% no-repeat}
-body[data-packet-art=ready] .packet-art{background-image:url("/assets/task-atlas.webp");background-size:300% 200%;mask-image:radial-gradient(ellipse at center,black 55%,#000b 68%,transparent 84%)}
-body[data-packet-art=ready] .packet-art[data-kind=lint]{background-position:0 0}
-body[data-packet-art=ready] .packet-art[data-kind=test]{background-position:50% 0}
-body[data-packet-art=ready] .packet-art[data-kind=build]{background-position:100% 0}
-body[data-packet-art=ready] .packet-art[data-kind=format]{background-position:0 100%}
-body[data-packet-art=ready] .packet-art[data-kind=generic]{background-position:50% 100%}
-body[data-packet-art=ready] .packet-art[data-kind=docs]{background-position:100% 100%}
-.packet-project{display:block;position:absolute;right:1px;top:1px;width:15px;height:15px;background:url("/assets/station-atlas.webp") 0 0/400% 300% no-repeat;border-radius:2px;box-shadow:0 0 0 1px #111b20,0 1px 2px #090f12;background-color:#243638;z-index:2}
-.packet-project[data-icon=robot]{background-position:0 0}
-.packet-project[data-icon=dice]{background-position:33.3333% 0}
-.packet-project[data-icon=audio]{background-position:66.6667% 0}
-.packet-project[data-icon=cargo]{background-position:100% 0}
-.packet-project[data-icon=music]{background-position:0 50%}
-.packet-project[data-icon=hive]{background-position:33.3333% 50%}
-.packet-project[data-icon=terminal]{background-position:66.6667% 50%}
-.packet-project[data-icon=orbit]{background-position:100% 50%}
-.packet-project[data-icon=layers]{background-position:0 100%}
-.packet-project[data-icon=grid]{background-position:33.3333% 100%}
-.work .task-tab .packet-code{position:absolute;bottom:3px;left:3px;margin:0;font:600 8px/1 "Chakra Petch",var(--sans);letter-spacing:.02em;color:#eae6d5;background:#111c20c9;padding:1px 2px;border-radius:1px}
-.work .task-tab .packet-rank{position:absolute;bottom:3px;right:2px;margin:0;font:600 9px/1 var(--sans);color:#ffd19a;z-index:2}
+.rail-pack.loaded .packet-project { position:absolute; top:1px; margin:0; left:50%; transform:translateX(-50%); color:var(--pack-ink); }
+.packet-project svg { display:block; width:18px; height:18px; }
+.rail-pack.loaded :is(.packet-code,.packet-rank) { position:absolute; bottom:2px; inset-inline:0; text-align:center; margin:0; width:auto; font:700 10px/1 var(--sans); color:#ffefd4; }
+.waiting-rail .packet-code { display:none; }
+@media(max-height:680px) {
+  .rail-pack.loaded .packet-project { top:calc(50% - 7px); left:2px; transform:none; }
+  .packet-project svg { width:12px; height:12px; }
+  .rail-pack.loaded :is(.packet-code,.packet-rank) { top:calc(50% - 6px); left:14px; bottom:auto; font-size:9px; }
+  .project-art-shell .project-emblem svg { width:18px; height:18px; }
+}
 .work .task-tab .rail-more{align-self:center;font-size:11px;font-family:var(--sans)}
 .display .rail-pack[data-cause=cpu],.display .rail-pack[data-cause=memory],.display .rail-pack[data-cause=disk],.display .rail-pack[data-cause=project],.display .rail-pack[data-cause=slots]{border-color:#92704a}
 .task-kind-label{font:600 10px/1 var(--sans);border:1px solid #66716b;border-radius:2px;padding:1px 3px;color:#d7e3d8;background:#233335;white-space:nowrap}
@@ -1883,10 +1847,6 @@ body[data-packet-art=ready] .packet-art[data-kind=docs]{background-position:100%
   .display[data-art=ready] .work .task-views .task-tab{grid-template-rows:auto 29px;min-height:45px;padding:2px 4px 3px}
   .display[data-art=ready] .work .task-tab .task-rail{height:29px;padding:1px 2px 2px;gap:2px}
   .display[data-art=ready] .rail-pack{max-width:32px;flex-basis:28px}
-  .packet-art{width:19px;height:19px;top:0;left:1px}
-  .packet-project{width:11px;height:11px;top:0;right:0}
-  .work .task-tab .packet-code{font-size:6.5px;left:1px;bottom:2px;padding:0 1px}
-  .work .task-tab .packet-rank{font-size:8px;right:1px;bottom:2px}
   .work .task-tab .rail-more{font-size:9px}
   .task-kind-label{font-size:9px}.task-rank{font-size:9px}
   .display[data-art=ready] .idle-platform{width:38px;height:32px}
@@ -1897,17 +1857,7 @@ body[data-packet-art=ready] .packet-art[data-kind=docs]{background-position:100%
 .display[data-art=ready] #message{display:none!important}
 .display[data-art=ready] .capacity #bottleneck{display:none}
 .display[data-art=ready] .capacity{grid-template-rows:auto auto;align-content:center}
-.packet-art{width:32px;height:32px;left:3px;top:1px}
-.packet-project{width:17px;height:17px}
-.work .task-tab .packet-code{font-size:8px;bottom:3px;left:3px;right:auto;max-width:calc(100% - 6px)}
-.work .task-tab .packet-rank{top:1px;left:1px;bottom:auto;right:auto;padding:1px 2px;background:#132127d9;border-radius:2px;color:#ffdaaa;font-size:9px}
 .queue-cause[data-cause=preceding]{color:#b6c4c0!important}
-@media(min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5){
-  .packet-art{width:21px;height:21px;left:1px;top:1px}
-  .packet-project{width:12px;height:12px}
-  .work .task-tab .packet-code{font-size:7px;left:1px;bottom:2px}
-  .work .task-tab .packet-rank{font-size:8px;left:0;top:0;padding:0 1px}
-}
 @media(prefers-reduced-motion:reduce){:root[data-effects] .display .rail-pack::after{animation:none!important}}
 /* A waiting row needs less height than an executing row: show more of the
  * arrival order instead of spending a whole execution slot on each waiter. */
@@ -1929,9 +1879,6 @@ body[data-packet-art=ready] .packet-art[data-kind=docs]{background-position:100%
   .display #work-space{--row-height:40px}
   .display #work-space .queued{height:40px;min-height:40px}
   .display .task-usage .queue-cause{font-size:9px;line-height:1}
-  .packet-art{height:19px;width:19px}
-  .packet-project{height:11px;width:11px}
-  .work .task-tab .packet-code{bottom:1px}
 }
 .display[data-art=ready] #message:not(:empty)+#run-context:not([hidden]){display:block}
 @media(min-width:720px) and (max-height:560px){.display[data-art=ready] #run-context{display:none!important}}
@@ -1944,9 +1891,6 @@ body[data-packet-art=ready] .packet-art[data-kind=docs]{background-position:100%
 
 /* V8: a pixel-art HUD is deliberately legible at 24 pixels, not just
  * beautiful when enlarged. The detailed art stays in the environmental scene. */
-body[data-pixel-art=ready] .project-emblem,
-body[data-pixel-art=ready] .packet-project,
-body[data-pixel-art=ready] .packet-art,
 .display[data-pixel-art=ready] .pet-portrait{
   background-image:url("/assets/station-pixel-atlas.webp");
   background-size:400% 400%;
@@ -1955,30 +1899,9 @@ body[data-pixel-art=ready] .packet-art,
   mask-image:none;
   filter:none;
 }
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=robot],.display[data-pixel-art=ready] .pet-portrait{background-position:0 0}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=dice]{background-position:33.3333% 0}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=audio]{background-position:66.6667% 0}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=cargo]{background-position:100% 0}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=music]{background-position:0 33.3333%}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=hive]{background-position:33.3333% 33.3333%}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=terminal]{background-position:66.6667% 33.3333%}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=orbit]{background-position:100% 33.3333%}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=layers]{background-position:0 66.6667%}
-body[data-pixel-art=ready] :is(.project-emblem,.packet-project)[data-icon=grid]{background-position:33.3333% 66.6667%}
-body[data-pixel-art=ready] .packet-art[data-kind=lint]{background-position:66.6667% 66.6667%}
-body[data-pixel-art=ready] .packet-art[data-kind=test]{background-position:100% 66.6667%}
-body[data-pixel-art=ready] .packet-art[data-kind=build]{background-position:0 100%}
-body[data-pixel-art=ready] .packet-art[data-kind=format]{background-position:33.3333% 100%}
-body[data-pixel-art=ready] .packet-art[data-kind=generic]{background-position:66.6667% 100%}
-body[data-pixel-art=ready] .packet-art[data-kind=docs]{background-position:100% 100%}
 .display[data-pixel-art=ready] .project-art-shell{background:#18292e;border-color:#566561;box-shadow:inset 0 1px 3px #0d171b,0 1px 0 #65736d55}
-.display[data-pixel-art=ready] .project-art-shell .project-emblem{filter:none;width:40px;height:40px}
-.display[data-pixel-art=ready] .packet-art{width:29px;height:29px;left:2px;top:1px}
-.display[data-pixel-art=ready] .packet-project{width:17px;height:17px;background-color:#31403d;border:1px solid #627066;box-shadow:0 1px 2px #0b1518}
 .display[data-pixel-art=ready] .rail-pack.loaded{background:#1b282b;border-color:#586660}
 .display[data-pixel-art=ready] .waiting-rail .rail-pack.loaded{background:#302c22;border-color:#826b47}
-.display[data-pixel-art=ready] .packet-code{font-family:var(--sans);font-weight:700;font-size:9px;background:#0f1b20e8;letter-spacing:.035em;bottom:2px}
-.display[data-pixel-art=ready] .packet-rank{color:#ffdfae;font-weight:700;font-size:10px;background:#101b20e8}
 .display[data-pixel-art=ready] .rail-pack.loaded::after{height:2px;box-shadow:none}
 /* The pet's message is an information surface, not a tooltip. Important
  * messages use bigger type and a deliberate warm panel with WCAG-friendly contrast. */
@@ -2018,21 +1941,8 @@ body[data-pixel-art=ready] .packet-art[data-kind=docs]{background-position:100% 
   .display #pet-detail{font-size:11px;line-height:1.15;-webkit-line-clamp:3}
   .display #pet-action{width:42px;height:48px}
   .display[data-pixel-art=ready] .pet-portrait{width:37px;height:37px}
-  .display[data-pixel-art=ready] .project-art-shell .project-emblem{width:25px;height:25px}
-  .display[data-pixel-art=ready] .packet-art{width:19px;height:19px;left:1px;top:0}
-  .display[data-pixel-art=ready] .packet-project{width:12px;height:12px;right:0;top:0}
-  .display[data-pixel-art=ready] .packet-code{font-size:7px;bottom:1px}
-  .display[data-pixel-art=ready] .packet-rank{font-size:8px}
   .display .attention-copy b{font-size:11px}
   .display .attention-copy span{font-size:10px}
-}
-/* Make the atlas swap win over the detailed art's earlier shorthand. */
-body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
-  background-image:url("/assets/station-pixel-atlas.webp");
-  background-size:400% 400%;
-  background-repeat:no-repeat;
-  image-rendering:pixelated;
-  filter:none;
 }
 /* Preserve both metadata and the activity line in each execution row. */
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (min-height:681px){
@@ -2049,7 +1959,6 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
  * source and destination; only a bounded number of transitions animate. */
 #dispatch-effects{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden}
 .display[data-pixel-art=ready] .dispatch-ghost{position:fixed!important;display:block!important;margin:0!important;max-width:none!important;min-width:0!important;flex:none!important;overflow:hidden;border:1px solid var(--pack-ink,#9cd7ca)!important;box-shadow:0 4px 9px #060f14,0 0 8px color-mix(in srgb,var(--pack-ink,#9cd7ca) 50%,transparent)!important;background:#243434!important;will-change:transform,opacity}
-.dispatch-ghost .packet-code{position:absolute;bottom:2px;left:2px;line-height:1;padding:1px 2px;border-radius:1px;font-size:9px}
 .display[data-pixel-art=ready] .dispatch-ghost[data-transfer=finish][data-result=passed]{border-color:#b4f1bf!important;box-shadow:0 0 12px #9de7b080!important}
 .display[data-pixel-art=ready] .dispatch-ghost[data-transfer=finish]:not([data-result=passed]){border-color:#f4a897!important}
 .display[data-pet-art=ready] .pet-portrait{background-image:url("/assets/pet-expressions.webp");background-size:400% 200%;background-position:0 0;image-rendering:pixelated;filter:none;animation:none!important}
@@ -2062,7 +1971,6 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 @keyframes pet-blink{0%,91%,95%,100%{background-position:0 0}92%,94%{background-position:33.3333% 0}}
 :root[data-effects=arcade] .display[data-pet-art=ready]:where(:not(:has(dialog[open]))) .pet-console:is([data-tone=warning],[data-tone=critical]) .pet-signal{animation:operator-alert 2.7s ease-in-out infinite}
 @keyframes operator-alert{0%,100%{opacity:.6}50%{opacity:1;box-shadow:0 0 8px var(--pet-ink)}}
-@media(max-height:680px){.dispatch-ghost .packet-code{font-size:7px}}
 @media(prefers-reduced-motion:reduce){:root[data-effects] .display[data-pet-art=ready] .pet-portrait,:root[data-effects] .display[data-pet-art=ready] .pet-signal{animation:none!important}}
 
 /* Keep the compact capacity control below the title and the calendar in its rail. */
@@ -2287,12 +2195,16 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   background:#141e22; color:var(--text); border:1px solid var(--edge);
   border-radius:3px; width:100%; min-height:38px; padding:4px 8px; font:inherit;
 }
+#appearance-dialog select {
+  appearance:none; padding-right:26px;
+  background:linear-gradient(45deg,transparent 50%,var(--warm) 50%) right 14px center/6px 6px no-repeat,
+             linear-gradient(135deg,var(--warm) 50%,transparent 50%) right 8px center/6px 6px no-repeat,#141e22;
+}
 #icon-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin-top:10px; }
 #icon-grid button { display:grid; justify-items:center; padding:4px 0; font:600 12px var(--sans); gap:3px; }
 #icon-grid button[aria-pressed=true] { background:#30413d; border-color:var(--mint); color:var(--mint); }
 #icon-grid .project-art-shell { width:35px; height:35px; }
 #icon-grid .project-art-shell::after { display:none; }
-#icon-grid .project-art-shell .project-emblem { width:32px; height:32px; }
 #appearance-dialog .dialog-actions { margin-top:12px; }
 @media(max-width:480px) {
   #icon-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
