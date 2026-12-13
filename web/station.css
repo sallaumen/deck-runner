@@ -2216,3 +2216,26 @@ body[data-scene=blocked] { --scene-hue:#c16b61; }
 body[data-scene=pressure] header { border-bottom-color:#b39555; }
 body[data-scene=blocked] header { border-bottom-color:#c16b61; }
 [data-load=pressure] .station-load { color:#ffca82; }
+
+/* These plates each have a single action. Keep the log and disk targets
+   large without changing the number of visible tasks. */
+.display #work-space .task-row, #disk-instrument { position:relative; }
+@media (any-pointer:coarse) {
+.display #work-space .job-title::after, #open-storage::after {
+  position:absolute;
+  content:"";
+  inset:0;
+  cursor:pointer;
+}
+.display #work-space .task-row:focus-within, #disk-instrument:focus-within {
+  box-shadow:inset 0 0 0 2px var(--warm);
+}
+.display #trend a { inset:-14px 0 -5px; }
+.display #flow-toggle, .display #weekly-open { position:relative; }
+.display #flow-toggle::after, .display #weekly-open::after {
+  position:absolute;
+  content:"";
+  inset:-5px 0;
+}
+.display #work-pages button, .display #legend-pages button { min-width:36px; }
+}
