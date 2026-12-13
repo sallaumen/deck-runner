@@ -203,6 +203,13 @@ let acceleratorSnapshot=null, acceleratorRead=0, acceleratorPending=false;
 let durableFlow, durableFlowStale = false;
 const validNumber = (value) => Number.isFinite(value) && value >= 0;
 const percent = (value) => validNumber(value) && value <= 100 ? value : null;
+const diskUnits = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+function diskBytes(n) {
+  if (!validNumber(n)) return "—";
+  if (n >= 1024 ** 3) return diskUnits.format(n / 1024 ** 3) + " GiB";
+  if (n >= 1024 ** 2) return diskUnits.format(n / 1024 ** 2) + " MiB";
+  return n ? "< 1 MiB" : "0 B";
+}
 const freePercent = (free, total) =>
   validNumber(free) && validNumber(total) && total > 0 && free <= total
     ? 100 * (1 - free / total) : null;
@@ -379,11 +386,11 @@ byId('pet-action').addEventListener('click',()=>{
 });
 function renderAttention(status,active,queued,stale,motor,pressure=''){
   const free=Math.max(0,(status.slots||0)-active.length),waiting=queued.length,
-    reason=String(status.reason||''),diskBlocked=validNumber(status.disk_free)&&validNumber(status.disk_admit)&&status.disk_free<status.disk_admit;
+    reason=String(status.reason||''),margin=diskMargin(status);
   let title,detail,tone='normal',action='',label='';
   if(stale){title='Conexão interrompida';detail='Aguardando a estação voltar';tone='critical';}
   else if(status.paused){title='Fila pausada';detail=waiting?waiting+' aguardando admissão':'Executor não admite novos testes';tone='warning';action='controls';label='Controles';}
-  else if(diskBlocked){title='Armazenamento insuficiente';detail='Abaixo da reserva de admissão';tone='critical';action='storage';label='Ver disco';}
+  else if(margin < 0){title='Armazenamento insuficiente';detail='Libere '+diskBytes(-margin)+' para novos testes';tone='critical';action='storage';label='Ver disco';}
   else if(waiting&&reason){
     title='Admissão aguardando';detail=reason;tone='warning';action='queue';label='Ver fila';
     const pressure=status.scheduler?.pressure||{};
@@ -478,7 +485,7 @@ function renderInstruments(status, active, queued, stale) {
   const diskUse = freePercent(disk, status.disk_total ?? extra.disk_total);
   const gibValue = value => validNumber(value) ? gib(value) + " GiB" : "—";
   const pctValue = value => value == null ? "—" : Math.round(value) + "%";
-  const diskBlocked = validNumber(disk) && validNumber(status.disk_admit) && disk < status.disk_admit;
+  const diskBlocked = !stale && diskMargin(status) < 0;
   setInstrument("cpu", pctValue(cpu), cpu, cpu == null ? "Sem leitura" :
     (status.cpu_count ? status.cpu_count + " CPUs lógicas" : "Uso do host"));
   setInstrument("gpu", pctValue(gpu), gpu, gpu == null ? "Sem leitura" : validNumber(status.gpu_vram_used) ? gib(status.gpu_vram_used) + " GiB VRAM" : "Uso do host");
@@ -491,6 +498,7 @@ function renderInstruments(status, active, queued, stale) {
   for(const [id,val] of [["vcn-meter",vcn],["thermal-meter",Number.isFinite(temp)?Math.min(100,temp):null],["battery-meter",battery?.percent]])byId(id).style.setProperty("--aux-fill",Number.isFinite(val)?val+"%":"0%");
   byId("vcn-readout").setAttribute("aria-label",vcn==null?"Motor de vídeo sem leitura":"Motor de vídeo "+pctValue(vcn));
   setInstrument("ram", gibValue(ram), ramUse, ramUse == null ? "Total indisponível" : Math.round(ramUse) + "% em uso");
+  byId("disk-instrument").dataset.blocked = String(diskBlocked);
   setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
   const reason = status.reason || "";
   const limited = queued.length > 0 && !!reason;
@@ -502,7 +510,7 @@ function renderInstruments(status, active, queued, stale) {
     .map(([name,value]) => name + " " + pctValue(value)).join(" · ");
   const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (queued.length && active.length >= status.slots) ? "saturated" : pressure ? "pressure" :
     active.length || queued.length ? "active" : "idle";
-  const labels = {offline:"Sem sinal", paused:"Pausado", saturated:"Saturado", pressure:"Carga alta", active:"Operando", idle:"Ocioso"};
+  const labels = {offline:"Sem sinal", paused:"Pausado", saturated:diskBlocked?"Disco baixo":"Saturado", pressure:"Carga alta", active:"Operando", idle:"Ocioso"};
   let bottleneck = "Sem bloqueio informado";
   if (stale) bottleneck = "Leitura interrompida";
   else if (status.paused) bottleneck = "Admissão pausada";
@@ -618,7 +626,7 @@ function updateHeadline(active, queued) {
         ? "Executor sem resposta"
         : data.paused
           ? "Fila pausada"
-          : data.disk_free < data.disk_admit
+          : diskMargin(data) < 0
             ? "Envios bloqueados"
             : queued.length || data.reason
               ? "Aguardando vaga"
@@ -814,6 +822,10 @@ function packetKind(job){
   if(/^(docs|doc|typedoc|sphinx-build)$/.test(task))return {id:'docs',code:'DOC',label:'Documentação'};
   return {id:'generic',code:'TASK',label:'Tarefa'};
 }
+function diskMargin({disk_free, disk_admit}) {
+  if (!Number.isFinite(disk_free) || disk_free < 0 || !Number.isFinite(disk_admit) || disk_admit < 0) return null;
+  return disk_free - disk_admit;
+}
 // The current executor guarantees FIFO per project, not across all projects.
 // Blockers are derived from the published reason and limits; pressure alone
 // is not a claim that a specific job was refused.
@@ -824,7 +836,7 @@ function queueFacts(status,active,queued,stale){
   const reason=String(status.reason||''),pressure=status.scheduler?.pressure||{};
   const cpu=Number.isFinite(pressure.cpu_some_avg60)&&pressure.cpu_some_avg60>=25;
   const ram=Number.isFinite(pressure.memory_full_avg10)&&pressure.memory_full_avg10>=1;
-  const blockedDisk=Number.isFinite(status.disk_free)&&Number.isFinite(status.disk_admit)&&status.disk_free<status.disk_admit;
+  const blockedDisk=diskMargin(status) < 0;
   const limitedMargin=reason.includes('Margem elástica indisponível')&&status.scheduler?.elastic_allowed===false;
   for(const [index,j] of queued.entries()){
     const p=j.meta.project,within=(positions.get(p)||0)+1;positions.set(p,within);
@@ -1257,7 +1269,7 @@ function render() {
       "</div>"
     );
   };
-  const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(validNumber(data.disk_free)&&validNumber(data.disk_admit)&&data.disk_free<data.disk_admit);
+  const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
   const idleScene=trulyIdle&&!filter.value&&workView==='running' ?
     '<div class="idle-dock"><div class="idle-platform" aria-hidden="true"><span class="idle-emblem"></span><i class="idle-contact"></i><i class="idle-lamp"></i></div><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
   writeRows(
@@ -1379,7 +1391,7 @@ async function refresh() {
       document.dispatchEvent(new Event("station-resync"));
     signalChanges(previous?.instance === data.instance ? previous : null);
     resync = document.hidden;
-    const diskBlocked = data.disk_free < data.disk_admit;
+    const diskBlocked = diskMargin(data) < 0;
     byId("connection").textContent = !data.alive
       ? "Executor sem resposta"
       : diskBlocked ? "Envios bloqueados" : "Executor ativo";

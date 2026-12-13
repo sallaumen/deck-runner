@@ -11,15 +11,6 @@
     ["repos", "Git", "#bca4ff"],
     ["jobs", "Arquivos de tarefas", "#ffc278"],
   ];
-  const units = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-  const bytes = (n) =>
-    n >= 1024 ** 3
-      ? units.format(n / 1024 ** 3) + " GiB"
-      : n >= 1024 ** 2
-        ? units.format(n / 1024 ** 2) + " MiB"
-        : n
-          ? "< 1 MiB"
-          : "0 B";
   let view,
     plan,
     timer,
@@ -29,29 +20,23 @@
     message = "";
   function renderDisk() {
     const r = view?.report;
-    byId("storage-used").textContent = r ? bytes(r.total) : "—";
-    byId("storage-total").textContent = r ? bytes(r.total) : "—";
+    byId("storage-used").textContent = r ? diskBytes(r.total) : "—";
+    byId("storage-total").textContent = r ? diskBytes(r.total) : "—";
     byId("storage-time").textContent = r
       ? "Medido às " + clock(r.measured)
       : "";
     if (data) {
-      const admission = data.disk_admit ?? 15 * 1024 ** 3;
-      const margin = data.disk_free - admission;
+      const margin = offline || !data.alive ? null : diskMargin(data);
       const room = byId("disk-headroom");
-      room.textContent =
-        margin > 0
-          ? bytes(margin) + " de margem para novos testes"
-          : margin < 0
-            ? "Libere " + bytes(-margin) + " para admitir novos testes"
-            : "No limite de admissão de novos testes";
-      room.classList.toggle("low-space", margin <= 0);
-      byId("disk-policy").textContent =
-        bytes(data.disk_free) +
-        " livres no Deck. Reserva de " +
-        bytes(data.disk_reserve ?? 10 * 1024 ** 3) +
-        ". Novos testes exigem " +
-        bytes(data.disk_admit ?? 15 * 1024 ** 3) +
-        " livres.";
+      room.textContent = margin == null ? "Margem de disco indisponível"
+        : margin > 0 ? diskBytes(margin) + " de margem para novos testes"
+        : margin < 0 ? "Libere " + diskBytes(-margin) + " para admitir novos testes"
+        : "No limite de admissão de novos testes";
+      room.classList.toggle("low-space", margin != null && margin <= 0);
+      byId("disk-policy").textContent = margin == null ? "Aguardando a leitura do executor."
+        : diskBytes(data.disk_free) + " livres no Deck. " +
+          (validNumber(data.disk_reserve) ? "Reserva de " + diskBytes(data.disk_reserve) + ". " : "") +
+          "Novos testes exigem " + diskBytes(data.disk_admit) + " livres.";
     }
     if (r && dialog.dataset.rendered !== r.plan) {
       let start = 0;
@@ -78,7 +63,7 @@
             '"/></svg> ' +
             label +
             " <b>" +
-            esc(bytes(r.groups[key])) +
+            esc(diskBytes(r.groups[key])) +
             "</b></span>",
         )
         .join("");
@@ -89,7 +74,7 @@
             esc(p.name || "Sem projeto identificado") +
             "</th>" +
             [p.worktrees, p.cache, p.repos + p.jobs, p.total]
-              .map((n) => "<td>" + esc(bytes(n)) + "</td>")
+              .map((n) => "<td>" + esc(diskBytes(n)) + "</td>")
               .join("") +
             "</tr>",
         )
@@ -103,7 +88,7 @@
         : view?.state === "error" || failed
           ? "Medição indisponível"
           : r
-            ? bytes(r.reclaimable) + " recuperáveis"
+            ? diskBytes(r.reclaimable) + " recuperáveis"
             : "Medindo espaço…";
     const result = view?.outcome;
     const feedback =

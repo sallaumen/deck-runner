@@ -2225,6 +2225,20 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 #weekly-back { justify-self:end; min-width:96px; }
 
 /* Observed resource pressure lights the chassis even when the queue is empty. */
+/* Local backlighting follows the sensor thresholds. The striped interlock
+   is reserved for a confirmed admission block, independent of disk size. */
+.display .command-deck :is(.instrument,#vcn-readout):is([data-tone=warning],[data-tone=critical]) {
+  border-top-color:var(--signal);
+  background-image:linear-gradient(to bottom,color-mix(in srgb,var(--signal) 12%,transparent),transparent 85%);
+}
+.display .command-deck [data-tone=critical] > :is(.instrument-name,span:first-child)::after {
+  content:""; display:inline-block; vertical-align:middle; margin-left:6px;
+  width:13px; height:7px; transform:skewX(-22deg);
+  background:repeating-linear-gradient(90deg,var(--signal) 0 3px,transparent 3px 5px);
+}
+.display #disk-instrument[data-blocked=true] .resource-meter i {
+  background:repeating-linear-gradient(-45deg,#482c29 0 4px,#ff9b89 4px 8px);
+}
 body[data-scene=pressure] { --scene-hue:#b39555; }
 body[data-scene=blocked] { --scene-hue:#c16b61; }
 body[data-scene=pressure] header { border-bottom-color:#b39555; }
