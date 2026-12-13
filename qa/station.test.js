@@ -795,6 +795,8 @@ test(
         plotBefore,
         "Axis labels shifted the drawing area",
       );
+      // Later navigation and clock checks use the preview server, without intercepted chart requests.
+      await page.unroute("**/api/activity?hours=*");
       await page.addInitScript(() => {
         window.EventSource = class extends EventTarget {
           readyState = 1;

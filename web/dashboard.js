@@ -1479,7 +1479,7 @@ byId('weekly-back').addEventListener('click', () => weeklyDialog.close());
 weeklyDialog.addEventListener('close', () => weeklyOpen.focus({preventScroll:true}));
 const sumDays = values => values.reduce((sum, count) => sum + (count ?? 0), 0);
 function renderWeeklyDetails(counts, dates, total, active) {
-  const summary = active + ' dias ativos · ' + total + ' envios';
+  const summary = (active===1?'1 dia ativo':active+' dias ativos') + ' · ' + total + (total===1?' envio':' envios');
   byId('weekly-description').textContent = summary + ' nos dias conhecidos; hoje ainda está em andamento.';
   const recent = counts.slice(-8,-1), prior = counts.slice(-15,-8);
   const complete = [...recent,...prior].every(count => count !== null);
@@ -1490,12 +1490,25 @@ function renderWeeklyDetails(counts, dates, total, active) {
   byId('weekly-summary').textContent = complete ? '7d: ' + sumDays(recent) + ' · ' + signed + ' vs. anterior' : summary;
   weeklyOpen.title = summary + ' · Consultar períodos';
   const rows = [];
+  const peak = Math.max(1, ...counts);
   for (let end=84; end>0; end-=7) {
     const values=counts.slice(end-7,end), known=values.filter(count=>count!==null).length;
     const row=document.createElement('tr'), period=document.createElement('th'), value=document.createElement('td');
     period.scope='row'; period.textContent=dates[end-7]+' – '+dates[end-1];
     value.textContent=known ? sumDays(values)+' envios'+(known<7||end===84?' · parcial':'') : 'Sem histórico';
-    row.append(period,value);rows.push(row);
+    const cell=document.createElement('td'), pattern=document.createElement('div');
+    pattern.className='daily-counts';
+    values.forEach((count,i)=>{
+      const day=document.createElement('span');
+      const index=end-7+i;
+      day.textContent=count ?? '–';
+      day.title=dates[index]+' · '+(count===null?'Sem histórico':count+' envios');
+      day.setAttribute('aria-label',day.title);
+      if(count!==null) day.style.setProperty('--height',100*count/peak+'%');
+      if(index===83) day.className='today';
+      pattern.append(day);
+    });
+    cell.append(pattern);row.append(period,cell,value);rows.push(row);
   }
   byId('weekly-totals').replaceChildren(...rows);
   weeklyOpen.disabled=false;
