@@ -315,10 +315,18 @@ test(
       assert.equal(travel.length, 2);
       assert.notEqual(travel[0], "none");
       assert.equal(travel[0], travel[1]);
+      assert.equal(await carriage.locator('.receiving-clamp').count(),1);
+      assert.ok(await page.locator('.feed-gear').evaluate(e=>getComputedStyle(e).transform!=='none'));
       const crossing = await carriage.boundingBox();
       await update([job(100, "passed", 24), tail]);
       assert.equal(await carriage.count(), 1);
       assert.equal(await carriage.getAttribute("data-transfer"), "finish");
+      assert.equal(await carriage.locator('.result-plate b').count(),1);
+      assert.equal(await carriage.getAttribute('data-result'),'passed');
+      assert.equal(await page.locator('.feed-gear').count(),0);
+      const plate = await carriage.locator('.result-plate').boundingBox();
+      const track = await page.locator('#running-packs').boundingBox();
+      assert.ok(plate.width>=54 && plate.y+plate.height<=track.y+track.height+14);
       const originX = await carriage.evaluate(node => parseFloat(node.style.left));
       assert.ok(Math.abs(originX - crossing.x) < 1);
       await page.locator("#filter").evaluate(el => {

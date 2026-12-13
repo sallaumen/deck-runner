@@ -1064,8 +1064,14 @@ function renderTabPacks(id,jobs,slots,stale,facts){
         chain.className = 'queue-chain';
         chain.style.left = cell.offsetLeft+'px';
         target.append(chain);
+        const gear = document.createElement('i');
+        gear.className = 'feed-gear';
+        gear.style.left = cell.offsetLeft+'px';
+        target.append(gear);
+        // At the top of the wheel the tangential speed must match the belt.
+        gear.animate([{transform:'none'},{transform:'rotate('+(-2*dx/gear.offsetWidth)+'rad)'}],timing);
         const step = chain.animate(frames,timing);
-        step.onfinish = step.oncancel = () => chain.remove();
+        step.onfinish = step.oncancel = () => { chain.remove(); gear.remove(); };
       }
     } else if (!dispatchScene.transfers.has(cell.dataset.package)) {
       cell.animate([{opacity:0,transform:'translateX(18px)'},{opacity:1,transform:'none'}],timing);
