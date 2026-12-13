@@ -98,6 +98,8 @@ test(
           JSON.stringify(next),
         );
       };
+      const expression = () => page.locator('.pet-portrait g path:visible').evaluateAll(paths=>paths.map(p=>p.getAttribute('class')));
+      assert.deepEqual(await expression(),['ready']);
       const opened = page.locator("#fx-dialog");
       const settings = page.locator("#fx-settings");
       const mode = page.locator("#fx-mode");
@@ -112,7 +114,9 @@ test(
       assert.ok(await result.isHidden());
       await page.locator("#switch").focus();
       await update([jobs[0], job(2, "queued")]);
+      assert.deepEqual(await expression(),['waiting']);
       await update([jobs[0], job(2, "running")]);
+      assert.deepEqual(await expression(),['watch']);
       assert.ok(await launch.isHidden());
       assert.equal(await page.locator("#used-count").innerText(), "1");
       assert.equal(await page.locator("#running-packs [data-package]").count(), 1);
@@ -157,6 +161,7 @@ test(
       assert.equal(await tread(), "none");
       assert.equal(await page.evaluate(() => window.flights), 2);
       assert.ok(await result.isHidden());
+      assert.deepEqual(await expression(),['happy']);
       assert.equal(await page.locator("#fx-verdict").textContent(), "Passou!");
       assert.equal(await page.locator("#fx-score").textContent(), "2");
       assert.equal(await page.locator("#fx-elapsed").textContent(), "12s");
@@ -167,6 +172,7 @@ test(
       assert.deepEqual(await geometry(), before);
       await update([...jobs, job(3, "failed", 1), job(6, "passed", 2)]);
       assert.equal(await page.locator("#fx-verdict").textContent(), "Falhou");
+      assert.deepEqual(await expression(),['alert']);
       assert.equal(await page.locator('#pet-title').textContent(),'O teste falhou');
       assert.equal(await page.locator('#pet-action').getAttribute('data-log-id'),job(3,'failed').id);
       assert.ok(await page.locator("#fx-combo").isHidden());
@@ -339,6 +345,7 @@ test(
       );
       await page.evaluate(() => refresh());
       assert.ok(await result.isHidden());
+      assert.deepEqual(await expression(),['lost']);
       await page.unroute("**/api/status");
       await page.route("**/api/status", (route) =>
         route.fulfill({ json: { ...status, jobs } }),
