@@ -35,6 +35,31 @@
   };
   back.onclick = () => dialog.close();
 
+  function suiteSummary(command, content) {
+    const [program, action, module] = command;
+    const output = content.replace(/\x1b\[[0-9;]*m/g, "").replace(/\r\n?/g, "\n");
+    if (program === "python3" && action === "-m" && module === "unittest") {
+      const footer = output.match(/^Ran \d+ tests? in [0-9.]+s\n\n(?:OK|FAILED)(?: \([a-z ]+=\d+(?:, [a-z ]+=\d+)*\))?$/gm)?.at(-1);
+      if (footer) return "unittest · " + footer.replace(/^Ran /,"").replace(/tests? in /, n => n === "test in " ? "teste em " : "testes em ").replace("\n\n"," · ");
+    }
+    if ((program === "npm" && action === "test") || (program === "node" && action === "--test")) {
+      const footer = output.match(/^(?:#|ℹ) tests \d+\n(?:#|ℹ) suites \d+\n(?:#|ℹ) pass \d+\n(?:#|ℹ) fail \d+(?:\n(?:#|ℹ) (?:cancelled|skipped|todo) \d+)*$/gm)?.at(-1);
+      if (footer) {
+        const labels = {tests:"testes", suites:"suítes", pass:"aprovações", fail:"falhas",
+          cancelled:"cancelados", skipped:"ignorados", todo:"pendentes"};
+        return "Node · " + footer.replace(/^(?:#|ℹ) (\w+) (\d+)/gm,
+          (_, key, count) => labels[key] + " " + count).replaceAll("\n"," · ");
+      }
+    }
+    if (program === "mix" && command.includes("test")) {
+      const footer = output.split("\n").findLast(line => /^(?:\d+ (?:doctests?|properties|property), )*\d+ tests?, \d+ failures?(?:, \d+ (?:excluded|skipped|invalid|pending))*$/.test(line.trim()))?.trim();
+      if (footer) return "ExUnit · " + footer
+        .replace(/\btests?\b/g, n => n === "test" ? "teste" : "testes")
+        .replace(/\bfailures?\b/g, n => n === "failure" ? "falha" : "falhas");
+    }
+    return "";
+  }
+
   async function readOutput() {
     const view = reading;
     if (document.hidden || !dialog.open || !view) return;
@@ -136,30 +161,10 @@
       if (!res.ok) throw Error();
       const content = await res.text();
       if (!dialog.open || reading !== view) return;
-      if (
-        view.isLog &&
-        job?.meta.command?.[0] === "mix" &&
-        job.meta.command.includes("test")
-      ) {
-        const lines = content.replace(/\x1b\[[0-9;]*m/g, "").split(/\r?\n/);
-        const summary = lines.findLast((line) =>
-          /^(?:\d+ (?:doctests?|properties|property), )*\d+ tests?, \d+ failures?(?:, \d+ (?:excluded|skipped|invalid|pending))*$/.test(
-            line.trim(),
-          ),
-        );
+      if (view.isLog) {
         const recap = byId("suite-summary");
-        recap.hidden = !summary;
-        if (summary)
-          recap.textContent =
-            "ExUnit · " +
-            summary
-              .trim()
-              .replace(/\btests?\b/g, (n) =>
-                n === "test" ? "teste" : "testes",
-              )
-              .replace(/\bfailures?\b/g, (n) =>
-                n === "failure" ? "falha" : "falhas",
-              );
+        recap.textContent = suiteSummary(job?.meta.command || [], content);
+        recap.hidden = !recap.textContent;
       }
       if (view.queued) {
         view.queued = false;
