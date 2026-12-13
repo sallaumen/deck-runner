@@ -357,8 +357,8 @@ function renderPet(title,detail,tone){
   const speechTitle=event?.title||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||detail||title;
   const signature=speechTitle+'|'+speechDetail.replace(/\d+(?:[.,]\d+)?%/g,'%')+'|'+tone;
-  pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
-  pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
+  pet.dataset.expression=offline||!data?.alive?'offline':event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
+  pet.dataset.tone=tone;
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   const action=byId('pet-action');
   if (event) action.dataset.logId=event.id; else delete action.dataset.logId;
@@ -700,7 +700,6 @@ function highlightOutput(previous) {
 Promise.all(['station-atlas.webp','station-scene.webp','station-pilot.webp'].map(src=>new Promise((resolve,reject)=>{
   const asset=new Image();asset.onload=resolve;asset.onerror=reject;asset.src='/assets/'+src;
 }))).then(()=>document.body.dataset.art='ready').catch(()=>{});
-const petAtlas=new Image();petAtlas.onload=()=>document.body.dataset.petArt='ready';petAtlas.src='/assets/pet-expressions.webp';
 const pixelAtlas=new Image();pixelAtlas.onload=()=>document.body.dataset.pixelArt='ready';pixelAtlas.src='/assets/station-pixel-atlas.webp';
 // One silhouette per project. The smallest carrier has room for 12 pixels.
 const projectGlyphs = {

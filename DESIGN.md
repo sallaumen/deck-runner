@@ -42,11 +42,11 @@ A bancada tem chapas de metal escuras, luzes de estado, ícones pixel art e um o
 
 Nos tamanhos do Deck, **Fluxo** alterna o gráfico de ritmo por projeto com os três instrumentos globais da fila. O quadro mantém o mesmo espaço e os filtros não alteram a série global; **Ritmo** retorna ao comparativo de projetos.
 
-O mecanismo do trilho de processamento se move apenas com tarefas ativas observadas; os pacotes não avançam ficticiamente durante a espera. Abrir um diálogo, mudar o modo de efeitos ou redimensionar a tela encerra as transferências em andamento. Até três transferências simultâneas mantêm o custo previsível.
+O mecanismo do trilho de processamento se move apenas com tarefas ativas observadas; os pacotes não avançam ficticiamente durante a espera. Abrir um diálogo, mudar o modo de efeitos ou redimensionar a tela encerra as transferências em andamento. Até três transferências simultâneas mantêm o custo previsível. A engrenagem acompanha o deslocamento da fila e a garra transporta o pacote admitido. Só uma transição observada de execução para resultado com horário de término recebe um selo. No máximo um selo ampliado aparece por lote.
 
 O operador dá prioridade a falhas e limites reais dentro de uma atualização com múltiplos resultados; enquanto não há bloqueio mais urgente, o botão de sua mensagem abre o log exato da tarefa, inclusive fora do filtro atual.
 
-A fita de 12 semanas abre o detalhamento de cada período pelo toque ou controle. A comparação usa os últimos sete dias UTC completos contra os sete anteriores; não compara um dia em andamento nem inventa históricos anteriores ao primeiro recibo.
+A fita de 12 semanas abre o detalhamento de cada período pelo toque ou controle. A fita resume os sete dias completos mais recentes. No detalhe, escolha 7, 14 ou 28 dias UTC para comparar com o período anterior, na mesma escala. Hoje fica fora da comparação. Datas anteriores ao primeiro recibo aparecem como desconhecidas.
 
 A central de aceleradores mantém os mesmos tipos e chapas industriais da estação, com a cor de cada motor reservada para leitura e atividade real. A navegação retorna à estação na mesma origem.
 
@@ -56,6 +56,8 @@ A luz de pressão usa a maior utilização física conhecida entre CPU, GPU, VCN
 
 Toque no nome do executor no rodapé para escolher um nome local e os ícones
 dos projetos. A preferência fica neste navegador, separada pelo identificador
-da instância. Limpar o nome restaura o rótulo original. **Usar ícone padrão**
+da instância. Limpar o nome mostra o nome do símbolo escolhido. **Usar ícone padrão**
 volta à configuração do executor ou, na ausência dela, ao ícone automático.
-O nome é um apelido visual. A conexão e a fila permanecem as mesmas.
+Os símbolos de Steam Deck, Windows e Mac identificam a estação localmente. A conexão e a fila permanecem as mesmas.
+
+Nos pacotes compactos, o ícone ocupa 12 pixels ao lado da sigla da tarefa em execução ou da posição na fila. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.

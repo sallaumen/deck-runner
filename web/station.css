@@ -1795,15 +1795,21 @@ body.display[data-art=ready]{
 #pet-title{font-size:13px;font-weight:600;color:var(--pet-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pet-detail{font-size:11px;font-weight:500;color:#c2ceca;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .display #pet-action{position:relative;flex:none;display:grid;place-items:center;width:67px;height:72px;padding:2px 3px 4px;border:1px solid #5b635a;border-bottom:2px solid #8e7857;background:radial-gradient(ellipse at center,#46584b8a,#172328e8 72%);border-radius:7px 7px 4px 4px;cursor:pointer}
-.pet-portrait{display:block;width:63px;height:63px;background:url("/assets/station-pilot.webp") center/contain no-repeat;filter:drop-shadow(0 3px 2px #090f12);transform-origin:50% 90%}
+.pet-portrait { display:block; width:48px; height:48px; color:#98e4ef; transform-origin:50% 90%; }
+.pet-portrait g path { display:none; }
+.pet-console[data-expression=idle] .ready,
+.pet-console:is([data-expression=running],[data-expression=focused]) .watch,
+.pet-console:is([data-expression=warning],[data-expression=queued],[data-expression=cancelled],[data-expression=interrupted]) .waiting,
+.pet-console[data-expression=passed] .happy,
+.pet-console[data-expression=offline] .lost,
+.pet-console[data-tone=critical]:not([data-expression=offline]) .alert { display:block; }
+[data-expression=passed] .pet-portrait { color:#95ffc0; }
+.pet-console:is([data-tone=warning],[data-tone=critical]) .pet-portrait { color:var(--pet-ink); }
+@media(max-height:680px) { .pet-portrait { width:32px; height:32px; } }
 .pet-signal{position:absolute;right:4px;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--pet-ink);box-shadow:0 0 6px var(--pet-ink)}
 .display #pet-action:hover{border-color:var(--pet-ink)}
 .display[data-art=ready] .bay-world{opacity:.65}
 .display[data-art=ready] .bay::after{background:linear-gradient(90deg,#172127 3%,#192329ef 34%,#19232980 65%,#19232915)}
-:root[data-effects=arcade] .pet-console[data-speaking=true] .pet-portrait{animation:pet-address 1.65s ease-in-out 2}
-:root[data-effects=arcade] .pet-console[data-tone=idle] .pet-portrait{animation:pet-idle 5.5s ease-in-out infinite}
-@keyframes pet-address{0%,100%{transform:none}30%{transform:translateY(-2px) rotate(-3deg)}65%{transform:translateY(-1px) rotate(2deg)}}
-@keyframes pet-idle{0%,100%{transform:none}50%{transform:translateY(-1.5px) rotate(-1.5deg)}}
 /* The original scene remains a small banner only. The empty work list
  * contains a docking socket, with the conversational pet in the header. */
 .display[data-art=ready] .idle-emblem{background:none;border:1px solid #60716b;box-shadow:inset 0 2px 5px #0a1418;filter:none;border-radius:5px;width:51px;height:35px;position:relative}
@@ -1842,7 +1848,6 @@ body.display[data-art=ready]{
   #pet-title{font-size:10px}
   #pet-detail{font-size:9px;-webkit-line-clamp:2}
   .display #pet-action{width:43px;height:48px;padding:1px;min-height:0}
-  .pet-portrait{width:42px;height:42px}
   .fifo-note{display:none}
   .display[data-art=ready] .work .task-views .task-tab{grid-template-rows:auto 29px;min-height:45px;padding:2px 4px 3px}
   .display[data-art=ready] .work .task-tab .task-rail{height:29px;padding:1px 2px 2px;gap:2px}
@@ -1889,16 +1894,6 @@ body.display[data-art=ready]{
 .display .queued .task-usage .queue-cause{display:block;margin-top:3px;font-size:10px;line-height:1}
 @media(min-width:720px) and (max-height:560px){.display .queued .task-usage time{font-size:12px}.display .queued .task-usage .queue-cause{font-size:9px;margin-top:2px}}
 
-/* V8: a pixel-art HUD is deliberately legible at 24 pixels, not just
- * beautiful when enlarged. The detailed art stays in the environmental scene. */
-.display[data-pixel-art=ready] .pet-portrait{
-  background-image:url("/assets/station-pixel-atlas.webp");
-  background-size:400% 400%;
-  background-repeat:no-repeat;
-  image-rendering:pixelated;
-  mask-image:none;
-  filter:none;
-}
 .display[data-pixel-art=ready] .project-art-shell{background:#18292e;border-color:#566561;box-shadow:inset 0 1px 3px #0d171b,0 1px 0 #65736d55}
 .display[data-pixel-art=ready] .rail-pack.loaded{background:#1b282b;border-color:#586660}
 .display[data-pixel-art=ready] .waiting-rail .rail-pack.loaded{background:#302c22;border-color:#826b47}
@@ -1928,7 +1923,6 @@ body.display[data-art=ready]{
 .display[data-pixel-art=ready] #pet-action{background:#18282e;border-color:#6b8274;border-radius:5px}
 .display[data-pixel-art=ready] .pet-console[data-tone=warning] #pet-action{background:#31291f;border-color:#c3a169}
 .display[data-pixel-art=ready] .pet-console[data-tone=critical] #pet-action{background:#392729;border-color:#ca8a7f}
-.display[data-pixel-art=ready] .pet-portrait{width:57px;height:57px;transform-origin:50% 90%}
 .display .attention-copy b{font-size:13px;font-weight:700}
 .display .attention-copy span{font-size:12px;color:#d0dfd8}
 .display .attention-strip[data-tone=warning] .attention-copy b{color:#ffcf88}
@@ -1940,7 +1934,6 @@ body.display[data-art=ready]{
   .display #pet-title{font-size:13px;line-height:1.05}
   .display #pet-detail{font-size:11px;line-height:1.15;-webkit-line-clamp:3}
   .display #pet-action{width:42px;height:48px}
-  .display[data-pixel-art=ready] .pet-portrait{width:37px;height:37px}
   .display .attention-copy b{font-size:11px}
   .display .attention-copy span{font-size:10px}
 }
@@ -1961,17 +1954,6 @@ body.display[data-art=ready]{
 .display[data-pixel-art=ready] .dispatch-ghost{position:fixed!important;display:block!important;margin:0!important;max-width:none!important;min-width:0!important;flex:none!important;overflow:visible;border:1px solid var(--pack-ink,#9cd7ca)!important;box-shadow:0 4px 9px #060f14,0 0 8px color-mix(in srgb,var(--pack-ink,#9cd7ca) 50%,transparent)!important;background:#243434!important;will-change:transform,opacity}
 .display[data-pixel-art=ready] .dispatch-ghost[data-transfer=finish][data-result=passed]{border-color:#b4f1bf!important;box-shadow:0 0 12px #9de7b080!important}
 .display[data-pixel-art=ready] .dispatch-ghost[data-transfer=finish]:not([data-result=passed]){border-color:#f4a897!important}
-.display[data-pet-art=ready] .pet-portrait{background-image:url("/assets/pet-expressions.webp");background-size:400% 200%;background-position:0 0;image-rendering:pixelated;filter:none;animation:none!important}
-.display[data-pet-art=ready] .pet-console[data-expression=queued] .pet-portrait{background-position:66.6667% 0}
-.display[data-pet-art=ready] .pet-console[data-expression=running] .pet-portrait,.display[data-pet-art=ready] .pet-console[data-expression=focused] .pet-portrait{background-position:100% 0}
-.display[data-pet-art=ready] .pet-console[data-expression=warning] .pet-portrait{background-position:0 100%}
-.display[data-pet-art=ready] .pet-console:is([data-expression=critical],[data-expression=failed],[data-expression=timeout],[data-expression=disk_limit],[data-expression=output_limit]) .pet-portrait{background-position:33.3333% 100%}
-.display[data-pet-art=ready] .pet-console[data-expression=passed] .pet-portrait{background-position:100% 100%}
-:root[data-effects=arcade] .display[data-pet-art=ready]:where(:not(:has(dialog[open]))) .pet-console[data-expression=idle] .pet-portrait{animation:pet-blink 6s steps(1,end) infinite!important}
-@keyframes pet-blink{0%,91%,95%,100%{background-position:0 0}92%,94%{background-position:33.3333% 0}}
-:root[data-effects=arcade] .display[data-pet-art=ready]:where(:not(:has(dialog[open]))) .pet-console:is([data-tone=warning],[data-tone=critical]) .pet-signal{animation:operator-alert 2.7s ease-in-out infinite}
-@keyframes operator-alert{0%,100%{opacity:.6}50%{opacity:1;box-shadow:0 0 8px var(--pet-ink)}}
-@media(prefers-reduced-motion:reduce){:root[data-effects] .display[data-pet-art=ready] .pet-portrait,:root[data-effects] .display[data-pet-art=ready] .pet-signal{animation:none!important}}
 
 /* Keep the compact capacity control below the title and the calendar in its rail. */
 @media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
@@ -2140,8 +2122,6 @@ body.display[data-art=ready]{
   :root[data-effects=arcade] .display .running-rail[data-moving=true]::before { animation:none!important; }
 }
 
-/* Terminal states that do not have a dedicated sprite still have distinct text. */
-.display[data-pet-art=ready] .pet-console:is([data-expression=cancelled],[data-expression=interrupted]) .pet-portrait { background-position:0 100%; }
 
 #weekly-open { display:grid; gap:2px; flex:none; min-height:0; padding:0 5px 0 0; text-align:left; background:transparent; border:0; border-right:1px solid #485b63; border-radius:0; }
 #weekly-open:focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
