@@ -46,6 +46,12 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.getByRole('button',{name:'Consultar atividade das últimas 12 semanas'}).click();
     assert.match(await page.locator('#weekly-comparison').innerText(), /14 envios.*4/);
     assert.equal(await page.locator('#weekly-totals tr').count(),12);
+    const daily=page.locator('.daily-counts span');
+    assert.equal(await daily.count(),84);
+    assert.equal(await daily.last().textContent(),'–');
+    assert.equal(await daily.nth(6).textContent(),'100');
+    assert.equal(await daily.nth(5).textContent(),'5');
+    assert.equal(await daily.nth(4).textContent(),'0');
     assert.match(await page.locator('#weekly-totals tr').last().innerText(), /Sem histórico/);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#weekly-dialog').isVisible(),false);
