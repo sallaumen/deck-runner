@@ -87,7 +87,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.match(await page.locator('#attention-title').textContent(),/alta carga/);
     assert.equal(await page.locator('#summary-name').textContent(),'Carga elevada');
     assert.equal(await page.locator('.idle-dock').count(),0);
-    shown={...shown,cpu_percent:base.cpu_percent};
+    assert.equal(await page.locator('#pet-detail').textContent(),'CPU 96%');
+    shown={...shown,gpu_percent:99,vcn_percent:92};
+    await observe();
+    assert.equal(await page.locator('#pet-detail').textContent(),'GPU 99% · CPU 96% · VCN 92%');
+    assert.equal(await page.locator('#vcn-readout').getAttribute('data-tone'),'critical');
+    assert.equal(await page.locator('#attention-action').getAttribute('data-action'),'motors');
+    shown={...shown,cpu_percent:base.cpu_percent,gpu_percent:base.gpu_percent,vcn_percent:0};
     await observe();
 
     assert.equal(await page.locator("#gpu").innerText(), "12%");

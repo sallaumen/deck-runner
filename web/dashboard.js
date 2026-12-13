@@ -314,10 +314,14 @@ function renderFlow(active, queued, stale) {
     history ? "Últimas " + Math.round((history.end - history.start) / 3600) + " h · " + interval : "Sessão · até 30 min";
 }
 
+function usageTone(usage) {
+  return usage == null ? "unknown" : usage >= 90 ? "critical" : usage >= 75 ? "warning" : "normal";
+}
+
 function setInstrument(id, value, usage, detail, tone) {
   byId(id).textContent = value;
   const card = byId(id + "-instrument");
-  card.dataset.tone = tone || (usage == null ? "unknown" : usage >= 90 ? "critical" : usage >= 75 ? "warning" : "normal");
+  card.dataset.tone = tone || usageTone(usage);
   card.style.setProperty("--resource-load", usage == null ? "0%" : usage + "%");
   if (detail != null) byId(id + "-detail").textContent = detail;
 }
@@ -338,9 +342,9 @@ let petEvent=null,petLastMessage='',dispatchScene=null;
 function renderPet(title,detail,tone){
   const pet=byId('pet-console');
   const event=petEvent&&Date.now()<petEvent.until&&['normal','idle'].includes(tone)?petEvent:null;
-  const speechTitle=event?.title||(title==='Aceleradores'?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
+  const speechTitle=event?.title||(['Aceleradores','Estação sob alta carga'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||detail||title;
-  const signature=speechTitle+'|'+speechDetail+'|'+tone;
+  const signature=speechTitle+'|'+speechDetail.replace(/\d+%/g,'%')+'|'+tone;
   pet.dataset.expression=event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
   pet.dataset.tone=tone;pet.dataset.speaking=String(!!event||tone==='warning'||tone==='critical');
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
@@ -368,7 +372,7 @@ byId('pet-action').addEventListener('click',()=>{
   if(!attentionAction.hidden)attentionAction.click();
   else {const tab=document.querySelector('[data-view=running]');tab.click();tab.focus();}
 });
-function renderAttention(status,active,queued,stale,motor,high=false){
+function renderAttention(status,active,queued,stale,motor,pressure=''){
   const free=Math.max(0,(status.slots||0)-active.length),waiting=queued.length,
     reason=String(status.reason||''),diskBlocked=validNumber(status.disk_free)&&validNumber(status.disk_admit)&&status.disk_free<status.disk_admit;
   let title,detail,tone='normal',action='',label='';
@@ -389,16 +393,18 @@ function renderAttention(status,active,queued,stale,motor,high=false){
   else if(waiting&&!active.length){title='Fila sem execução';detail=waiting+' aguardando · '+free+' vagas nominais';tone='warning';action='queue';label='Ver fila';}
   else if(waiting&&free===0){title='Todas as vagas ocupadas';detail=waiting+' aguardando · revise carga antes de ampliar';tone='warning';action='queue';label='Ver fila';}
   else if(waiting){title='Fila em movimento';detail=waiting+' aguardando · '+free+' vagas nominais';action='queue';label='Ver fila';}
-  else if(motor&&!active.length&&!high){
+  else if(pressure){
+    title='Estação sob alta carga';detail=pressure;tone='warning';
+    if(/CPU|GPU|VCN/.test(pressure)){action='motors';label='Histórico';}
+  }
+  else if(motor&&!active.length){
     title='Aceleradores';detail=motor.detail;action='motors';label='Ver motores';
     if(motor.label==='Aguardando')tone='warning';
   }
   else if(active.length){
-    title=high?'Carga elevada':'Estação trabalhando';
-    detail=high?'Revise os instrumentos antes de ampliar as vagas':free+' vagas nominais'+(motor?' · '+motor.detail:'');
-    if(high)tone='warning';
+    title='Estação trabalhando';
+    detail=free+' vagas nominais'+(motor?' · '+motor.detail:'');
   }
-  else if(high){title='Estação sob alta carga';detail='Sem testes em execução · revise os instrumentos';tone='warning';}
   else{title='Executor de testes livre';detail=free+' vagas nominais para novos testes';tone='idle';action='projects';label='Ver projetos';}
   const strip=byId('station-attention');strip.dataset.tone=tone;
   byId('attention-title').textContent=title;const copy=byId('attention-detail');copy.textContent=detail;copy.title=reason||detail;
@@ -406,7 +412,7 @@ function renderAttention(status,active,queued,stale,motor,high=false){
   renderPet(title,detail,tone);
 }
 
-function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked) {
+function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure) {
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
   const motors = live ? acceleratorSnapshot.active : [];
@@ -422,8 +428,8 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   };
   const slots = Math.max(1,status.slots||1);
   const backlog = queued.length + waiting;
-  const high=resourceLoad>=90;
-  const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : high ? 'pressure' : backlog ? 'waiting' : active.length||motor ? 'working' : 'idle';
+
+  const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : pressure ? 'pressure' : backlog ? 'waiting' : active.length||motor ? 'working' : 'idle';
   document.body.dataset.scene=state;
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
   const bay=document.querySelector('.bay');
@@ -434,12 +440,12 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   if (accelerated) {
     bay.dataset.intensity = active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
   }
-  if(motor&&!active.length&&!queued.length&&!status.paused&&!status.reason&&!high&&!diskBlocked){
+  if(motor&&!active.length&&!queued.length&&!status.paused&&!status.reason&&!pressure&&!diskBlocked){
     document.body.dataset.load='active';
     byId('station-load').textContent=motor.label;
     byId('bottleneck').title=byId('bottleneck').textContent=motor.detail;
   }
-  renderAttention(status,active,queued,stale,motor,high);
+  renderAttention(status,active,queued,stale,motor,pressure);
 }
 
 async function refreshAccelerators(){
@@ -472,6 +478,7 @@ function renderInstruments(status, active, queued, stale) {
     (status.cpu_count ? status.cpu_count + " CPUs lógicas" : "Uso do host"));
   setInstrument("gpu", pctValue(gpu), gpu, gpu == null ? "Sem leitura" : validNumber(status.gpu_vram_used) ? gib(status.gpu_vram_used) + " GiB VRAM" : "Uso do host");
   byId("vcn-value").textContent=pctValue(vcn);
+  byId("vcn-readout").dataset.tone=usageTone(vcn);
   const temp=stale?null:(status.gpu_temperature_c??extra.gpu_temperature_c);
   const battery=stale?null:extra.battery;
   byId("thermal-value").textContent=Number.isFinite(temp)?Math.round(temp)+"°":"—";
@@ -482,8 +489,12 @@ function renderInstruments(status, active, queued, stale) {
   setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
   const reason = status.reason || "";
   const limited = queued.length > 0 && !!reason;
-  const resourceLoad = Math.max(0, ...[cpu, ramUse, gpu, vcn].filter(validNumber));
-  const pressure = resourceLoad >= 90;
+  const readings = Object.entries({CPU:cpu, GPU:gpu, VCN:vcn, RAM:ramUse})
+    .filter(([,value]) => validNumber(value))
+    .sort((a,b) => b[1] - a[1]);
+  const resourceLoad = readings[0]?.[1] ?? 0;
+  const pressure = readings.filter(([,value]) => value >= 90)
+    .map(([name,value]) => name + " " + pctValue(value)).join(" · ");
   const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (queued.length && active.length >= status.slots) ? "saturated" : pressure ? "pressure" :
     active.length || queued.length ? "active" : "idle";
   const labels = {offline:"Sem sinal", paused:"Pausado", saturated:"Saturado", pressure:"Carga alta", active:"Operando", idle:"Ocioso"};
@@ -493,10 +504,7 @@ function renderInstruments(status, active, queued, stale) {
   else if (diskBlocked) bottleneck = "Disco · abaixo da reserva de admissão";
   else if (reason) bottleneck = reason;
   else if (queued.length && active.length >= status.slots) bottleneck = "Limite global de concorrência";
-  else if (cpu != null && cpu >= 90) bottleneck = "CPU sob alta carga · observado";
-  else if (ramUse != null && ramUse >= 90) bottleneck = "RAM sob alta carga · observado";
-  else if (gpu != null && gpu >= 90) bottleneck = "GPU sob alta carga · observado";
-  else if (vcn != null && vcn >= 90) bottleneck = "VCN sob alta carga · observado";
+  else if (pressure) bottleneck = "Carga alta · " + pressure;
   else if (queued.length) bottleneck = "Tarefas aguardando admissão";
   document.body.dataset.load = load;
   byId("station-load").textContent = labels[load];
@@ -505,7 +513,7 @@ function renderInstruments(status, active, queued, stale) {
   const bay = document.querySelector(".bay");
   bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
   renderFlow(active, queued, stale);
-  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked);
+  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure);
 }
 
 async function refreshHardware() {
