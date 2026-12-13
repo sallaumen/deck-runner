@@ -84,6 +84,22 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-finished").innerText(), String(queue.finished.at(-1)));
     const job = base.jobs.find(j => j.state === "running");
     const now = Date.now()/1000;
+    for (const [command,output,expected] of [
+      [['python3','-m','unittest'],'Ran 3 tests in 0.31s\r\n\r\nOK','unittest · 3 testes em 0.31s · OK'],
+      [['node','--test'],'# tests 5\n# suites 1\n# pass 4\n# fail 1','Node · testes 5 · suítes 1 · aprovações 4 · falhas 1'],
+      [['npm','test'],'# tests 5\n# suites 1',''],
+      [['node','script.js'],'Ran 1 test in 1s\n\nOK',''],
+    ]) {
+      shown={...shown,jobs:[{...job,state:'passed',finished:now,meta:{...job.meta,command}}]};
+      await observe();
+      await page.route('**/logs/*',r=>r.fulfill({body:output}));
+      await page.locator('#trend a').first().click();
+      await page.locator('#dialog-log').waitFor();
+      assert.equal(await page.locator('#suite-summary').isVisible(),!!expected);
+      if(expected) assert.equal(await page.locator('#suite-summary').innerText(),expected);
+      await page.keyboard.press('Escape');
+      await page.unroute('**/logs/*');
+    }
     const longNames=['observatorio-de-qualidade','laboratorio-de-integracao','atlas'];
     shown={...shown,jobs:longNames.map((project,i)=>({...job,id:String(i),meta:{...job.meta,project}}))};
     await observe();
