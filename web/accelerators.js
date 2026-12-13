@@ -46,7 +46,8 @@ for(const key of ['active','recent']){$('tab-'+key).addEventListener('click',()=
 $('active').addEventListener('click',selectReceipt);$('recent').addEventListener('click',selectReceipt);
 function selectReceipt(event){const button=event.target.closest('.receipt-link');if(!button)return;selectedReceipt=button.dataset.receipt===selectedReceipt?null:button.dataset.receipt;renderDetail();if(selectedReceipt)$('receipt-detail').scrollIntoView({block:'nearest'});}
 $('close-detail').addEventListener('click',()=>{const id=selectedReceipt;selectedReceipt=null;renderDetail();[...document.querySelectorAll('.receipt-link')].find(b=>b.dataset.receipt===id)?.focus();});
-function render(data,hardware){meter('cpu',hardware.cpu_percent);meter('gpu',hardware.gpu_percent);meter('vcn',hardware.vcn_percent);const runner=hardware.runner; $('queue').textContent=runner?`${runner.running} executando · ${runner.queued} aguardando`:'Fila indisponível';$('gpu-extra').textContent=[Number.isFinite(hardware.gpu_temperature_c)?`${hardware.gpu_temperature_c} °C`:null,Number.isFinite(hardware.gpu_clock_mhz)?`${hardware.gpu_clock_mhz} MHz`:null,Number.isFinite(hardware.amd_slow_ppt_w)?`${hardware.amd_slow_ppt_w} W PPT`:null].filter(Boolean).join(' · ')||'Sensores indisponíveis';latest=data;$('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
+function renderSensors(hardware){meter('cpu',hardware.cpu_percent);meter('gpu',hardware.gpu_percent);meter('vcn',hardware.vcn_percent);const runner=hardware.runner; $('queue').textContent=runner?`${runner.running} executando · ${runner.queued} aguardando`:'Fila indisponível';$('gpu-extra').textContent=[Number.isFinite(hardware.gpu_temperature_c)?`${hardware.gpu_temperature_c} °C`:null,Number.isFinite(hardware.gpu_clock_mhz)?`${hardware.gpu_clock_mhz} MHz`:null,Number.isFinite(hardware.amd_slow_ppt_w)?`${hardware.amd_slow_ppt_w} W PPT`:null].filter(Boolean).join(' · ')||'Sensores indisponíveis';}
+function render(data){latest=data;$('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
 // Peak and mean share an absolute scale. Unknown intervals stay invisible.
 function renderHistory(data){
   const target=$('hardware-history');target.replaceChildren();
@@ -68,8 +69,58 @@ function renderHistory(data){
     card.append(title,elt('p',known.length?`Pico observado: ${Math.max(...known)}${unit}`:'Nenhuma leitura disponível','muted'),chart,elt('p','Média (forte) · Pico (suave)','hint'));target.append(card);
   }
 }
-let updating=false,pending=false;async function update(){if(updating){pending=true;return;}updating=true;try{const [a,t]=await Promise.all([fetch('/api/accelerators?hours='+$('hours').value,{cache:'no-store'}),fetch('/api/telemetry',{cache:'no-store'})]);if(!a.ok||!t.ok)throw Error('telemetria indisponível');const data=await a.json(),hardware=await t.json();render(data,{...data.hardware,...hardware});try{const h=await fetch('/api/hardware-history?hours='+$('hardware-hours').value,{cache:'no-store'});if(h.ok)renderHistory(await h.json());else $('sample-total').textContent='Indisponível';}catch(e){$('sample-total').textContent='Indisponível';}$('connection').textContent='Ao vivo · '+new Date(data.observed_at*1000).toLocaleTimeString('pt-BR');$('connection').dataset.ok='true';}catch(e){$('connection').textContent='Sem conexão · última leitura pode estar desatualizada';$('connection').dataset.ok='false';}finally{updating=false;if(pending){pending=false;update();}}}
-$('hours').addEventListener('change',update);$('hardware-hours').addEventListener('change',update);update();setInterval(update,4000);
+async function read(path) {
+  const res = await fetch('/api/' + path, {cache:'no-store', signal:AbortSignal.timeout(6000)});
+  if (!res.ok) throw Error();
+  return res.json();
+}
+
+let updating=false, pending=false;
+async function update() {
+  if (document.hidden) return;
+  if (updating) { pending=true; return; }
+  updating=true;
+  const hours=$('hours').value, windowHours=$('hardware-hours').value;
+  try {
+    const [jobs, sensors, history] = await Promise.allSettled([
+      read('accelerators?hours='+hours), read('telemetry'), read('hardware-history?hours='+windowHours)
+    ]);
+    if (document.hidden || hours!==$('hours').value || windowHours!==$('hardware-hours').value) return;
+    if (history.value) renderHistory(history.value);
+    else {
+      $('sample-total').textContent='Indisponível';
+      $('hardware-history').replaceChildren();
+    }
+    const data=jobs.value;
+    renderSensors({...data?.hardware,...sensors.value});
+    if (data) render(data);
+    $('connection').textContent=!data ? 'Recibos sem atualização' :
+      !sensors.value ? 'Sem telemetria · recibos atualizados' :
+      'Ao vivo · '+new Date(data.observed_at*1000).toLocaleTimeString('pt-BR');
+    $('connection').dataset.ok=String(!!data && !!sensors.value);
+  } finally {
+    updating=false;
+    if (pending) { pending=false; update(); }
+  }
+}
+$('hours').addEventListener('change',()=>{
+  $('engines').replaceChildren();
+  $('recent').replaceChildren();
+  $('recent-count').textContent='—';
+  if (latest) latest.recent=[];
+  selectedReceipt=null;
+  renderDetail();
+  $('connection').textContent='Consultando recibos…';
+  update();
+});
+$('hardware-hours').addEventListener('change',()=>{
+  $('hardware-history').replaceChildren();
+  $('sample-total').textContent='Consultando…';
+  update();
+});
+document.addEventListener('visibilitychange',update);
+update();
+setInterval(update,4000);
 
 const stationLink = document.querySelector('.nav-link');
 const params = new URLSearchParams(location.search);

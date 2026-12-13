@@ -547,7 +547,14 @@ function updateHeadline(active, queued) {
   const context = byId("run-context");
   byId("summary").querySelector(".runner-emblem").hidden = !busy;
   if (busy) {
-    summary.textContent = names.slice(0, 2).join(" / ");
+    summary.replaceChildren();
+    for (const name of names.slice(0, 2)) {
+      const label = document.createElement("span");
+      label.textContent = name;
+      label.style.boxShadow = "inset 0 -2px " + (projectColors.get(name) || "var(--mint)");
+      if (summary.firstChild) summary.append(" / ");
+      summary.append(label);
+    }
     summary.title = names.join(", ");
     extra.hidden = names.length <= 2;
     if (!extra.hidden) {

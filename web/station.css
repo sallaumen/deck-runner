@@ -1810,6 +1810,12 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 .display .headline #summary{font-family:"Chakra Petch",var(--sans);font-weight:600;font-size:clamp(23px,2.9vw,39px);letter-spacing:.025em;line-height:1.1;width:51%;max-width:51%;text-shadow:0 1px 2px #090f12}
 .display .notice-slot,.display .bay-caption{width:51%;max-width:51%}
 .display .headline #summary-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}
+#summary #summary-name:has(span) { display:flex; align-items:center; gap:.22em; }
+#summary-name span {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#summary-name:has(span+span) span { min-width:0; }
 .display .headline #summary-more{font-family:var(--sans);font-size:14px}
 .display .bay-runner{display:none}
 .pet-console{display:none}
