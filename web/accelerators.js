@@ -39,7 +39,19 @@ function renderDetail(){
   $('detail-title').textContent=workload(r)+' · '+(names[r.engine]||r.engine);
   const now=latest.observed_at,phases=[['Envio',phaseDuration(r.created,r.waiting_at,now,r.state==='uploading')],['Espera',phaseDuration(r.waiting_at,r.started??r.finished,now,r.state==='waiting')],['Execução',phaseDuration(r.started,r.returning_at??r.finished,now,r.state==='running')],['Retorno',phaseDuration(r.returning_at,r.finished,now,r.state==='returning')]];
   const target=$('detail-phases');target.replaceChildren();
-  for(const [title,value] of phases){const item=elt('div');item.append(elt('small',title),elt('b',sec(value)));target.append(item);}
+  const longest = Math.max(...phases.map(([,value]) => value ?? 0));
+  for (const [title,value] of phases) {
+    const item = elt('div');
+    item.append(elt('small',title),elt('b',sec(value)));
+    if (value !== null && longest > 0) {
+      const bar = elt('progress');
+      bar.setAttribute('aria-hidden','true');
+      bar.max = longest;
+      bar.value = value;
+      item.append(bar);
+    }
+    target.append(item);
+  }
   $('detail-info').textContent=`${activeState(r)} · ${bytes(r.input_bytes)} enviados${Number.isFinite(r.output_bytes)?' · '+bytes(r.output_bytes)+' retornados':''}`;
 }
 for(const key of ['active','recent']){$('tab-'+key).addEventListener('click',()=>chooseTab(key,true));$('tab-'+key).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'active':e.key==='End'?'recent':key==='active'?'recent':'active';chooseTab(next,true);$('tab-'+next).focus();}});}
@@ -52,7 +64,7 @@ function render(data){latest=data;$('active-count').textContent=data.active.leng
 function renderHistory(data){
   const target=$('hardware-history');target.replaceChildren();
   $('sample-total').textContent=`${data.sample_counts.reduce((a,b)=>a+b,0)} amostras`;
-  for(const [key,label,unit,color] of [['cpu_percent','CPU','%','cpu'],['gpu_percent','GPU Vulkan','%','gpu'],['vcn_percent','Motor VCN','%','vcn'],['queued','Fila aguardando',' jobs','queue']]){
+  for(const [key,label,unit,color] of [['cpu_percent','CPU','%','cpu'],['gpu_percent','GPU Vulkan','%','gpu'],['vcn_percent','Motor VCN','%','vcn'],['queued','Fila aguardando','','queue']]){
     const series=data.series[key];const known=series.peak.filter(Number.isFinite);const ceiling=unit==='%'?100:Math.max(1,...known);
     const card=elt('article'),title=elt('h2',label),chart=elt('div',undefined,`history hardware-chart ${color}`);
     chart.setAttribute('role','img');chart.setAttribute('aria-label',`${label}, média e pico por intervalo`);
@@ -89,7 +101,8 @@ async function update() {
     if (history.value) renderHistory(history.value);
     else {
       $('sample-total').textContent='Indisponível';
-      $('hardware-history').replaceChildren();
+      $('hardware-history').replaceChildren(elt('p',
+        'Sem histórico de sensores. A estação vai tentar novamente.', 'history-unavailable'));
     }
     const data=jobs.value;
     renderSensors({...data?.hardware,...sensors.value});

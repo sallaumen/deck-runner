@@ -51,12 +51,47 @@
       ? Math.max(2, 2 * Math.ceil((round * factor) / 2))
       : round * factor;
   }
+  const inspect = byId("inspect-activity");
+  const dialog = byId("interval-dialog");
+  const previous = byId("interval-prev"), next = byId("interval-next");
+  function inspectBucket(index, {start, bucket_seconds}, rows) {
+    // Keep the selected window stable when the live graph advances.
+    const last = rows[0].requests.length - 1;
+    function show(i) {
+      if (i < 0 || i > last) return;
+      index = i;
+      const a = start + index * bucket_seconds;
+      const date = new Date(a * 1000).toLocaleDateString("pt-BR", {day:"2-digit", month:"2-digit"});
+      byId("interval-range").textContent = date + " · " + hour(a) + " – " + hour(a + bucket_seconds);
+      previous.setAttribute("aria-disabled", String(!index));
+      next.setAttribute("aria-disabled", String(index === last));
+      byId("interval-rows").innerHTML = rows.map(row =>
+        `<tr><th scope="row">${esc(row.name)}</th><td>${number.format(row.requests[index])}</td><td>${esc(elapsed(row.seconds[index]))}</td></tr>`
+      ).join("");
+    }
+    previous.onclick = () => show(index - 1);
+    next.onclick = () => show(index + 1);
+    show(index);
+    dialog.showModal();
+    byId("interval-list").scrollTop = 0;
+  }
+  byId("interval-back").onclick = () => dialog.close();
+  dialog.addEventListener("close", () => inspect.focus({preventScroll:true}));
+
   function plotCombined(target, rows) {
+    target.onclick = null;
     if (!rows.length || !rows.some(row => row.requests.some(Boolean) || row.seconds.some(Boolean))) {
+      inspect.disabled = true;
       target.innerHTML = '<p class="activity-empty">Nenhuma atividade neste período.</p>';
       return;
     }
     const count=rows[0].requests.length, left=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.requests)),true), right=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.seconds.map(v=>v/60))),false);
+    inspect.disabled = target.hidden;
+    inspect.onclick = () => inspectBucket(count - 1, sample, rows);
+    target.onclick = event => {
+      const index = event.target.dataset.bucket;
+      if (index !== undefined) inspectBucket(Number(index), sample, rows);
+    };
     const x=i=>((i+.5)*480)/count, y=(v,max)=>67-v/max*62;
     const traces=[],hits=[];
     for(const r of rows)for(const [key,divisor,scale,dashed] of [['requests',1,left,false],['seconds',60,right,true]]){
@@ -64,7 +99,7 @@
       const points=r[key].map((v,i)=>x(i).toFixed(1)+','+y(v/divisor,scale).toFixed(2)).join(' ');
       traces.push(`<polyline points="${points}" fill="none" stroke="${color(r)}" stroke-width="${dashed?1.6:2.1}" ${dashed?'stroke-dasharray="4 3" opacity=".8"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
     }
-    for(let i=0;i<count;i++){const a=sample.start+i*sample.bucket_seconds;const label=[hour(a)+'–'+hour(a+sample.bucket_seconds),...rows.map(r=>r.name+' · '+r.requests[i]+' envios · '+elapsed(r.seconds[i]))].join('\n');hits.push(`<rect x="${i*480/count}" y="0" width="${480/count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`);}
+    for(let i=0;i<count;i++){const a=sample.start+i*sample.bucket_seconds;const label=[hour(a)+'–'+hour(a+sample.bucket_seconds),...rows.map(r=>r.name+' · '+r.requests[i]+' envios · '+elapsed(r.seconds[i]))].join('\n');hits.push(`<rect data-bucket="${i}" x="${i*480/count}" y="0" width="${480/count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`);}
     target.innerHTML=`<div class="activity-y"><span title="${number.format(left)}">${tick(left)}</span><span title="${number.format(left/2)}">${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span title="${number.format(right)} min">${tick(right)}m</span><span title="${number.format(right/2)} min">${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
   }
   const shortDisplay = matchMedia(
@@ -81,6 +116,9 @@
     flowToggle.textContent = enabled ? "Ritmo" : "Fluxo";
     flowToggle.setAttribute("aria-label", enabled ? "Mostrar ritmo por projeto" : "Mostrar fluxo global da estação");
     byId("requests-title").textContent = enabled ? "Fluxo da estação" : "Ritmo por projeto";
+    inspect.disabled = enabled || !plot.querySelector("svg");
+    if (enabled) inspect.removeAttribute("aria-label");
+    else inspect.setAttribute("aria-label", "Consultar intervalos por projeto");
     plot.hidden = enabled;
     for (const el of document.querySelectorAll(".combined-figure .chart-key, .combined-figure .activity-unit")) el.hidden = enabled;
     (enabled ? plot.parentElement : document.querySelector(".command-deck")).append(flow);
@@ -181,6 +219,7 @@
   }
   period.onchange = () => {
     sample = null;
+    inspect.disabled = true;
     updateDurableFlow(null);
     byId("legend-pages").hidden = true;
     pages.delete("activity-totals");

@@ -44,7 +44,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
     await page.locator('#weekly-open').waitFor();
     await page.waitForFunction(()=>!document.getElementById('weekly-open').disabled);
-    await page.getByRole('button',{name:'Consultar atividade das últimas 12 semanas'}).click();
+    await page.locator('.weekly-cell').first().tap();
     const comparison = page.locator('#weekly-comparison');
     assert.deepEqual(await comparison.locator('b').allTextContents(),['14 envios','4 envios']);
     assert.match(await comparison.innerText(),/\+10 .*2 de 7 dias ativos .*pico de 9/);
@@ -66,6 +66,22 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#weekly-dialog').isVisible(),false);
 
+    const inspect = page.locator("#inspect-activity");
+    await page.locator('#request-plot [data-bucket="0"]').tap();
+    assert.equal(await page.locator('#interval-prev').getAttribute('aria-disabled'), 'true');
+    const readings = page.locator('#interval-rows tr');
+    const counts = i => Object.fromEntries(activity.projects.map(r=>[r.name, r.requests[i]]));
+    const visibleCounts = () => readings.evaluateAll(rows =>
+      Object.fromEntries(rows.map(r=>[r.cells[0].textContent, Number(r.cells[1].textContent)])));
+    assert.deepEqual(await visibleCounts(), counts(0));
+    await page.locator('#interval-next').tap();
+    assert.deepEqual(await visibleCounts(), counts(1));
+    await page.keyboard.press('Escape');
+    await inspect.press('Enter');
+    assert.deepEqual(await visibleCounts(), counts(23));
+    assert.equal(await page.locator('#interval-next').getAttribute('aria-disabled'), 'true');
+    await page.locator('#interval-back').tap();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'inspect-activity');
     assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");

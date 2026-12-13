@@ -296,7 +296,7 @@
             aria-label="Páginas de totais por projeto"
           ></div>
         </div>
-        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><strong id="requests-title">Ritmo por projeto</strong><span class="chart-key"><i></i> Envios <i class="dashed"></i> Minutos</span><span class="activity-unit"></span><button type="button" id="flow-toggle" aria-pressed="false" aria-controls="flow-console request-plot" title="Alternar entre ritmo por projeto e fluxo global">Fluxo</button></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
+        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><button type="button" id="inspect-activity" aria-haspopup="dialog" aria-label="Consultar intervalos por projeto" disabled><strong id="requests-title">Ritmo por projeto</strong></button><span class="chart-key"><i></i> Envios <i class="dashed"></i> Minutos</span><span class="activity-unit"></span><button type="button" id="flow-toggle" aria-pressed="false" aria-controls="flow-console request-plot" title="Alternar entre ritmo por projeto e fluxo global">Fluxo</button></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
         <div class="activity-notice">
           <p id="activity-status" role="status">Carregando atividade…</p>
         </div>
@@ -335,6 +335,21 @@
         <button id="restore-icon">Usar ícone padrão</button>
         <button id="appearance-back">Voltar</button>
       </div>
+    </dialog>
+    <dialog id="interval-dialog" aria-labelledby="interval-title">
+      <h2 id="interval-title">Ritmo por projeto</h2>
+      <div class="interval-controls">
+        <button id="interval-prev" aria-label="Intervalo anterior">‹</button>
+        <strong id="interval-range" aria-live="polite"></strong>
+        <button id="interval-next" aria-label="Próximo intervalo">›</button>
+      </div>
+      <div id="interval-list" tabindex="0" data-scroll aria-label="Atividade neste intervalo">
+        <table>
+          <thead><tr><th>Projeto</th><th>Envios</th><th>Tempo em execução</th></tr></thead>
+          <tbody id="interval-rows"></tbody>
+        </table>
+      </div>
+      <button id="interval-back">Voltar</button>
     </dialog>
     <dialog id="weekly-dialog" aria-labelledby="weekly-title">
       <div class="weekly-heading">
@@ -501,6 +516,7 @@
       ></pre>
       <p id="dialog-message" role="status"></p>
       <div class="dialog-actions">
+        <button id="log-start" hidden>Ir ao início</button>
         <button id="log-end" hidden>Ir ao fim</button>
         <button id="dialog-back">Voltar</button>
         <button id="confirm-leave" hidden>Fechar painel</button>

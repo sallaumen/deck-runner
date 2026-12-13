@@ -60,4 +60,16 @@ da instância. Limpar o nome mostra o nome do símbolo escolhido. **Usar ícone 
 volta à configuração do executor ou, na ausência dela, ao ícone automático.
 Os símbolos de Steam Deck, Windows e Mac identificam a estação localmente. A conexão e a fila permanecem as mesmas.
 
-Nos pacotes compactos, o ícone ocupa 12 pixels ao lado da sigla da tarefa em execução ou da posição na fila. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.
+Na tela do Deck, os pacotes compactos usam 12 pixels para o ícone ao lado da sigla da tarefa ou da posição na fila. Nos controles, o trilho estreito mostra só o símbolo do projeto. A doca vazia tem uma ilustração estática e só aparece quando o executor está disponível e sem tarefas. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.
+
+## Consultas no painel
+
+Toque no gráfico para abrir os envios e o tempo por projeto no intervalo tocado.
+Com o direcional, selecione **Ritmo por projeto** para começar pelo intervalo mais
+recente. A consulta mantém a janela e o filtro da abertura enquanto o painel se
+atualiza. Os horários são locais. A fita semanal inteira abre a comparação em UTC.
+
+Em logs longos, **Ir ao início** permite revisar as linhas disponíveis. Se chegar
+outra saída enquanto você lê, **Ver nova saída** leva ao lote mais recente.
+Nos detalhes de aceleração, as réguas comparam a duração de cada etapa à mais
+longa daquele recibo. Etapas sem medição ficam sem régua.

@@ -722,6 +722,19 @@ const machines = {
 function glyph(path) {
   return '<svg aria-hidden="true" viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg>';
 }
+const gaugeIcons = {
+  cpu: "M2 2h8v8H2z M4 4v4h4V4z M0 3h2v2H0z M0 7h2v2H0z M10 3h2v2h-2z M10 7h2v2h-2z M3 0h2v2H3z M7 0h2v2H7z M3 10h2v2H3z M7 10h2v2H7z",
+  gpu: "M0 2h12v7H9v2H3V9H0z M2 4v3h3V4z M7 4v3h3V4z",
+  ram: "M0 2h12v7h-2v2H7V9H5v2H2V9H0z M2 4v3h1V4z M5 4v3h2V4z M9 4v3h1V4z",
+  disk: "M2 1h8v2h1v8H1V3h1z M3 6v2h6V6z",
+  vcn: "M1 2h7v3h2V4h2v5h-2V8H8v2H1z",
+  thermal: "M4 0h4v7h1v4H8v1H4v-1H3V7h1z M5 1v4h2V1z",
+  battery: "M0 2h10v2h2v4h-2v2H0z M2 4v4h6V4z"
+};
+for (const [id, path] of Object.entries(gaugeIcons)) {
+  const reading = byId(id + "-value") || byId(id);
+  reading.previousElementSibling.insertAdjacentHTML("afterbegin", glyph(path));
+}
 const machine = byId("station-machine");
 function identify(name, type) {
   machine.value = Object.hasOwn(machines,type) ? type : "deck";
@@ -1317,7 +1330,7 @@ function render() {
   };
   const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
   const idleScene=trulyIdle&&!filter.value&&workView==='running' ?
-    '<div class="idle-dock"><div class="idle-platform" aria-hidden="true"><span class="idle-emblem"></span><i class="idle-contact"></i><i class="idle-lamp"></i></div><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
+    '<div class="idle-dock"><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
   writeRows(
     workView,
     activeRows.map(task).join("") || idleScene ||
@@ -1663,7 +1676,9 @@ setInterval(() => {
 // Daily receipt counts are global and come from the durable executor ledger.
 let weeklyRead = 0, weeklyPending = false;
 const weeklyOpen = byId('weekly-open'), weeklyDialog = byId('weekly-dialog');
-weeklyOpen.addEventListener('click', () => weeklyDialog.showModal());
+weeklyOpen.parentElement.addEventListener('click', () => {
+  if (!weeklyOpen.disabled) weeklyDialog.showModal();
+});
 byId('weekly-back').addEventListener('click', () => weeklyDialog.close());
 weeklyDialog.addEventListener('close', () => weeklyOpen.focus({preventScroll:true}));
 const sumDays = values => values.reduce((sum, count) => sum + (count ?? 0), 0);
