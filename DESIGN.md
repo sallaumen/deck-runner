@@ -51,3 +51,11 @@ A fita de 12 semanas abre o detalhamento de cada período pelo toque ou controle
 A central de aceleradores mantém os mesmos tipos e chapas industriais da estação, com a cor de cada motor reservada para leitura e atividade real. A navegação retorna à estação na mesma origem.
 
 A luz de pressão usa a maior utilização física conhecida entre CPU, GPU, VCN e RAM, separada das vagas e pacotes. Um dispositivo ocupado sem testes tem aviso de carga, não pacotes fictícios; o bloqueio de disco tem luz crítica.
+
+## Identidade local
+
+Toque no nome do executor no rodapé para escolher um nome local e os ícones
+dos projetos. A preferência fica neste navegador, separada pelo identificador
+da instância. Limpar o nome restaura o rótulo original. **Usar ícone padrão**
+volta à configuração do executor ou, na ausência dela, ao ícone automático.
+O nome é um apelido visual. A conexão e a fila permanecem as mesmas.

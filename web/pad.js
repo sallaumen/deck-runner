@@ -15,7 +15,7 @@ function connectPad(backAction) {
     const root = document.querySelector("dialog[open]") || document;
     const candidates = [
       ...root.querySelectorAll(
-        'button:enabled, a[href], select:enabled, summary, [tabindex="0"]',
+        'button:enabled, a[href], input:enabled, select:enabled, summary, [tabindex="0"]',
       ),
     ].filter((el) => el.getClientRects().length && !el.closest("[hidden]"));
     const rect = (el) => el.getBoundingClientRect();
@@ -51,6 +51,7 @@ function connectPad(backAction) {
       e.preventDefault();
       if (!e.repeat) backAction();
     } else if (
+      !(e.target instanceof HTMLInputElement) &&
       e.key.startsWith("Arrow") &&
       !(
         e.target instanceof HTMLSelectElement &&
@@ -110,10 +111,10 @@ function connectPad(backAction) {
       if (input === "back") backAction();
       else if (input === "accept") {
         const active = document.activeElement;
-        if (active instanceof HTMLSelectElement) {
+        if (active instanceof HTMLSelectElement && active.length) {
           active.selectedIndex = (active.selectedIndex + 1) % active.length;
           active.dispatchEvent(new Event("change"));
-        } else if (active.matches("button, a, summary")) active.click();
+        } else if (active.matches("button, a, input, summary")) active.click();
       } else move(input);
       repeatAt = time + (input === held ? 160 : 400);
     }

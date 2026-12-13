@@ -697,13 +697,84 @@ const projectGlyphs={
   layers:'<path d="m12 3 10 6-10 6L2 9l10-6Zm-9 11 9 5 9-5m-18 4 9 5 9-5"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'
 };
+const appearanceButton = byId("appearance-open");
+const appearanceDialog = byId("appearance-dialog");
+const choice = byId("appearance-project");
+const alias = byId("station-alias");
+const iconGrid = byId("icon-grid");
+const iconLabels = {robot:"Robô", dice:"Dado", audio:"Áudio", cargo:"Carga", music:"Música",
+  hive:"Colmeia", terminal:"Terminal", orbit:"Órbita", layers:"Camadas", grid:"Grade"};
+let appearanceKey, localIcons = new Map();
+
+function loadAppearance() {
+  const key = "deck-runner:appearance:" + data.instance;
+  if (appearanceKey === key) return;
+  if (appearanceDialog.open) appearanceDialog.close();
+  appearanceKey = key;
+  localIcons = new Map();
+  let name = "";
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (typeof saved?.name === "string") name = saved.name.slice(0,24);
+    for (const [project, icon] of Object.entries(saved?.icons || {}))
+      if (typeof icon === "string" && Object.hasOwn(projectGlyphs, icon)) localIcons.set(project, icon);
+  } catch { /* Storage is optional on the dedicated display. */ }
+  appearanceButton.textContent = name || "Steam Deck";
+  appearanceButton.disabled = !data.instance;
+}
+
+function markIcon() {
+  const icon = projectIcon(choice.value);
+  for (const button of iconGrid.children) {
+    button.disabled = !choice.value;
+    button.setAttribute("aria-pressed", String(button.value === icon));
+  }
+  byId("restore-icon").disabled = !localIcons.has(choice.value);
+}
+appearanceButton.onclick = () => {
+  choice.replaceChildren(...data.projects.map(p => new Option(p.name, p.name)));
+  if (byId("filter").value) choice.value = byId("filter").value;
+  alias.value = appearanceButton.textContent === "Steam Deck" ? "" : appearanceButton.textContent;
+  byId("appearance-note").textContent = "Só neste navegador e neste executor.";
+  if (!iconGrid.childElementCount) {
+    for (const [icon,label] of Object.entries(iconLabels)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = icon;
+      button.innerHTML = projectEmblem("", icon) + label;
+      button.onclick = () => { localIcons.set(choice.value, icon); saveAppearance(); };
+      iconGrid.append(button);
+    }
+  }
+  markIcon();
+  appearanceDialog.showModal();
+  choice.focus();
+};
+function saveAppearance(event) {
+  if (appearanceKey !== "deck-runner:appearance:" + data.instance) return;
+  const name = alias.value.trim();
+  appearanceButton.textContent = name || "Steam Deck";
+  try {
+    localStorage.setItem(appearanceKey, JSON.stringify({name, icons:Object.fromEntries(localIcons)}));
+    byId("appearance-note").textContent = "Salvo neste navegador para este executor.";
+  } catch {
+    byId("appearance-note").textContent = "Armazenamento indisponível. Vale até recarregar.";
+  }
+  markIcon();
+  if (event?.target !== alias) render();
+}
+choice.onchange = markIcon;
+alias.oninput = saveAppearance;
+byId("restore-icon").onclick = () => { localIcons.delete(choice.value); saveAppearance(); };
+byId("appearance-back").onclick = () => appearanceDialog.close();
+
 function projectIcon(name){
+  if(localIcons.has(name))return localIcons.get(name);
   const configured=data.appearance?.[name]?.icon,keys=Object.keys(projectGlyphs);
   let hash=0;for(const char of name)hash=(Math.imul(hash,31)+char.codePointAt(0))>>>0;
   return Object.hasOwn(projectGlyphs,configured)?configured:keys[hash%keys.length];
 }
-function projectEmblem(name){
-  const icon=projectIcon(name);
+function projectEmblem(name, icon=projectIcon(name)){
   return '<span class="project-art-shell" aria-hidden="true"><span class="project-emblem" data-icon="'+icon+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">'+projectGlyphs[icon]+'</svg></span></span>';
 }
 // Derive a readable category from the submitted argv, never from a
@@ -922,6 +993,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
 byId('clear-project').addEventListener('click',()=>{const filter=byId('filter');filter.value='';filter.dispatchEvent(new Event('change'));document.querySelector('[data-view="'+workView+'"]').focus();});
 byId('projects').addEventListener('click',event=>{const button=event.target.closest('[data-project-select]');if(!button)return;const filter=byId('filter');filter.value=filter.value===button.dataset.projectSelect?'':button.dataset.projectSelect;filter.dispatchEvent(new Event('change'));});
 function render() {
+  loadAppearance();
   const active = data.jobs
     .filter((j) => j.state === "running")
     .sort((a, b) => a.started - b.started);

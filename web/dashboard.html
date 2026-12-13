@@ -286,7 +286,7 @@
     </main>
     <footer>
       <span class="fx-footer"
-        >Steam Deck
+        ><button disabled id="appearance-open" aria-haspopup="dialog" title="Personalizar nome e ícones">Steam Deck</button>
         <button id="fx-settings" aria-haspopup="dialog">Efeitos</button></span
       >
       <span id="pad-help" hidden
@@ -294,6 +294,19 @@
       >
       <time id="updated"></time>
     </footer>
+    <dialog id="appearance-dialog" aria-labelledby="appearance-title">
+      <h2 id="appearance-title">Identidade da estação</h2>
+      <label for="station-alias">Nome local do executor</label>
+      <input id="station-alias" maxlength="24" placeholder="Steam Deck" autocomplete="off">
+      <label for="appearance-project">Ícone do projeto</label>
+      <select id="appearance-project"></select>
+      <div id="icon-grid" role="group" aria-label="Ícones"></div>
+      <p id="appearance-note" role="status"></p>
+      <div class="dialog-actions">
+        <button id="restore-icon">Usar ícone padrão</button>
+        <button id="appearance-back">Voltar</button>
+      </div>
+    </dialog>
     <dialog id="weekly-dialog" aria-labelledby="weekly-title">
       <h2 id="weekly-title">Atividade da estação · 12 semanas</h2>
       <p id="weekly-description"></p>
