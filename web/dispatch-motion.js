@@ -39,11 +39,13 @@
   }
   function stop(){
     for(const ghost of document.querySelectorAll(".dispatch-ghost")){
-      ghost.getAnimations().forEach(a=>a.cancel());ghost.remove();
+      ghost.getAnimations({subtree:true}).forEach(a=>a.cancel());ghost.remove();
     }
     for (const rail of document.querySelectorAll(".task-rail"))
       for (const animation of rail.getAnimations({subtree:true}))
         if (animation.id === "dispatch-index") animation.cancel();
+    // WebKit can defer cancel events until the next frame. Release the lane now.
+    for (const part of document.querySelectorAll(".task-rail .feed-gear, .task-rail .queue-chain")) part.remove();
     for (const node of document.querySelectorAll("#pet-console .pet-speech, #pet-console .pet-portrait"))
       for (const animation of node.getAnimations())
         if (["pet-speech", "pet-gesture"].includes(animation.id)) animation.cancel();
@@ -57,6 +59,7 @@
     const moving = document.getElementById("dispatch-effects");
     if(!moving)return;
     const remaining = Math.max(0, 3 - moving.childElementCount);
+    let stamped = false;
     for(const [index,move] of scene.moves.slice(0, remaining).entries()){
       const selector=move.kind==="admit"?"#running-packs [data-package]":"#trend [data-result-id]";
       const target=[...document.querySelectorAll(selector)].find(e=>(e.dataset.package||e.dataset.resultId)===move.id);
@@ -70,21 +73,49 @@
       Object.assign(ghost.style,{left:a.left+"px",top:a.top+"px",width:a.width+"px",height:a.height+"px"});
       moving.append(ghost);
       const admit = move.kind === "admit";
-      const delay = index * 85, duration = admit ? 720 : 950;
+      // A simultaneous batch has room for only one enlarged seal.
+      const stamp = !admit && !stamped && document.body.dataset.pixelArt === 'ready';
+      const delay = index * 85, duration = admit ? 720 : stamp ? 1420 : 950;
+      if (admit) {
+        const clamp = document.createElement('i');
+        clamp.className = 'receiving-clamp';
+        ghost.append(clamp);
+        clamp.animate([{transform:'scaleX(1.45)'},{transform:'none',offset:.16},
+          {transform:'none',offset:.84},{transform:'scaleX(1.45)'}],{duration,delay,fill:'both',id:'dispatch-grip'});
+      } else if (stamp) {
+        stamped = true;
+        const plate = document.createElement('i'), seal = document.createElement('b');
+        plate.className = 'result-plate';
+        plate.append(seal);
+        ghost.append(plate);
+        plate.animate([{transform:'scale(.2)',opacity:0},{transform:'none',opacity:1,offset:.24},
+          {transform:'none',opacity:1,offset:.7},{transform:'scale(.2)',opacity:0}],
+          {duration,delay,fill:'both',id:'dispatch-plate'});
+        seal.animate([{transform:'translateY(-14px) scale(1.6)',opacity:0},
+          {transform:'translateY(2px) scale(.94)',opacity:1,offset:.7},{transform:'none',opacity:1}],
+          {duration:210,delay:delay+390,fill:'both',id:'dispatch-seal'});
+      }
       // Lift clear of the rollers, traverse, then lower onto the receiving bed.
       const lift = Math.round(a.height * .22);
       const at = (x,y) => 'translate('+x+'px,'+y+'px)';
+      // Hold the enlarged result above the lane divider, clear of live row timers.
+      const press = stamp && at(document.getElementById('running-packs').getBoundingClientRect().right-a.left-a.width/2, -a.height*.42);
       const curve = admit ? [
         {transform:"none"},
         {transform:at(0,-lift),offset:.16,easing:"ease-in-out"},
         {transform:at(dx,dy-lift),offset:.84},
         {transform:at(dx,dy)}
+      ] : stamp ? [
+        {transform:"none",opacity:1,easing:"ease-out"},
+        {transform:press,opacity:1,offset:.28},
+        {transform:press,opacity:1,offset:.66,easing:"ease-in"},
+        {transform:at(dx,dy)+" scale(.18)",opacity:0}
       ] : [
         {transform:"none",opacity:1},
         {transform:at(dx*.48,dy*.32-12)+" scale(.9)",opacity:1,offset:.42},
         {transform:at(dx,dy)+" scale(.18)",opacity:.05}
       ];
-      const animation=ghost.animate(curve,{id:"dispatch-flight",duration,delay,easing:admit?"linear":"cubic-bezier(.25,.7,.22,1)",fill:"both"});
+      const animation=ghost.animate(curve,{id:"dispatch-flight",duration,delay,easing:admit||stamp?"linear":"cubic-bezier(.25,.7,.22,1)",fill:"both"});
       animation.finished.then(()=>ghost.remove(),()=>ghost.remove());
       target.dataset.dispatchTouched="true";
       const settle=target.animate(admit?
