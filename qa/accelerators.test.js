@@ -59,6 +59,15 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     }
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.route('**/api/telemetry', route=>route.abort());
+    await page.route('**/api/hardware-history?*', route=>route.abort());
+    summary.recent=[];
+    await page.locator('#hardware-hours').selectOption('24');
+    await page.locator('#hours').selectOption('168');
+    await page.waitForFunction(()=>document.getElementById('recent-count').textContent==='0',null,{timeout:2500});
+    assert.equal(await page.locator('#gpu').textContent(),'—');
+    assert.equal(await page.locator('#hardware-history article').count(),0);
+    await page.unroute('**/api/telemetry');
     await page.goto(url.origin+'/?screen=1&station=1&unrelated=ignore');
     await page.locator('[data-project-select="atlas"]').click();
     await page.locator('#vcn-readout').click();
