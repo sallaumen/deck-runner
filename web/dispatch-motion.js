@@ -44,6 +44,8 @@
     for (const rail of document.querySelectorAll(".task-rail"))
       for (const animation of rail.getAnimations({subtree:true}))
         if (animation.id === "dispatch-index") animation.cancel();
+    // WebKit can defer cancel events until the next frame. Release the lane now.
+    for (const part of document.querySelectorAll(".task-rail .feed-gear, .task-rail .queue-chain")) part.remove();
     for (const node of document.querySelectorAll("#pet-console .pet-speech, #pet-console .pet-portrait"))
       for (const animation of node.getAnimations())
         if (["pet-speech", "pet-gesture"].includes(animation.id)) animation.cancel();
