@@ -2111,6 +2111,15 @@ body.display[data-art=ready]{
 #weekly-dialog::backdrop { background:#071018cc; }
 #weekly-dialog h2 { font-size:18px; margin:0; }
 #weekly-dialog p { margin:0; color:var(--muted); font-size:13px; }
+.weekly-heading, #weekly-period { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap; }
+#weekly-period button { min-height:38px; padding:0 12px; font-size:14px; }
+#weekly-period button[aria-pressed=true] { border-color:var(--warm); color:var(--warm); background:#382f26; }
+#weekly-comparison { font:600 14px/1.5 var(--sans); font-variant-numeric:tabular-nums; }
+#weekly-comparison div { display:grid; grid-template-columns:auto 1fr 9em; align-items:center; gap:10px; }
+#weekly-comparison b { text-align:right; }
+#weekly-comparison i { height:9px; background:linear-gradient(to right,var(--mint) var(--share),#293a40 var(--share)); }
+#weekly-comparison div:nth-child(2) i { --mint:#94aab6; }
+#weekly-comparison p { margin-top:4px; }
 #weekly-dialog .weekly-table { overflow:auto; min-height:0; }
 #weekly-dialog table { width:100%; border-collapse:collapse; font-size:12px; }
 #weekly-dialog th, #weekly-dialog td { padding:6px 4px; text-align:left; border-bottom:1px solid var(--edge); }

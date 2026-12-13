@@ -321,9 +321,16 @@
       </div>
     </dialog>
     <dialog id="weekly-dialog" aria-labelledby="weekly-title">
-      <h2 id="weekly-title">Atividade da estação · 12 semanas</h2>
+      <div class="weekly-heading">
+        <h2 id="weekly-title">Atividade da estação · 12 semanas</h2>
+        <div id="weekly-period" role="group" aria-label="Comparar dias completos">
+          <button value="7" aria-pressed="true">7 dias</button>
+          <button value="14" aria-pressed="false">14 dias</button>
+          <button value="28" aria-pressed="false">28 dias</button>
+        </div>
+      </div>
       <p id="weekly-description"></p>
-      <p id="weekly-comparison"></p>
+      <div id="weekly-comparison" aria-live="polite"></div>
       <div class="weekly-table" tabindex="0" data-scroll aria-label="Semanas e envios">
         <table><thead><tr><th scope="col">Período UTC</th><th scope="col">Envios por dia</th><th scope="col">Total</th></tr></thead><tbody id="weekly-totals"></tbody></table>
       </div>

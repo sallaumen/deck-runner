@@ -10,12 +10,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
   const fixture = fileURLToPath(new URL("../scripts/preview.py", import.meta.url));
   const service = spawn("python3", ["-u", fixture, "--port", "0"], {stdio: ["ignore", "pipe", "inherit"]});
   const output = createInterface({input:service.stdout});
-  let browser;
+  let browser, context;
   try {
     const [line] = await once(output, "line", {signal: AbortSignal.timeout(8000)});
     const url = new URL(line.match(/http:\/\/\S+/)[0]);
     browser = await webkit.launch();
-    const page = await browser.newPage({viewport:{width:1280,height:800}, reducedMotion:"reduce",hasTouch:true});
+    context = await browser.newContext({viewport:{width:1280,height:800}, reducedMotion:"reduce",hasTouch:true});
+    const page = await context.newPage();
     const base = await (await page.request.get(url.origin + "/api/status")).json();
     const activity = await (await page.request.get(url.origin + "/api/activity?hours=6")).json();
     const series = n => Array.from({length:24}, (_, i) => i % n);
@@ -44,7 +45,14 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.locator('#weekly-open').waitFor();
     await page.waitForFunction(()=>!document.getElementById('weekly-open').disabled);
     await page.getByRole('button',{name:'Consultar atividade das últimas 12 semanas'}).click();
-    assert.match(await page.locator('#weekly-comparison').innerText(), /14 envios.*4/);
+    const comparison = page.locator('#weekly-comparison');
+    assert.deepEqual(await comparison.locator('b').allTextContents(),['14 envios','4 envios']);
+    assert.match(await comparison.innerText(),/\+10 .*2 de 7 dias ativos .*pico de 9/);
+    await page.getByRole('button',{name:'14 dias',exact:true}).tap();
+    assert.deepEqual(await comparison.locator('b').allTextContents(),['18 envios','Sem série completa']);
+    await page.getByRole('button',{name:'28 dias',exact:true}).tap();
+    assert.match(await comparison.innerText(),/Histórico insuficiente/);
+    assert.equal(await page.locator('#weekly-period [aria-pressed=true]').innerText(),'28 dias');
     assert.equal(await page.locator('#weekly-totals tr').count(),12);
     const daily=page.locator('.daily-counts span');
     assert.equal(await daily.count(),84);
@@ -53,6 +61,8 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await daily.nth(5).textContent(),'5');
     assert.equal(await daily.nth(4).textContent(),'0');
     assert.match(await page.locator('#weekly-totals tr').last().innerText(), /Sem histórico/);
+    await page.evaluate(()=>renderWeeklyDetails(Array.from({length:84},(_,i)=>i===83?500:i>=55?2:1),Array(84).fill('UTC'),611,84));
+    assert.deepEqual(await comparison.locator('b').allTextContents(),['56 envios','28 envios']);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#weekly-dialog').isVisible(),false);
 
@@ -290,6 +300,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "idle");
     assert.deepEqual(errors, []);
   } finally {
+    await context?.close();
     await browser?.close();
     output.close();
     service.kill();
