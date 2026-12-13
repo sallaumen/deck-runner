@@ -70,3 +70,16 @@ function renderHistory(data){
 }
 let updating=false,pending=false;async function update(){if(updating){pending=true;return;}updating=true;try{const [a,t]=await Promise.all([fetch('/api/accelerators?hours='+$('hours').value,{cache:'no-store'}),fetch('/api/telemetry',{cache:'no-store'})]);if(!a.ok||!t.ok)throw Error('telemetria indisponível');const data=await a.json(),hardware=await t.json();render(data,{...data.hardware,...hardware});try{const h=await fetch('/api/hardware-history?hours='+$('hardware-hours').value,{cache:'no-store'});if(h.ok)renderHistory(await h.json());else $('sample-total').textContent='Indisponível';}catch(e){$('sample-total').textContent='Indisponível';}$('connection').textContent='Ao vivo · '+new Date(data.observed_at*1000).toLocaleTimeString('pt-BR');$('connection').dataset.ok='true';}catch(e){$('connection').textContent='Sem conexão · última leitura pode estar desatualizada';$('connection').dataset.ok='false';}finally{updating=false;if(pending){pending=false;update();}}}
 $('hours').addEventListener('change',update);$('hardware-hours').addEventListener('change',update);update();setInterval(update,4000);
+
+const stationLink = document.querySelector('.nav-link');
+const params = new URLSearchParams(location.search);
+const home = new URL('/', location.origin);
+for (const key of ['screen', 'station', 'project'])
+  if (params.has(key)) home.searchParams.set(key, params.get(key));
+stationLink.setAttribute('href', home.pathname + home.search);
+if (params.get('station') === '1') {
+  connectPad(() => {
+    if (!$('receipt-detail').hidden) $('close-detail').click();
+    else stationLink.click();
+  });
+}

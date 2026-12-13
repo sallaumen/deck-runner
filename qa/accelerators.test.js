@@ -59,6 +59,19 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     }
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.goto(url.origin+'/?screen=1&station=1&unrelated=ignore');
+    await page.locator('[data-project-select="atlas"]').click();
+    await page.locator('#vcn-readout').click();
+    await page.waitForURL('**/accelerators*');
+    assert.equal(new URL(page.url()).searchParams.has('unrelated'),false);
+    await page.locator('#tab-active').click();
+    await page.locator('#active .receipt-link').first().click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#receipt-detail').isVisible(),false);
+    await page.keyboard.press('Escape');
+    await page.locator('#leave').waitFor({timeout:3000});
+    assert.equal(await page.locator('body.display.station').count(),1);
+    await page.waitForFunction(()=>document.querySelector('#filter').value==='atlas');
     assert.deepEqual(errors,[]);
   } finally {if(browser)await browser.close();service.kill();output.close();}
 });

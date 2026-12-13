@@ -1,0 +1,130 @@
+function connectPad(backAction) {
+  function move(key) {
+    const vertical = key === "ArrowUp" || key === "ArrowDown";
+    const sign = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
+    const active = document.activeElement;
+    if (
+      vertical &&
+      active?.matches("[data-scroll]") &&
+      active.scrollHeight > active.clientHeight
+    ) {
+      const before = active.scrollTop;
+      active.scrollBy(0, sign * active.clientHeight * 0.6);
+      if (before !== active.scrollTop) return;
+    }
+    const root = document.querySelector("dialog[open]") || document;
+    const candidates = [
+      ...root.querySelectorAll(
+        'button:enabled, a[href], select:enabled, summary, [tabindex="0"]',
+      ),
+    ].filter((el) => el.getClientRects().length && !el.closest("[hidden]"));
+    const rect = (el) => el.getBoundingClientRect();
+    const origin = candidates.includes(active) ? rect(active) : null;
+    let best = candidates[0],
+      cost = Infinity;
+    if (origin) {
+      best = null;
+      for (const item of candidates) {
+        if (item === active) continue;
+        const r = rect(item);
+        const dx = (r.left + r.right - origin.left - origin.right) / 2;
+        const dy = (r.top + r.bottom - origin.top - origin.bottom) / 2;
+        const forward = sign * (vertical ? dy : dx);
+        if (forward <= 2) continue;
+        const perpendicular = Math.abs(vertical ? dx : dy);
+        const score = forward + perpendicular * 3;
+        if (score < cost) {
+          best = item;
+          cost = score;
+        }
+      }
+    }
+    if (best) {
+      best.setAttribute("data-pad-focus", "");
+      best.focus();
+    } else if (vertical && root === document && !panelsFit.matches)
+      window.scrollBy(0, (sign * innerHeight) / 2);
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (!e.repeat) backAction();
+    } else if (
+      e.key.startsWith("Arrow") &&
+      !(
+        e.target instanceof HTMLSelectElement &&
+        e.key !== "ArrowRight" &&
+        e.key !== "ArrowLeft"
+      )
+    ) {
+      e.preventDefault();
+      move(e.key);
+    }
+  });
+  let frame = 0,
+    held = "",
+    repeatAt = 0;
+  function poll(time) {
+    frame = 0;
+    if (document.hidden) return;
+    const pads = [...navigator.getGamepads()].filter(
+      (p) => p?.mapping === "standard",
+    );
+    if (!pads.length) {
+      held = "";
+      return;
+    }
+    let input = "";
+    for (const p of pads) {
+      const pressed = (i) => p.buttons[i]?.pressed;
+      const [x, y] = p.axes;
+      input = pressed(1)
+        ? "back"
+        : pressed(0)
+          ? "accept"
+          : pressed(12)
+            ? "ArrowUp"
+            : pressed(13)
+              ? "ArrowDown"
+              : pressed(14)
+                ? "ArrowLeft"
+                : pressed(15)
+                  ? "ArrowRight"
+                  : Math.max(Math.abs(x), Math.abs(y)) < 0.55
+                    ? ""
+                    : Math.abs(x) > Math.abs(y)
+                      ? x > 0
+                        ? "ArrowRight"
+                        : "ArrowLeft"
+                      : y > 0
+                        ? "ArrowDown"
+                        : "ArrowUp";
+      if (input) break;
+    }
+    if (
+      input &&
+      document.hasFocus() &&
+      (input !== held || (input.startsWith("Arrow") && time >= repeatAt))
+    ) {
+      if (input === "back") backAction();
+      else if (input === "accept") {
+        const active = document.activeElement;
+        if (active instanceof HTMLSelectElement) {
+          active.selectedIndex = (active.selectedIndex + 1) % active.length;
+          active.dispatchEvent(new Event("change"));
+        } else if (active.matches("button, a, summary")) active.click();
+      } else move(input);
+      repeatAt = time + (input === held ? 160 : 400);
+    }
+    held = input;
+    frame = requestAnimationFrame(poll);
+  }
+  const start = () => {
+    if (!frame && !document.hidden && navigator.getGamepads)
+      frame = requestAnimationFrame(poll);
+  };
+  window.addEventListener("gamepadconnected", start);
+  document.addEventListener("visibilitychange", start);
+  start();
+}
