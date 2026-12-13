@@ -64,6 +64,8 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.locator('#vcn-readout').click();
     await page.waitForURL('**/accelerators*');
     assert.equal(new URL(page.url()).searchParams.has('unrelated'),false);
+    await page.locator(".nav-link").focus();
+    await page.keyboard.press("ArrowUp");
     await page.locator('#tab-active').click();
     await page.locator('#active .receipt-link').first().click();
     await page.keyboard.press('Escape');

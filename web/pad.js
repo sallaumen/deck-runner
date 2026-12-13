@@ -42,7 +42,7 @@ function connectPad(backAction) {
     if (best) {
       best.setAttribute("data-pad-focus", "");
       best.focus();
-    } else if (vertical && root === document && !panelsFit.matches)
+    } else if (vertical && root === document && document.documentElement.scrollHeight > innerHeight)
       window.scrollBy(0, (sign * innerHeight) / 2);
   }
   document.addEventListener("keydown", (e) => {
