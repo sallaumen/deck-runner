@@ -78,6 +78,16 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-finished").innerText(), String(queue.finished.at(-1)));
     const job = base.jobs.find(j => j.state === "running");
     const now = Date.now()/1000;
+    const longNames=['observatorio-de-qualidade','laboratorio-de-integracao','atlas'];
+    shown={...shown,jobs:longNames.map((project,i)=>({...job,id:String(i),meta:{...job.meta,project}}))};
+    await observe();
+    for(const width of [800,1280]) {
+      await page.setViewportSize({width,height:width*5/8});
+      const heading=page.locator('#summary-name span');
+      assert.deepEqual(await heading.allTextContents(),longNames.slice(0,2));
+      assert.ok(await heading.evaluateAll(items=>items.every(e=>e.clientWidth>=70)));
+      assert.equal(await page.locator('#summary-more').innerText(),'+1');
+    }
     const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
     const waiting = Array.from({length:76}, (_,i)=>({...job,id:"queued-"+i,state:"queued",started:null,created:now-40-i}));
     shown = {...shown, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
