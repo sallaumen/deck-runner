@@ -710,6 +710,7 @@ function packetKind(job){
 // The current executor guarantees FIFO per project, not across all projects.
 // Blockers are derived from the published reason and limits; pressure alone
 // is not a claim that a specific job was refused.
+let currentQueueFacts = new Map();
 function queueFacts(status,active,queued,stale){
   const counts=new Map(),positions=new Map(),facts=new Map();
   for(const j of active)counts.set(j.meta.project,(counts.get(j.meta.project)||0)+1);
@@ -862,7 +863,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
   const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
-  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.code,facts.get(j.id)?.rank]),jobs.length]);
+  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
   if(target.dataset.signature===signature)return;
   const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
   const order=JSON.stringify(jobs.map(j=>j.id));
@@ -929,6 +930,7 @@ function render() {
   const current = active.filter(select),
     waiting = queued.filter(select);
   const qFacts=queueFacts(data,active,queued,offline||!data.alive);
+  currentQueueFacts = qFacts;
   renderTabPacks('running-packs',current,filter.value?data.project_slots:data.slots,offline||!data.alive,qFacts);
   renderTabPacks('waiting-packs',waiting,0,offline||!data.alive,qFacts);
   const history = data.jobs

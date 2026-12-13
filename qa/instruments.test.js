@@ -108,6 +108,16 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#waiting-packs .rail-more").innerText(), "+" + (76 - parcels));
     assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
     assert.equal(await page.locator("#flow-running").innerText(), "32");
+    await page.locator('[data-view="waiting"]').click();
+    await page.locator('#waiting .job-title').first().click();
+    await page.locator('#dialog-log').waitFor();
+    assert.match(await page.locator('#dialog-log').textContent(),/Chegada #1 .*projeto #1.*Todas as vagas/s);
+    shown={...shown,paused:true};
+    await observe();
+    assert.match(await page.locator('#dialog-log').textContent(),/Admissão pausada/);
+    shown={...shown,paused:false};
+    await observe();
+    await page.keyboard.press('Escape');
     // Both Deck landscape sizes expose the real global flow without moving tasks.
     for (const [width,height] of [[1280,800],[800,500]]) {
       await page.setViewportSize({width,height});

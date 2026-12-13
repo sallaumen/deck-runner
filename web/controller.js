@@ -108,6 +108,21 @@
       .join(" · ");
     if (context.textContent !== details) context.textContent = details;
     context.hidden = false;
+    const wait = currentQueueFacts.get(view.id);
+    if (view.isLog && wait) {
+      const previous = view.output;
+      view.output = "Chegada #" + wait.rank + " · projeto #" + wait.within +
+        "\n\n" + wait.detail +
+        "\n\nA ordem de chegada é global. O executor pode alternar entre projetos." +
+        "\nO log aparece aqui quando a tarefa começar.";
+      note.textContent = "";
+      if (view.output !== previous) {
+        followOutput();
+        log.scrollTop = 0;
+      }
+      view.queued = true;
+      return;
+    }
     if (view.loading || view.complete) return;
     view.loading = true;
     try {
@@ -145,6 +160,10 @@
               .replace(/\bfailures?\b/g, (n) =>
                 n === "failure" ? "falha" : "falhas",
               );
+      }
+      if (view.queued) {
+        view.queued = false;
+        log.hidden = true;
       }
       view.output = content;
       if (log.hidden || atEnd()) followOutput();
