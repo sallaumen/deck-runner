@@ -231,20 +231,20 @@
   }
 
   const verdicts = {
-    passed: { title: "Passou!", symbol: "✓", rank: 1 },
-    failed: { title: "Falhou", symbol: "×", rank: 5 },
-    cancelled: { title: "Cancelado", symbol: "■", rank: 2 },
-    interrupted: { title: "Interrompido", symbol: "Ⅱ", rank: 3 },
-    timeout: { title: "Tempo esgotado", symbol: "◷", rank: 4 },
-    disk_limit: { title: "Limite de disco", symbol: "!", rank: 4 },
-    output_limit: { title: "Limite de log", symbol: "!", rank: 4 },
+    passed: { title: "Passou!", symbol: "✓" },
+    failed: { title: "Falhou", symbol: "×" },
+    cancelled: { title: "Cancelado", symbol: "■" },
+    interrupted: { title: "Interrompido", symbol: "Ⅱ" },
+    timeout: { title: "Tempo esgotado", symbol: "◷" },
+    disk_limit: { title: "Limite de disco", symbol: "!" },
+    output_limit: { title: "Limite de log", symbol: "!" },
   };
   function mainResult(jobs) {
     return jobs
       .filter((j) => Object.hasOwn(verdicts, j.state))
       .sort(
         (a, b) =>
-          verdicts[b.state].rank - verdicts[a.state].rank ||
+          resultRank[b.state] - resultRank[a.state] ||
           (b.finished || b.created) - (a.finished || a.created),
       )[0];
   }

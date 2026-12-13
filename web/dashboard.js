@@ -338,10 +338,15 @@ attentionAction.addEventListener('click',()=>{
   else if(action==='controls'){if(display)byId('switch').click();else byId('pause').focus();}
   else if(action==='limits')byId('edit-limits').click();
 });
+const resultRank = {failed:5, disk_limit:4, output_limit:4, timeout:4, interrupted:3, cancelled:2, passed:1};
 let petEvent=null,petLastMessage='',dispatchScene=null;
 function renderPet(title,detail,tone){
   const pet=byId('pet-console');
-  const event=petEvent&&Date.now()<petEvent.until&&['normal','idle'].includes(tone)?petEvent:null;
+  // The sensor strip still shows high load. Admission blockers take precedence here.
+  const urgent = resultRank[petEvent?.state] >= resultRank.interrupted;
+  const available = tone === 'normal' || tone === 'idle' || (urgent && title === 'Estação sob alta carga');
+  const event = available && petEvent && Date.now() < petEvent.until ? petEvent : null;
+  if (event && urgent) tone = event.state === 'interrupted' ? 'warning' : 'critical';
   const speechTitle=event?.title||(['Aceleradores','Estação sob alta carga'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||detail||title;
   const signature=speechTitle+'|'+speechDetail.replace(/\d+%/g,'%')+'|'+tone;
@@ -350,8 +355,8 @@ function renderPet(title,detail,tone){
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   const action=byId('pet-action');
   if (event) action.dataset.logId=event.id; else delete action.dataset.logId;
-  action.title=speechDetail;
-  action.setAttribute('aria-label',(event?'Abrir log: ':'Operador: ')+speechDetail);
+  action.title=event?'Abrir log · '+speechDetail:speechDetail;
+  action.setAttribute('aria-label',(event?'Abrir log: ':'Operador: ')+speechTitle+' · '+speechDetail);
   if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const speech=pet.querySelector('.pet-speech');
     speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
@@ -360,7 +365,7 @@ function renderPet(title,detail,tone){
     head.getAnimations().filter(a=>a.id==='pet-gesture').forEach(a=>a.cancel());
     const frames=pose==='passed'?
       [{transform:'none'},{transform:'translateY(-6px) scale(1.08)',offset:.35},{transform:'translateY(1px) scale(.97)',offset:.72},{transform:'none'}]:
-      ['failed','warning','critical'].includes(pose)?
+      ['warning','critical'].includes(tone)?
       [{transform:'none'},{transform:'rotate(-5deg)',offset:.25},{transform:'rotate(4deg)',offset:.55},{transform:'none'}]:
       [{transform:'none'},{transform:'translateY(-2px) rotate(-3deg)',offset:.45},{transform:'none'}];
     head.animate(frames,{id:'pet-gesture',duration:550,easing:'cubic-bezier(.18,.75,.3,1)'});
@@ -1506,13 +1511,19 @@ function signalChanges(previous) {
   note.title = latest.meta.label;
   note.dataset.state = latest.state;
   if (!previous) { petEvent = null; return; }
-  // A simultaneous successful result must not hide the more actionable failure.
-  const petPriority = {failed:5, disk_limit:4, output_limit:4, timeout:4, interrupted:3, cancelled:2, passed:1};
-  const petJob = changed.reduce((best, job) => (petPriority[job.state] || 0) > (petPriority[best.state] || 0) ? job : best, latest);
-  const petTitle = {queued:'Recebi um pacote', running:'Iniciei um teste', passed:'Teste concluído!', failed:'O teste falhou',
-    timeout:'O tempo do teste acabou', disk_limit:'Teste interrompido por disco', output_limit:'O log atingiu seu limite',
-    interrupted:'Execução interrompida', cancelled:'Teste cancelado'}[petJob.state] || 'Atualização da tarefa';
-  petEvent = {id:petJob.id,title:petTitle,state:petJob.state,detail:petJob.meta.project+' · '+packetKind(petJob).label,until:Date.now()+8500};
+  const petJob = changed.reduce((best, job) =>
+    (resultRank[job.state] || 0) > (resultRank[best.state] || 0) ? job : best, latest);
+  const now = Date.now();
+  // Quiet updates must not renew or displace a failure that is still on screen.
+  const hold = petEvent && now < petEvent.until && resultRank[petEvent.state] >= resultRank.interrupted &&
+    resultRank[petEvent.state] > (resultRank[petJob.state] || 0);
+  if (!hold) {
+    const title = {queued:'Recebi um pacote', running:'Iniciei um teste', passed:'Teste concluído!', failed:'O teste falhou',
+      timeout:'Tempo esgotado', disk_limit:'Limite de disco', output_limit:'Limite de log',
+      interrupted:'Teste interrompido', cancelled:'Teste cancelado'}[petJob.state] || 'Atualização da tarefa';
+    const task = petJob.meta.label || packetKind(petJob).label;
+    petEvent = {id:petJob.id,title,state:petJob.state,detail:petJob.meta.project+' · '+task,until:now+8500};
+  }
   const strip=byId('station-attention');
   renderPet(byId('attention-title').textContent,byId('attention-detail').textContent,strip.dataset.tone);
   if (
