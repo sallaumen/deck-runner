@@ -124,8 +124,13 @@ test(
       assert.equal(await stride(), "operator-stride");
       const tread = () => page.locator("#running-packs").evaluate(el => getComputedStyle(el, "::before").animationName);
       assert.equal(await tread(), "processing-treads");
+      const loops = () => page.locator(".task-rail").evaluateAll(rails =>
+        rails.flatMap(rail => rail.getAnimations({subtree:true}))
+          .filter(a => a.effect.getTiming().iterations === Infinity).map(a => a.animationName));
+      assert.deepEqual(await loops(), ["processing-treads"]);
       await page.locator("#edit-limits").click();
       assert.equal(await tread(), "none");
+      assert.deepEqual(await loops(), []);
       assert.equal(await page.locator(".dispatch-ghost").count(),0);
       await page.keyboard.press("Escape");
       assert.equal(await tread(), "processing-treads");

@@ -1374,8 +1374,6 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .attention-strip[data-tone=critical]{--attention:#ff9e93;background:linear-gradient(90deg,#3b282d,#182634);border-color:#a16d6d}
 .attention-strip[data-tone=idle]{--attention:#91c3ea;background:linear-gradient(90deg,#203343,#14212f)}
 .attention-lamp{flex:none;width:10px;height:10px;border:2px solid var(--attention);background:color-mix(in srgb,var(--attention) 70%,#203344);border-radius:2px;transform:rotate(45deg);box-shadow:0 0 9px color-mix(in srgb,var(--attention) 60%,transparent)}
-.attention-strip[data-tone=idle] .attention-lamp{animation:station-breath 4s ease-in-out infinite}
-@keyframes station-breath{0%,100%{box-shadow:0 0 3px #91c3ea44;opacity:.65}50%{box-shadow:0 0 13px #91c3ea99;opacity:1}}
 .attention-copy{flex:1;min-width:0;display:flex;align-items:center;gap:7px;line-height:1.2}
 .attention-copy b{color:var(--attention);font-size:11px;white-space:nowrap}
 .attention-copy span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#afc3d3}
@@ -1741,16 +1739,10 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
 /* Motion modes: only a live running rail moves. Queued and blocked rails
  * remain stationary. Arrival and project signals are one-shot transitions. */
 .display[data-art=ready] .rail-pack.arriving{animation:none}
-:root[data-effects=arcade] .display[data-art=ready] .running-rail[data-moving=true]{animation:running-belt 1.35s linear infinite}
 :root[data-effects=arcade] .display[data-art=ready] .rail-pack.arriving{animation:art-parcel-arrival .45s cubic-bezier(.2,.8,.2,1) both}
-:root[data-effects=arcade] .display[data-art=ready] .idle-emblem{animation:operator-idle 4.6s ease-in-out infinite}
-:root[data-effects=arcade] .display[data-art=ready] .idle-lamp{animation:operator-lamp 3.7s ease-in-out infinite}
 :root[data-effects=arcade] .display[data-art=ready] .bay[data-working=true] .fx-pilot{animation:operator-stride .64s ease-in-out infinite!important}
 :root[data-effects=arcade] .display[data-art=ready] .project-transition .project-art-shell{animation:project-pulse .75s ease-out both}
 :root[data-effects=quiet] .display[data-art=ready] .project-transition{animation:quiet-signal .6s ease-out both}
-@keyframes running-belt{from{background-position-x:0}to{background-position-x:13px}}
-@keyframes operator-idle{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-3px) rotate(-2deg)}62%{transform:translateY(-2px) rotate(1.5deg)}}
-@keyframes operator-lamp{0%,100%{opacity:.5}50%{opacity:1;box-shadow:0 0 9px #8ed2be90}}
 @keyframes operator-stride{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-2px) rotate(2deg)}}
 @keyframes project-pulse{0%{border-color:var(--project-ink);box-shadow:0 0 12px color-mix(in srgb,var(--project-ink) 65%,transparent);transform:scale(.94)}50%{transform:scale(1.025)}100%{transform:none}}
 @keyframes quiet-signal{0%{background-color:color-mix(in srgb,var(--project-ink) 25%,#26363b)}100%{background-color:transparent}}
@@ -1835,14 +1827,12 @@ body:not(.display)[data-art=ready] .project-emblem[data-icon=grid]{background-po
  * contains a docking socket, with the conversational pet in the header. */
 .display[data-art=ready] .idle-emblem{background:none;border:1px solid #60716b;box-shadow:inset 0 2px 5px #0a1418;filter:none;border-radius:5px;width:51px;height:35px;position:relative}
 .display[data-art=ready] .idle-emblem::after{content:"＋";position:absolute;inset:0;display:grid;place-items:center;color:#81968f;font-size:18px;font-weight:500}
-:root[data-effects=arcade] .display[data-art=ready] .idle-emblem{animation:none}
 .display[data-art=ready] .idle-platform{height:55px;width:70px}
 .display[data-art=ready] .idle-dock{gap:14px}
 .fifo-note{font-size:10px!important;letter-spacing:.015em;font-weight:500;color:#9daad1;margin-left:4px}
 .display[data-art=ready] .work .task-views .task-tab{grid-template-rows:auto 43px;min-height:70px;padding-block:4px 5px}
 .display[data-art=ready] .work .task-tab .task-rail{height:43px;gap:3px;padding:2px 4px 4px;align-items:stretch;background:repeating-linear-gradient(90deg,#192428 0 5px,#354240 5px 8px,#202b2f 8px 11px);border:1px solid #56625d;border-top-color:#747564;border-bottom:3px solid #77694f;box-shadow:inset 0 2px 5px #0a1216}
 .display[data-art=ready] .work .task-tab .waiting-rail{background:repeating-linear-gradient(90deg,#242a28 0 5px,#4a4437 5px 8px,#292c28 8px 11px);border-color:#74634a}
-:root[data-effects=arcade] .display[data-art=ready] .running-rail[data-moving=true]{animation:none}
 .display[data-art=ready] .rail-pack{position:relative;min-width:0;max-width:43px;flex:1 1 39px;height:100%;border-radius:3px;overflow:hidden}
 .display[data-art=ready] .rail-pack.loaded{background:#1c292e;border:1px solid #4e5c59;box-shadow:inset 0 1px 2px #10191c;filter:none;transform:none}
 .display[data-art=ready] .waiting-rail .rail-pack.loaded{background:#2b2b25;border-color:#756247}
@@ -1871,8 +1861,6 @@ body[data-packet-art=ready] .packet-art[data-kind=docs]{background-position:100%
 .work .task-tab .packet-rank{position:absolute;bottom:3px;right:2px;margin:0;font:600 9px/1 var(--sans);color:#ffd19a;z-index:2}
 .work .task-tab .rail-more{align-self:center;font-size:11px;font-family:var(--sans)}
 .display .rail-pack[data-cause=cpu],.display .rail-pack[data-cause=memory],.display .rail-pack[data-cause=disk],.display .rail-pack[data-cause=project],.display .rail-pack[data-cause=slots]{border-color:#92704a}
-:root[data-effects=arcade] .display .rail-pack[data-cause=running]::after{animation:processing-light 2.8s ease-in-out infinite}
-@keyframes processing-light{0%,100%{opacity:.55}50%{opacity:1}}
 .task-kind-label{font:600 10px/1 var(--sans);border:1px solid #66716b;border-radius:2px;padding:1px 3px;color:#d7e3d8;background:#233335;white-space:nowrap}
 .task-rank{font:600 11px/1 "Chakra Petch",var(--sans);color:#ffd09a}
 .queue-cause{color:#b6c4c0!important;font-family:var(--sans)!important;white-space:nowrap}
@@ -2055,9 +2043,9 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
 .display[data-pet-art=ready] .pet-console[data-expression=warning] .pet-portrait{background-position:0 100%}
 .display[data-pet-art=ready] .pet-console:is([data-expression=critical],[data-expression=failed],[data-expression=timeout],[data-expression=disk_limit],[data-expression=output_limit]) .pet-portrait{background-position:33.3333% 100%}
 .display[data-pet-art=ready] .pet-console[data-expression=passed] .pet-portrait{background-position:100% 100%}
-:root[data-effects=arcade] .display[data-pet-art=ready] .pet-console[data-expression=idle] .pet-portrait{animation:pet-blink 6s steps(1,end) infinite!important}
+:root[data-effects=arcade] .display[data-pet-art=ready]:where(:not(:has(dialog[open]))) .pet-console[data-expression=idle] .pet-portrait{animation:pet-blink 6s steps(1,end) infinite!important}
 @keyframes pet-blink{0%,91%,95%,100%{background-position:0 0}92%,94%{background-position:33.3333% 0}}
-:root[data-effects=arcade] .display[data-pet-art=ready] .pet-console:is([data-tone=warning],[data-tone=critical]) .pet-signal{animation:operator-alert 2.7s ease-in-out infinite}
+:root[data-effects=arcade] .display[data-pet-art=ready]:where(:not(:has(dialog[open]))) .pet-console:is([data-tone=warning],[data-tone=critical]) .pet-signal{animation:operator-alert 2.7s ease-in-out infinite}
 @keyframes operator-alert{0%,100%{opacity:.6}50%{opacity:1;box-shadow:0 0 8px var(--pet-ink)}}
 @media(max-height:680px){.dispatch-ghost .packet-code{font-size:7px}}
 @media(prefers-reduced-motion:reduce){:root[data-effects] .display[data-pet-art=ready] .pet-portrait,:root[data-effects] .display[data-pet-art=ready] .pet-signal{animation:none!important}}
@@ -2178,7 +2166,7 @@ body[data-art=ready][data-pixel-art=ready] .project-art-shell .project-emblem{
   opacity:.55; pointer-events:none;
 }
 :root[data-effects=arcade] .display:not(:has(dialog[open])) .running-rail[data-moving=true][data-stale=false]::before {
-  animation:processing-treads 1.6s linear infinite;
+  animation:processing-treads 1.6s steps(16,end) infinite;
 }
 @keyframes processing-treads { to { transform:translateX(-16px); } }
 @media (prefers-reduced-motion:reduce) {
