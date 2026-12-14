@@ -335,6 +335,23 @@ function setInstrument(id, value, usage, detail, tone) {
 
 // Ambient direction is derived from work, not from animation or fabricated utilization.
 
+byId("wait-back").onclick = () => byId("wait-dialog").close();
+function renderWaitGroups() {
+  const groups = new Map();
+  for (const fact of currentQueueFacts.values()) {
+    const group = groups.get(fact.code) || { ...fact, count:0 };
+    group.count++;
+    groups.set(fact.code, group);
+  }
+  const total = currentQueueFacts.size;
+  byId("wait-total").textContent = offline || !data.alive ? "Sem sinal · última fila conhecida" :
+    total ? total + " na fila · todos os projetos" : "A fila está vazia.";
+  const html = [...groups.values()].sort((a,b)=>b.count-a.count).map(group =>
+    `<section><strong>${group.count}</strong><div><b>${esc(group.short)}</b>
+      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg></div></section>`
+  ).join("");
+  writeRows("wait-groups",html);
+}
 const attentionAction=byId('attention-action');
 attentionAction.addEventListener('click',()=>{
   const action=attentionAction.dataset.action;
@@ -909,23 +926,6 @@ function memoryWait({reason, scheduler}) {
 // Blockers are derived from the published reason and limits; pressure alone
 // is not a claim that a specific job was refused.
 let currentQueueFacts = new Map();
-byId("wait-back").onclick = () => byId("wait-dialog").close();
-function renderWaitGroups() {
-  const groups = new Map();
-  for (const fact of currentQueueFacts.values()) {
-    const group = groups.get(fact.code) || { ...fact, count:0 };
-    group.count++;
-    groups.set(fact.code, group);
-  }
-  const total = currentQueueFacts.size;
-  byId("wait-total").textContent = offline || !data.alive ? "Sem sinal · última fila conhecida" :
-    total ? total + " na fila · todos os projetos" : "A fila está vazia.";
-  const html = [...groups.values()].sort((a,b)=>b.count-a.count).map(group =>
-    `<section><strong>${group.count}</strong><div><b>${esc(group.short)}</b>
-      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg></div></section>`
-  ).join("");
-  writeRows("wait-groups",html);
-}
 function queueFacts(status,active,queued,stale){
   const counts=new Map(),positions=new Map(),facts=new Map();
   for(const j of active)counts.set(j.meta.project,(counts.get(j.meta.project)||0)+1);
