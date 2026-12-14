@@ -72,11 +72,14 @@
       byId("interval-range").textContent = date + " · " + hour(a) + " – " + hour(a + bucket_seconds);
       previous.setAttribute("aria-disabled", String(!index));
       next.setAttribute("aria-disabled", String(index === last));
-      byId("interval-rows").innerHTML = rows.map(row =>
+      const body = byId("interval-rows");
+      const focused = document.activeElement.closest("#interval-rows tr")?.sectionRowIndex;
+      body.innerHTML = rows.map(row =>
         `<tr><th scope="row">${traceButton(row)}</th>
           ${reading(row, number.format(row.requests[index]), row.requests[index] / left)}
           ${reading(row, elapsed(row.seconds[index]), row.seconds[index] / 60 / right, true)}</tr>`
       ).join("");
+      if (focused !== undefined) body.rows[focused].querySelector("button").focus();
     }
     previous.onclick = () => show(index - 1);
     next.onclick = () => show(index + 1);
