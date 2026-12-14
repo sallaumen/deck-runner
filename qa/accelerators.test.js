@@ -40,6 +40,13 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.getByText('3 amostras',{exact:true}).waitFor();
     assert.equal(await page.locator('#hardware-history article').count(),4);
     assert.match(await page.locator('#hardware-history').innerText(),/Pico observado: 80%/);
+    await page.locator('.cpu .history-slot').last().click();
+    assert.equal(await page.locator('.history-slot.selected').count(),4);
+    assert.match(await page.locator('#hardware-history').innerText(),/Média 27% · Pico 80%/);
+    await page.locator('#scan').press('ArrowLeft');
+    assert.equal(await page.getByText('Sem amostra',{exact:true}).count(),4);
+    await page.locator('#scan').press('Home');
+    assert.equal(await page.locator('.history-slot.selected').count(),0);
     assert.equal(await page.locator('#cpu').innerText(),'47%');
     assert.equal(await page.locator('#gpu').innerText(),'0%');
     assert.equal(await page.locator('#vcn').innerText(),'—');
