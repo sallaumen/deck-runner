@@ -796,6 +796,7 @@ footer {
   padding-left: 0;
   text-align: left;
 }
+.activity-key tbody button,
 .activity-key [data-order] {
   min-height: 0;
   padding: 1px 0;
@@ -820,6 +821,19 @@ footer {
   overflow-wrap: anywhere;
   font-weight: 500;
 }
+#activity-totals button {
+  width:100%;
+  padding:0;
+  display:block;
+  text-align:left;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  outline-offset:-2px;
+}
+#activity-totals tr:has([aria-pressed="true"]) { background:#ffbf5226; color:#ffd58a; }
+#request-plot .dim { opacity:.16; }
+#request-plot .lit { stroke-width:3; }
 .activity-key th svg {
   margin-right: 6px;
   vertical-align: middle;

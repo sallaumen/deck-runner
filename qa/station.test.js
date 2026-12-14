@@ -88,6 +88,12 @@ test(
         ]);
       await page.locator("#request-plot polyline:not([stroke-dasharray])").first().waitFor();
       assert.equal(await page.locator("#activity-totals tr").count(), 3);
+      const projectTrace=page.locator("#activity-totals button:enabled").first();
+      await projectTrace.click();
+      assert.equal(await page.locator("#request-plot polyline.lit").count(),2);
+      assert.equal(await page.locator("#filter").inputValue(),"");
+      await projectTrace.press("Enter");
+      assert.equal(await page.locator("#request-plot .dim").count(),0);
       assert.equal(await page.locator("#request-plot polyline[stroke-dasharray]").count(), 4);
       await page
         .getByRole("button", { name: "Ordenar por tempo de execução" })
