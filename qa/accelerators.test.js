@@ -47,6 +47,13 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     assert.match(await page.locator('#hardware-history').innerText(),/Média 27% · Pico 80%/);
     await page.locator('#scan').press('ArrowLeft');
     assert.equal(await page.getByText('Sem amostra',{exact:true}).count(),4);
+    await page.locator('#sample-next').click();
+    assert.equal(await page.locator('#scan').inputValue(),'59');
+    assert.equal(await page.locator('#sample-next').getAttribute('aria-disabled'),'true');
+    await page.locator('#instant').click();
+    assert.equal(await page.locator('#scan').inputValue(),'-1');
+    await page.locator('#sample-prev').click();
+    assert.equal(await page.locator('#scan').inputValue(),'59');
     await page.locator('#scan').press('Home');
     assert.equal(await page.locator('.history-slot.selected').count(),0);
     assert.equal(await page.locator('#cpu').innerText(),'47%');
