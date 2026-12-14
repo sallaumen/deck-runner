@@ -421,6 +421,14 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#disk-instrument").getAttribute("data-blocked"), "false");
     assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "unknown");
     assert.equal(await page.locator(".bay").getAttribute("data-intensity"), "idle");
+    shown = {...base, instance:"qa", jobs:[]};
+    await page.evaluate(() => {
+      events.dispatchEvent(new Event("error"));
+      events.dispatchEvent(new Event("open"));
+    });
+    await page.waitForFunction(()=>!offline && data.jobs.length===0,null,{timeout:1200});
+    assert.equal(await page.locator('#used-count').textContent(),'0');
+    assert.equal(await page.locator('#pet-action').getAttribute('data-log-id'),null);
     assert.deepEqual(errors, []);
   } finally {
     await context?.close();
