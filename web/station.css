@@ -2368,7 +2368,7 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
     row-gap:9px;
     background-image:linear-gradient(90deg,#203637,transparent 45%);
   }
-  .display #work-space .cargo-stamp {
+  .display #work-space .task-row .cargo-stamp {
     display:block;
     grid-row:1/3;
     width:96px;
@@ -2398,6 +2398,19 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   padding-inline:4%;
   background:linear-gradient(90deg,#0a191d 31%,transparent 72%),
     #0a191d url("/assets/receiving-bay.webp") right center/70% auto no-repeat;
+}
+.dock-shelf { display:flex; gap:4px; width:fit-content; border-bottom:3px solid #87683f; }
+.shelf-log { position:relative; display:grid; place-items:center; width:clamp(38px,4.75vw,66px); aspect-ratio:1; }
+.shelf-log .cargo-stamp { display:block; width:100%; height:100%; }
+.shelf-log span { position:absolute; bottom:1px; right:0; background:#122326; border:1px solid; padding-inline:2px; font:bold 14px/1 var(--mono); }
+.shelf-log:is(:hover,:focus-visible) { background:#394649; }
+.shelf-log span { color:var(--warm); }
+.shelf-log.passed span { color:var(--mint); }
+.shelf-log.failed span { color:var(--red); }
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:730px) {
+  .idle-dock .idle-copy:has(.dock-shelf) { display:flex; align-items:center; gap:10px; }
+  .dock-shelf { gap:2px; }
+  .shelf-log { width:36px; }
 }
 .idle-copy { display:grid; gap:3px; text-shadow:0 1px 3px #040e12; }
 .idle-copy b { color:#ffe3ac; font:600 clamp(13px,1.55vw,21px)/1.1 "Chakra Petch",var(--sans); }
