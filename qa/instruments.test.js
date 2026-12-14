@@ -244,6 +244,8 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
     const jump = page.locator('#work-pages .page-counter');
+    assert.ok((await jump.boundingBox()).width>=44);
+    assert.ok((await jump.boundingBox()).height>=22);
     await page.locator('[data-view=waiting]').tap();
     await page.locator("#attention-action").tap();
     assert.equal(await page.locator("#wait-groups strong").innerText(),"76");
