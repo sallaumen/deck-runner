@@ -97,7 +97,7 @@
     for(const r of rows)for(const [key,divisor,scale,dashed] of [['requests',1,left,false],['seconds',60,right,true]]){
       if(!r[key].some(v=>v>0))continue;
       const points=r[key].map((v,i)=>x(i).toFixed(1)+','+y(v/divisor,scale).toFixed(2)).join(' ');
-      traces.push(`<polyline points="${points}" fill="none" stroke="${color(r)}" stroke-width="${dashed?1.6:2.1}" ${dashed?'stroke-dasharray="4 3" opacity=".8"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
+      traces.push(`<polyline data-project="${esc(r.name)}" points="${points}" fill="none" stroke="${color(r)}" stroke-width="${dashed?1.6:2.1}" ${dashed?'stroke-dasharray="4 3" opacity=".8"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
     }
     for(let i=0;i<count;i++){const a=sample.start+i*sample.bucket_seconds;const label=[hour(a)+'–'+hour(a+sample.bucket_seconds),...rows.map(r=>r.name+' · '+r.requests[i]+' envios · '+elapsed(r.seconds[i]))].join('\n');hits.push(`<rect data-bucket="${i}" x="${i*480/count}" y="0" width="${480/count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`);}
     target.innerHTML=`<div class="activity-y"><span title="${number.format(left)}">${tick(left)}</span><span title="${number.format(left/2)}">${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span title="${number.format(right)} min">${tick(right)}m</span><span title="${number.format(right/2)} min">${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
@@ -141,6 +141,23 @@
       pages.delete("activity-totals");
       render();
     };
+  let highlight;
+  function trace(name) {
+    highlight=name;
+    for (const button of totals.querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button.dataset.project===name));
+    for (const line of plot.querySelectorAll("polyline")) {
+      line.classList.toggle("dim", !!name && line.dataset.project!==name);
+      line.classList.toggle("lit", line.dataset.project===name);
+    }
+  }
+  totals.addEventListener("click", event => {
+    const button=event.target.closest("button");
+    if (!button) return;
+    const name=button.dataset.project;
+    if (plot.hidden) showFlow(false);
+    trace(name===highlight ? null : name);
+  });
   const legendPage = pager("legend-pages", render);
   function render() {
     if (!sample) return;
@@ -159,17 +176,21 @@
           b.runtime - a.runtime ||
           a.name.localeCompare(b.name),
       );
+    const focused=totals.contains(document.activeElement) && document.activeElement.dataset.project;
     totals.innerHTML =
       legendPage(rows, shortDisplay.matches ? 2 : mediumDisplay.matches ? 3 : 4, "activity-totals")
         .map(
           (row) => `<tr>
-      <th scope="row" title="${esc(row.name)}"><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</th>
+      <th scope="row" title="${esc(row.name)}"><button data-project="${esc(row.name)}" aria-label="Destacar ${esc(row.name)} no gráfico" ${!row.count&&!row.runtime?'disabled':''}><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</button></th>
       <td title="${number.format(row.count)}">${tick(row.count)}</td><td title="${esc(elapsed(row.runtime))}">${esc(elapsed(row.runtime))}</td></tr>`,
         )
         .join("") || '<tr><td colspan="3">Nenhum projeto cadastrado.</td></tr>';
     const interval = sample.bucket_seconds / 60;
     document.querySelector('.activity-unit').textContent='por '+interval+' min';
-    plotCombined(byId('request-plot'),rows);
+    plotCombined(plot,rows);
+    const buttons=[...totals.querySelectorAll("button:enabled")];
+    trace(buttons.some(b=>b.dataset.project===highlight) ? highlight : null);
+    if (focused) buttons.find(b=>b.dataset.project===focused)?.focus({preventScroll:true});
   }
   async function refresh() {
     if (document.hidden) return;
