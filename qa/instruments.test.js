@@ -45,6 +45,18 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.body.dataset.load === "idle");
     await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
+    assert.equal(await page.locator('.shelf-log').count(),0);
+    const receipts = base.jobs.filter(j=>Number.isFinite(j.finished));
+    shown = {...shown, jobs:receipts};
+    await observe();
+    const shelf = page.locator('.shelf-log');
+    assert.equal(await shelf.count(),Math.min(5,receipts.length));
+    assert.equal(await shelf.last().getAttribute('href'),await page.locator('#trend a').last().getAttribute('href'));
+    await shelf.last().tap();
+    await page.locator('#dialog-log').waitFor();
+    await page.keyboard.press('Escape');
+    shown = {...shown, jobs:[]};
+    await observe();
     await page.locator('#weekly-open').waitFor();
     await page.waitForFunction(()=>!document.getElementById('weekly-open').disabled);
     await page.locator('.weekly-cell').first().tap();

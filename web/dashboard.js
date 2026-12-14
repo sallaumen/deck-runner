@@ -1519,7 +1519,15 @@ function render() {
     );
   };
   const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
+  const tagged = trulyIdle && display ? recent.filter(j=>Number.isFinite(j.finished)).slice(-5) : [];
+  const rack = tagged.map(j=>{
+    const description = [j.meta.project, j.meta.label, labels[j.state] || j.state, resultTime(j.finished)].join(" · ");
+    const sign = j.state==="passed" ? "✓" : j.state==="failed" ? "×" : "!";
+    return '<a class="shelf-log '+esc(j.state)+'" href="/logs/'+encodeURIComponent(j.id)+'" aria-label="'+esc(description)+'" title="'+esc(description)+'">'+
+      cargoStamp(j.meta.project)+'<span aria-hidden="true">'+sign+'</span></a>';
+  }).join("");
   const idleScene=trulyIdle&&!filter.value&&workView==='running' ?
+    rack ? '<div class="idle-dock"><div class="idle-copy"><b>Últimas entregas</b><div class="dock-shelf">'+rack+'</div></div></div>' :
     '<div class="idle-dock"><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
   writeRows(
     workView,
