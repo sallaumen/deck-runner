@@ -471,6 +471,17 @@ test(
       await body.getByText("Linha 149", { exact: false }).waitFor();
       assert.deepEqual(await boxes(readerParts), readerBefore);
       assert.ok(await body.evaluate((e) => e.scrollTop > 0));
+      const query=page.locator("#log-query");
+      await query.fill("linha 10");
+      await query.press("Enter");
+      assert.equal(await body.locator("mark").innerText(),"Linha 10");
+      await query.press("Enter");
+      assert.equal(await page.locator("#log-hit").innerText(),"Linha 101");
+      await query.fill("[0]");
+      await query.press("Enter");
+      assert.equal(await page.locator("#log-hit").innerText(),"Sem resultado");
+      await query.fill("");
+      assert.equal(await body.textContent(),outputText);
       await page.locator("#log-start").click();
       assert.equal(await body.evaluate(e => e.scrollTop), 0);
       await body.evaluate((e) => {

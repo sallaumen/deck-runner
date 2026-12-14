@@ -10,11 +10,39 @@
   const station = new URLSearchParams(location.search).get("station") === "1";
   let reading = null;
 
+  const search=byId("log-search"), query=byId("log-query"), hit=byId("log-hit");
+  function resetFind(){
+    search.querySelector("button").textContent="Buscar";
+    hit.textContent="";
+    if (log.querySelector("mark")) log.textContent=log.textContent;
+  }
+  query.addEventListener("input",()=>{
+    resetFind();
+    updateEndButton();
+  });
+  search.onsubmit=event=>{
+    event.preventDefault();
+    if (!query.value) return query.focus();
+    const text=log.textContent;
+    const pattern=new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
+    const previous=log.querySelector("mark");
+    if (previous) pattern.lastIndex=(previous.previousSibling?.length||0)+previous.textContent.length;
+    // A failed global search resets lastIndex, so the second pass wraps.
+    const match=pattern.exec(text)||(previous && pattern.exec(text));
+    if (!match) { hit.textContent="Sem resultado"; return; }
+    const mark=document.createElement("mark");
+    mark.textContent=match[0];
+    log.replaceChildren(text.slice(0,match.index),mark,text.slice(match.index+match[0].length));
+    mark.scrollIntoView({block:"center"});
+    hit.textContent="Linha "+text.slice(0,match.index).split("\n").length;
+    search.querySelector("button").textContent="Próxima";
+  };
+
   function atEnd() {
     return log.scrollHeight - log.scrollTop - log.clientHeight <= 3;
   }
   function followOutput() {
-    if (!reading || reading.output === undefined) return;
+    if (!reading || reading.output === undefined || query.value) return;
     if (log.hidden || log.textContent !== reading.output) {
       log.textContent = reading.output;
       log.hidden = false;
@@ -23,12 +51,13 @@
   }
   function updateEndButton() {
     if (atEnd()) followOutput();
-    const hide = !dialog.open || log.hidden || atEnd();
+    const buffered = reading?.output !== log.textContent;
+    const hide = !dialog.open || log.hidden || (atEnd() && !buffered);
     if (hide && document.activeElement === end)
       log.focus({ preventScroll: true });
     start.hidden = !dialog.open || log.hidden || log.scrollHeight <= log.clientHeight + 3;
     end.hidden = hide;
-    end.textContent = !hide && reading?.output !== log.textContent ? "Ver nova saída" : "Ir ao fim";
+    end.textContent = !hide && buffered ? "Ver nova saída" : "Ir ao fim";
   }
   log.addEventListener("scroll", updateEndButton);
   start.onclick = () => {
@@ -37,6 +66,8 @@
     updateEndButton();
   };
   end.onclick = () => {
+    query.value="";
+    resetFind();
     log.scrollTop = log.scrollHeight;
     log.focus({ preventScroll: true });
     updateEndButton();
@@ -178,6 +209,7 @@
         view.queued = false;
         log.hidden = true;
       }
+      search.hidden=!view.isLog;
       view.output = content;
       if (log.hidden || atEnd()) followOutput();
       updateEndButton();
@@ -245,6 +277,9 @@
     heading.setAttribute("data-scroll", "");
     heading.scrollTop = 0;
     byId("suite-summary").hidden = true;
+    search.hidden=true;
+    query.value="";
+    resetFind();
     log.textContent = "";
     log.hidden = confirm.hidden = start.hidden = end.hidden = true;
     note.textContent = "Carregando…";
