@@ -1721,8 +1721,31 @@ setInterval(() => {
 // Daily receipt counts are global and come from the durable executor ledger.
 let weeklyRead = 0, weeklyPending = false;
 const weeklyOpen = byId('weekly-open'), weeklyDialog = byId('weekly-dialog');
-weeklyOpen.parentElement.addEventListener('click', () => {
-  if (!weeklyOpen.disabled) weeklyDialog.showModal();
+const weekList = weeklyDialog.querySelector('.weekly-table');
+function readDay(index, reveal) {
+  const cell = byId('weekly-days').children[index];
+  if (!cell) return;
+  const day = byId('weekly-totals').querySelector('[data-day="' + index + '"]');
+  weekList.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  day.setAttribute('aria-current','true');
+  byId('weekly-date').textContent = cell.title + ' · UTC';
+  if (reveal) day.scrollIntoView({block:'center'});
+}
+weeklyOpen.parentElement.addEventListener('click', event => {
+  if (weeklyOpen.disabled) return;
+  weeklyDialog.showModal();
+  const cell = event.target.closest('.weekly-cell');
+  readDay(cell ? Number(cell.dataset.day) : 83, true);
+});
+weekList.addEventListener('keydown', event => {
+  if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const selected = weekList.querySelector('[aria-current]');
+  if (selected) readDay(Number(selected.dataset.day) + (event.key === 'ArrowRight' ? 1 : -1),true);
+});
+weekList.addEventListener('click', event => {
+  const day = event.target.closest('[data-day]');
+  if (day) readDay(Number(day.dataset.day), false);
 });
 byId('weekly-back').addEventListener('click', () => weeklyDialog.close());
 weeklyDialog.addEventListener('close', () => weeklyOpen.focus({preventScroll:true}));
@@ -1788,6 +1811,7 @@ function renderWeeklyDetails(counts, dates, total, active) {
     values.forEach((count,i)=>{
       const day=document.createElement('span');
       const index=end-7+i;
+      day.dataset.day = index;
       day.textContent=count ?? '–';
       day.title=dates[index]+' · '+(count===null?'Sem histórico':count+' envios');
       day.setAttribute('aria-label',day.title);
@@ -1820,16 +1844,26 @@ async function refreshWeekly() {
       dates.push(shortDate.format(date));
       const cell = document.createElement('i');
       cell.className = 'weekly-cell';
+      cell.dataset.day = i;
       cell.dataset.level = count === null ? 'unknown' : String(count === 0 ? 0 : count < 25 ? 1 : count < 75 ? 2 : count < 125 ? 3 : 4);
-      cell.title = formatter.format(date) + ' · ' + (count === null ? 'Sem histórico disponível' : count + ' envios');
+      cell.title = formatter.format(date) + ' · ' + (count === null ? 'Sem histórico disponível' : count + (count === 1 ? ' envio' : ' envios'));
       if (date.getUTCDate() === 1) cell.classList.add('month-start');
       if (date.getUTCDay() === 1) cell.classList.add('week-start');
       cells.push(cell);
       if (count !== null) { total += count; if (count > 0) active++; }
       date.setUTCDate(date.getUTCDate() + 1);
     }
+    const peak = Math.max(1,...counts);
+    cells.forEach((cell,i) => {
+      if (counts[i] > 0) cell.style.setProperty('--volume', (counts[i]/peak*100)+'%');
+    });
+    const selected = weekList.querySelector('[aria-current]')?.title;
     byId('weekly-days').replaceChildren(...cells);
     renderWeeklyDetails(counts, dates, total, active);
+    if (weeklyDialog.open) {
+      const index = dates.findIndex(date => selected?.startsWith(date));
+      readDay(index < 0 ? 83 : index,false);
+    }
     if (!first) byId('weekly-summary').textContent='Sem histórico disponível';
   } catch {
     byId('weekly-summary').textContent = byId('weekly-days').childElementCount ? 'Histórico · sem sinal' : 'Histórico indisponível';

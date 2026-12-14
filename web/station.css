@@ -2129,7 +2129,19 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
   #weekly-dialog td:has(.daily-counts) { grid-column:1/-1; grid-row:2; }
   #weekly-dialog thead th:nth-child(2) { display:none; }
 }
-#weekly-back { justify-self:end; min-width:96px; }
+#weekly-back { min-width:88px; }
+.week-reading { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+#weekly-date { font:600 14px var(--sans); color:#ffdc9f; }
+#weekly-days { height:20px; align-items:end; }
+#weekly-days .weekly-cell { height:clamp(4px,var(--volume,0%),100%); position:relative; }
+#weekly-days .weekly-cell::before { content:""; position:absolute; inset:auto 0 0; height:20px; }
+#weekly-days .weekly-cell:hover { background:#ffe0a5; }
+#weekly-dialog .daily-counts span { cursor:pointer; line-height:31px; }
+#weekly-dialog .daily-counts [aria-current] { background:#ffdc9f; color:#102024; font-weight:700; }
+#weekly-dialog .daily-counts span:hover { outline:1px solid #ffdc9f; outline-offset:-1px; }
+@media (max-height:560px) {
+  #weekly-days, #weekly-days .weekly-cell::before { height:16px; }
+}
 
 /* Observed resource pressure lights the chassis even when the queue is empty. */
 /* Local backlighting follows the sensor thresholds. The striped interlock
