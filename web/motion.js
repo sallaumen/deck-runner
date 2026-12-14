@@ -103,7 +103,7 @@
     const inbound = state === "running";
     const approved = state === "passed";
     const color = inbound
-      ? projectColors.get(project) || "#8bead8"
+      ? projectColor(project) || "#8bead8"
       : approved
         ? "#adffcb"
         : state === "failed"
@@ -187,8 +187,8 @@
     node.dataset.state = job.state;
     byId("fx-project").textContent = job.meta.project;
     const ink = byId("fx-project-ink");
-    ink.hidden = !projectColors.has(job.meta.project);
-    ink.style.backgroundColor = projectColors.get(job.meta.project) || "";
+    ink.hidden = !projectColor(job.meta.project);
+    ink.style.backgroundColor = projectColor(job.meta.project) || "";
     byId("fx-run-id").textContent = "#" + job.id.slice(-6);
     const counts = new Map();
     for (const entry of batch)
