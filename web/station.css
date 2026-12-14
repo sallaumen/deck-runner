@@ -1875,6 +1875,22 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .display[data-pixel-art=ready] .rail-pack.loaded{background:#1b282b;border-color:#586660}
 .display[data-pixel-art=ready] .waiting-rail .rail-pack.loaded{background:#302c22;border-color:#826b47}
 .display[data-pixel-art=ready] .rail-pack.loaded::after{height:2px;box-shadow:none}
+.display .task-rail .rail-pack.loaded {
+  background:linear-gradient(90deg,#0003 9%,transparent 9% 91%,#0003 91%),
+    color-mix(in srgb,var(--pack-ink) 20%,#0a191d);
+  border:1px solid color-mix(in srgb,var(--pack-ink) 64%,#27342e);
+  border-radius:1px;
+}
+.task-tab[aria-pressed=true] .task-rail .rail-pack.loaded:is(.on-page,:hover) {
+  background:var(--pack-ink);
+  border-color:#fbe6b5;
+  box-shadow:inset 0 -2px #16262766;
+}
+.task-tab[aria-pressed=true] .rail-pack.loaded:is(.on-page,:hover) :is(.packet-project,.packet-code,.packet-rank) {
+  color:#09171b;
+}
+.task-tab[aria-pressed=true] .rail-pack.loaded:hover { outline:1px solid white; outline-offset:-1px; }
+#work-space .task-row:focus-within { background:#203b3d; }
 /* The pet's message is an information surface, not a tooltip. Important
  * messages use bigger type and a deliberate warm panel with WCAG-friendly contrast. */
 .display[data-art=ready] .pet-console{width:49%;gap:8px;right:9px}

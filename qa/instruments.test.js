@@ -278,6 +278,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.locator('#restore-icon').tap();
     await page.locator('#appearance-back').tap();
     assert.equal(await symbol.getAttribute('data-icon'),'cargo');
+    const cargo = page.locator('#running-packs [data-package]');
+    const parcel = cargo.last();
+    await parcel.tap();
+    assert.equal(await page.evaluate(()=>document.activeElement.closest('[data-job]')?.dataset.job),
+      await parcel.getAttribute('data-package'));
+    assert.ok(await parcel.evaluate(el=>el.classList.contains('on-page')));
+    await cargo.first().tap();
     const parcels = await page.locator("#waiting-packs .rail-pack.loaded").count();
     assert.ok(parcels > 0 && parcels <= 7);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),8);
