@@ -346,6 +346,10 @@ attentionAction.addEventListener('click',()=>{
   else if(action==='limits')byId('edit-limits').click();
 });
 const resultRank = {failed:5, disk_limit:4, output_limit:4, timeout:4, interrupted:3, cancelled:2, passed:1};
+function noticeOrder(a,b) {
+  return (resultRank[b.state]||0)-(resultRank[a.state]||0) ||
+    (b.finished||b.started||b.created)-(a.finished||a.started||a.created);
+}
 let petEvent=null,petLastMessage='',dispatchScene=null;
 function renderPet(title,detail,tone){
   const pet=byId('pet-console');
@@ -570,7 +574,7 @@ function updateHeadline(active, queued) {
       data.jobs.reduce(
         (last, job) =>
           Number.isFinite(job.finished) &&
-          (!last || job.finished > last.finished)
+          (!last || job.finished > last.finished || (job.finished === last.finished && noticeOrder(job,last)<0))
             ? job
             : last,
         null,
@@ -1531,7 +1535,7 @@ async function refresh() {
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
     recordFlow(incoming, !previous || previous.instance !== incoming.instance);
-    dispatchScene=window.dispatchMotion?.prepare(previous,incoming,display)||null;
+    dispatchScene=window.dispatchMotion?.prepare(previous,incoming,display,noticeOrder)||null;
     data = incoming;
     lastRead = Date.now() / 1000;
     offline = false;
@@ -1655,7 +1659,7 @@ function signalChanges(previous) {
     if (!previous) byId("live-note").textContent = "";
     return;
   }
-  const latest = changed.reduce((a, b) =>
+  const latest = previous ? changed.reduce((a,b)=>noticeOrder(a,b)<=0?a:b) : changed.reduce((a, b) =>
     (b.finished || b.started || b.created) >
     (a.finished || a.started || a.created)
       ? b
@@ -1676,8 +1680,7 @@ function signalChanges(previous) {
   note.title = latest.meta.label;
   note.dataset.state = latest.state;
   if (!previous) { petEvent = null; return; }
-  const petJob = changed.reduce((best, job) =>
-    (resultRank[job.state] || 0) > (resultRank[best.state] || 0) ? job : best, latest);
+  const petJob = latest;
   const now = Date.now();
   // Quiet updates must not renew or displace a failure that is still on screen.
   const hold = petEvent && now < petEvent.until && resultRank[petEvent.state] >= resultRank.interrupted &&
