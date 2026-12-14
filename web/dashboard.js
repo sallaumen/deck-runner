@@ -339,6 +339,10 @@ const attentionAction=byId('attention-action');
 attentionAction.addEventListener('click',()=>{
   const action=attentionAction.dataset.action;
   if(action==='motors')byId('vcn-readout').click();
+  else if(action==='reasons') {
+    renderWaitGroups();
+    byId("wait-dialog").showModal();
+  }
   else if(action==='queue')document.querySelector('[data-view=waiting]').click();
   else if(action==='projects'){const tab=document.querySelector('[data-view=projects]');tab.click();tab.focus();}
   else if(action==='storage')byId('open-storage').click();
@@ -421,6 +425,10 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
   else{title='Executor de testes livre';detail=free+' vagas nominais para novos testes';tone='idle';action='projects';label='Ver projetos';}
   const strip=byId('station-attention');strip.dataset.tone=tone;
   byId('attention-title').textContent=title;const copy=byId('attention-detail');copy.textContent=detail;copy.title=reason||detail;
+  if (action === "queue" && workView === "waiting") {
+    action = "reasons";
+    label = "Motivos";
+  }
   attentionAction.hidden=!action;attentionAction.dataset.action=action;attentionAction.textContent=label;
   renderPet(title,detail,tone);
 }
@@ -901,6 +909,23 @@ function memoryWait({reason, scheduler}) {
 // Blockers are derived from the published reason and limits; pressure alone
 // is not a claim that a specific job was refused.
 let currentQueueFacts = new Map();
+byId("wait-back").onclick = () => byId("wait-dialog").close();
+function renderWaitGroups() {
+  const groups = new Map();
+  for (const fact of currentQueueFacts.values()) {
+    const group = groups.get(fact.code) || { ...fact, count:0 };
+    group.count++;
+    groups.set(fact.code, group);
+  }
+  const total = currentQueueFacts.size;
+  byId("wait-total").textContent = offline || !data.alive ? "Sem sinal · última fila conhecida" :
+    total ? total + " na fila · todos os projetos" : "A fila está vazia.";
+  const html = [...groups.values()].sort((a,b)=>b.count-a.count).map(group =>
+    `<section><strong>${group.count}</strong><div><b>${esc(group.short)}</b>
+      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg></div></section>`
+  ).join("");
+  writeRows("wait-groups",html);
+}
 function queueFacts(status,active,queued,stale){
   const counts=new Map(),positions=new Map(),facts=new Map();
   for(const j of active)counts.set(j.meta.project,(counts.get(j.meta.project)||0)+1);
@@ -918,7 +943,7 @@ function queueFacts(status,active,queued,stale){
     else if(memory){({code,short,detail}=memory);}
     else if(reason){code='reason';short='Admissão';detail=reason;}
     if(within>1&&!['offline','paused','disk','slots','project'].includes(code)){
-      detail='Aguarda a tarefa anterior do mesmo projeto. Condição de admissão: '+detail;
+      if (code !== 'waiting') detail='Aguarda a tarefa anterior do mesmo projeto. '+detail;
       code='preceding';short='Anterior';
     }
     facts.set(j.id,{rank:index+1,within,code,short,detail});
@@ -1212,6 +1237,7 @@ function render() {
     waiting = queued.filter(select);
   const qFacts=queueFacts(data,active,queued,offline||!data.alive);
   currentQueueFacts = qFacts;
+  if (byId('wait-dialog').open) renderWaitGroups();
   renderTabPacks('running-packs',current,filter.value?data.project_slots:data.slots,offline||!data.alive,qFacts);
   renderTabPacks('waiting-packs',waiting,0,offline||!data.alive,qFacts);
   const finished = data.jobs
@@ -1508,6 +1534,10 @@ function render() {
       : "Última leitura · ") + clock(lastRead);
 }
 function showOffline() {
+  if (byId("wait-dialog").open) {
+    byId("wait-total").textContent = "Sem sinal · motivos indisponíveis";
+    writeRows("wait-groups","");
+  }
   if(!data)renderAttention({slots:0},[],[],true,null);
   byId("summary-name").textContent = "Reconectando…";
   document.body.dataset.state = "offline";
