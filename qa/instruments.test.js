@@ -314,6 +314,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     for(const width of [800,1280]) {
       await page.setViewportSize({width,height:width*5/8});
       await observe();
+      const symbols = page.locator("#running-packs .packet-code svg");
+      assert.equal((await symbols.count())>0, width===800);
+      if(width===800) assert.equal(await symbols.first().locator("path").getAttribute("d"),
+        await page.locator("#running .task-kind-label path").first().getAttribute("d"));
       assert.ok(await page.locator('.task-rail [data-package]').evaluateAll(packs=>packs.length && packs.every(pack=>{
         const icon=pack.querySelector('svg').getBoundingClientRect();
         const text=(pack.querySelector('.packet-rank') || pack.querySelector('.packet-code')).getBoundingClientRect();

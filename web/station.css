@@ -1845,6 +1845,9 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .packet-project svg { display:block; width:18px; height:18px; }
 .rail-pack.loaded :is(.packet-code,.packet-rank) { position:absolute; bottom:2px; inset-inline:0; text-align:center; margin:0; width:auto; font:700 10px/1 var(--sans); color:#ffefd4; }
 .waiting-rail .packet-code { display:none; }
+.task-symbol { width:10px; height:10px; vertical-align:-1px; shape-rendering:crispEdges; }
+.task-kind-label .task-symbol { margin-right:4px; }
+.packet-code .task-symbol { display:block; margin:auto; }
 @media(max-height:680px) {
   .rail-pack.loaded .packet-project { top:calc(50% - 7px); left:2px; transform:none; }
   .packet-project svg { width:12px; height:12px; }

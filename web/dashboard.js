@@ -1176,6 +1176,17 @@ document.querySelectorAll("[data-view]").forEach((button) => {
   };
 });
 byId("enroll").onclick = () => byId("enroll-dialog").showModal();
+const taskSymbols = {
+  test:"M2 0h6v2H7v2l3 4v2H0V8l3-4V2H2zM4 2v3L3 6h4L6 5V2z",
+  lint:"M0 0h7v7H0zM2 2v3h3V2zM6 7l1-1 3 3-1 1z",
+  build:"M0 1h7v2h3v2H6V4H5v6H3V4H0z",
+  format:"M0 0h10v2H0zM3 4h7v2H3zM0 8h8v2H0z",
+  docs:"M1 0h5v3h3v7H1zM3 5v1h4V5zM3 7v1h3V7z",
+  generic:"M1 0l6 5-6 5V7l3-2-3-2zM6 8h4v2H6z",
+};
+function taskSymbol(kind) {
+  return `<svg class="task-symbol" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor" fill-rule="evenodd"><path d="${taskSymbols[kind.id]}"/></svg>`;
+}
 function renderTabPacks(id,jobs,slots,stale,facts){
   const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
   const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
@@ -1199,7 +1210,8 @@ function renderTabPacks(id,jobs,slots,stale,facts){
       const project=document.createElement('span');project.className='packet-project';project.dataset.icon=projectIcon(job.meta.project);
       project.innerHTML=glyph(projectGlyphs[project.dataset.icon]);
       const label=document.createElement('span');label.className='packet-code';
-      label.textContent=compact?kind.code.slice(0,2):kind.code;
+      if (compact) label.innerHTML=taskSymbol(kind);
+      else label.textContent=kind.code;
       pack.append(project,label);
       if(fact){const rank=document.createElement('span');rank.className='packet-rank';rank.textContent=String(fact.rank);pack.append(rank);}
     }
@@ -1470,7 +1482,7 @@ function render() {
       owner +
       '">' +
       projectDot(j.meta.project) +
-      '<span class="task-kind-label" title="'+esc(kind.label)+'">'+esc(kind.label)+'</span> ' +
+      '<span class="task-kind-label" title="'+esc(kind.label)+'">'+taskSymbol(kind)+esc(kind.label)+'</span> ' +
       (fact?'<span class="task-rank" title="'+esc(fact.detail)+'">#'+fact.rank+'</span> ':'') +
       "<b>" +
       project +
