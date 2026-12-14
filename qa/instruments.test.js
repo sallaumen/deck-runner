@@ -59,6 +59,11 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.match(await page.locator('#weekly-date').innerText(),/100 envios/);
     await page.locator('.weekly-table').press('ArrowLeft');
     assert.match(await page.locator('#weekly-date').innerText(),/5 envios/);
+    await page.locator("#day-peak").tap();
+    assert.match(await page.locator("#weekly-date").innerText(),/9 envios/);
+    assert.equal(await page.locator(".peak-day[aria-current]").count(),1);
+    await page.locator("#day-today").tap();
+    assert.match(await page.locator("#weekly-date").innerText(),/100 envios/);
     const comparison = page.locator('#weekly-comparison');
     assert.deepEqual(await comparison.locator('b').allTextContents(),['14 envios','4 envios']);
     assert.match(await comparison.innerText(),/\+10 .*2 de 7 dias ativos .*pico de 9/);
