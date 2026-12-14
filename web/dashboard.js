@@ -69,6 +69,8 @@ const projectPalette = [
 const projectInk = (index) =>
   projectPalette[index] ?? `hsl(${Math.round(index * 137.508) % 360} 73% 73%)`;
 const projectColors = new Map();
+const localInks = new Map();
+const projectColor = name => localInks.get(name) || projectColors.get(name);
 let sampleTime = 0,
   sampleMark = 0,
   advancing = false,
@@ -180,7 +182,7 @@ function renderCrew(active) {
   [...byId("crew-lines").children].forEach((row, index) => {
     row.style.setProperty(
       "--crew-ink",
-      projectColors.get(visible[index].meta.project) || "var(--mint)",
+      projectColor(visible[index].meta.project) || "var(--mint)",
     );
   });
   if (
@@ -594,7 +596,7 @@ function updateHeadline(active, queued) {
   }
   scene.style.setProperty(
     "--bay-ink",
-    (busy && projectColors.get(featured.meta.project)) || "#85f5e5",
+    (busy && projectColor(featured.meta.project)) || "#85f5e5",
   );
   if (display) renderCrew(busy ? active : []);
   const names = [...new Set(active.map((job) => job.meta.project))];
@@ -607,7 +609,7 @@ function updateHeadline(active, queued) {
     for (const name of names.slice(0, 2)) {
       const label = document.createElement("span");
       label.textContent = name;
-      label.style.boxShadow = "inset 0 -2px " + (projectColors.get(name) || "var(--mint)");
+      label.style.boxShadow = "inset 0 -2px " + (projectColor(name) || "var(--mint)");
       if (summary.firstChild) summary.append(" / ");
       summary.append(label);
     }
@@ -765,6 +767,24 @@ const appearanceDialog = byId("appearance-dialog");
 const choice = byId("appearance-project");
 const alias = byId("station-alias");
 const iconGrid = byId("icon-grid");
+const inkGrid = byId("ink-grid");
+const inkNames = ["Azul","Damasco","Lavanda","Menta","Rosa","Lima","Turquesa","Coral"];
+projectPalette.forEach((ink,i) => {
+  const button = document.createElement("button");
+  button.value = ink;
+  button.style.setProperty("--swatch",ink);
+  button.setAttribute("aria-label",inkNames[i]);
+  button.title = inkNames[i];
+  inkGrid.append(button);
+});
+inkGrid.onclick = event => {
+  const button = event.target.closest("button");
+  if (!button || !choice.value) return;
+  if (button.value) localInks.set(choice.value,button.value);
+  else localInks.delete(choice.value);
+  saveAppearance();
+  document.dispatchEvent(new Event("station-ink"));
+};
 const iconLabels = {robot:"Robô", dice:"Dado", audio:"Áudio", cargo:"Carga", music:"Música",
   hive:"Colmeia", terminal:"Terminal", orbit:"Órbita", layers:"Camadas", grid:"Grade"};
 let appearanceKey, localIcons = new Map();
@@ -775,20 +795,29 @@ function loadAppearance() {
   if (appearanceDialog.open) appearanceDialog.close();
   appearanceKey = key;
   localIcons = new Map();
+  localInks.clear();
   let name = "", type;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (typeof saved?.machine === "string") type = saved.machine;
     if (typeof saved?.name === "string") name = saved.name.slice(0,24);
+    for (const [project, ink] of Object.entries(saved?.inks || {}))
+      if (projectPalette.includes(ink)) localInks.set(project, ink);
     for (const [project, icon] of Object.entries(saved?.icons || {}))
       if (typeof icon === "string" && Object.hasOwn(projectGlyphs, icon)) localIcons.set(project, icon);
   } catch { /* Storage is optional on the dedicated display. */ }
   identify(name, type);
+  document.dispatchEvent(new Event("station-ink"));
   appearanceButton.disabled = !data.instance;
 }
 
 function markIcon() {
   const icon = projectIcon(choice.value);
+  iconGrid.style.setProperty("--project-ink",projectColor(choice.value) || "var(--mint)");
+  for (const button of inkGrid.children) {
+    button.disabled = !choice.value;
+    button.setAttribute("aria-pressed",String(button.value === (localInks.get(choice.value)||"")));
+  }
   for (const button of iconGrid.children) {
     button.disabled = !choice.value;
     button.setAttribute("aria-pressed", String(button.value === icon));
@@ -819,7 +848,7 @@ function saveAppearance(event) {
   const name = alias.value.trim();
   identify(name, machine.value);
   try {
-    localStorage.setItem(appearanceKey, JSON.stringify({name, machine:machine.value, icons:Object.fromEntries(localIcons)}));
+    localStorage.setItem(appearanceKey, JSON.stringify({name, machine:machine.value, icons:Object.fromEntries(localIcons), inks:Object.fromEntries(localInks)}));
     byId("appearance-note").textContent = "Salvo neste navegador para este executor.";
   } catch {
     byId("appearance-note").textContent = "Armazenamento indisponível. Vale até recarregar.";
@@ -927,7 +956,7 @@ function queueFacts(status,active,queued,stale){
 }
 
 function cargoStamp(name) {
-  const ink=esc(projectColors.get(name)||'#81dfc3');
+  const ink=esc(projectColor(name)||'#81dfc3');
   const mark=projectGlyphs[projectIcon(name)];
   return `<svg class="cargo-stamp" viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges" color="${ink}">
     <path fill="#071213" d="M1 28h30v3H1z M3 7h2V5h2V3h18v2h2v2h2v21H3z"/>
@@ -942,7 +971,7 @@ function cargoStamp(name) {
   </svg>`;
 }
 function projectDot(name) {
-  const ink = projectColors.get(name) || "none";
+  const ink = projectColor(name) || "none";
   return (
     '<svg class="project-dot" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="' +
     esc(ink) +
@@ -1119,7 +1148,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
   const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
-  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,compact,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColors.get(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
+  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,compact,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColor(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
   if(target.dataset.signature===signature)return;
   // Replacing a receiving cell also invalidates its transfer destination.
   if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stop();
@@ -1133,7 +1162,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
     if(job&&!stale){
       const kind=packetKind(job),fact=facts.get(job.id);
       pack.dataset.package=job.id;pack.dataset.kind=kind.id;pack.dataset.cause=fact?.code||'running';
-      pack.style.setProperty('--pack-ink',projectColors.get(job.meta.project)||'#81dfc3');
+      pack.style.setProperty('--pack-ink',projectColor(job.meta.project)||'#81dfc3');
       pack.title=[job.meta.project,kind.label,job.meta.label,fact?'Chegada #'+fact.rank+' · projeto #'+fact.within+' · '+fact.detail:'Em execução'].join(' · ');
       const project=document.createElement('span');project.className='packet-project';project.dataset.icon=projectIcon(job.meta.project);
       project.innerHTML=glyph(projectGlyphs[project.dataset.icon]);
@@ -1286,7 +1315,7 @@ function render() {
           '<i class="used" title="' +
           esc(title) +
           '"><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><rect width="1" height="1" fill="' +
-          esc(projectColors.get(job.meta.project) || "var(--mint)") +
+          esc(projectColor(job.meta.project) || "var(--mint)") +
           '"/></svg></i>'
         );
       })
@@ -1461,7 +1490,7 @@ function render() {
         .join("") || empty("Nenhum projeto cadastrado."),
     );
     for(const tile of byId('projects').querySelectorAll('.project-tile')){
-      tile.style.setProperty('--project-ink',projectColors.get(tile.dataset.projectSelect)||'#81dfc3');
+      tile.style.setProperty('--project-ink',projectColor(tile.dataset.projectSelect)||'#81dfc3');
       const previous=previousTiles.get(tile.dataset.projectSelect);
       if(dispatchScene&&previous!==undefined&&previous!==tile.dataset.activityKey)tile.classList.add('project-transition');
     }
