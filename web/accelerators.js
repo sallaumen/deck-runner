@@ -22,7 +22,7 @@ function rows(id,items,now,recent){
   if(!items.length){const tr=elt('tr'),td=elt('td',recent?'Nenhum recibo neste período.':'Nenhuma tarefa acelerada registrada.','muted');td.colSpan=5;tr.className='empty-row';tr.append(td);body.append(tr);return;}
   for(const r of items){
     const tr=elt('tr'), task=elt('td'),button=elt('button',workload(r),'receipt-link');
-    button.type='button';button.dataset.receipt=r.id||`${id}-${r.workload}`;button.title=r.workload;button.setAttribute('aria-label','Ver etapas de '+workload(r));button.setAttribute('aria-expanded',String(button.dataset.receipt===selectedReceipt));task.append(button);
+    button.type='button';button.dataset.receipt=r.id||`${id}-${r.workload}`;button.title=r.workload;button.setAttribute('aria-label','Ver etapas de '+workload(r));button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded',String(button.dataset.receipt===selectedReceipt));task.append(button);
     const state=elt('td',activeState(r),r.state);state.dataset.label='Estado';
     const engine=elt('td',names[r.engine]||r.engine);engine.dataset.label='Motor';
     const elapsed=elt('td',sec((r.finished||now)-r.created));elapsed.dataset.label='Tempo';
@@ -35,7 +35,19 @@ function phaseDuration(start,end,now,ongoing){return Number.isFinite(start)&&Num
 function renderDetail(){
   const box=$('receipt-detail');const r=(latest?.[currentTab]||[]).find(x=>(x.id||`${currentTab}-${x.workload}`)===selectedReceipt);
   for(const button of document.querySelectorAll('.receipt-link'))button.setAttribute('aria-expanded',String(button.dataset.receipt===selectedReceipt));
-  box.hidden=!r;if(!r)return;
+  if(!r) { box.close(); return; }
+  const items = latest[currentTab], index = items.indexOf(r);
+  $('receipt-number').textContent = (index+1)+' / '+items.length;
+  for (const step of [-1,1]) {
+    const button = $(step === -1 ? 'prior-receipt' : 'next-receipt');
+    const next = items[index + step];
+    button.setAttribute('aria-disabled',String(!next));
+    button.onclick = () => {
+      if (!next) return;
+      selectedReceipt = next.id || currentTab+'-'+next.workload;
+      renderDetail();
+    };
+  }
   $('detail-title').textContent=workload(r)+' · '+(names[r.engine]||r.engine);
   const now=latest.observed_at,phases=[['Envio',phaseDuration(r.created,r.waiting_at,now,r.state==='uploading')],['Espera',phaseDuration(r.waiting_at,r.started??r.finished,now,r.state==='waiting')],['Execução',phaseDuration(r.started,r.returning_at??r.finished,now,r.state==='running')],['Retorno',phaseDuration(r.returning_at,r.finished,now,r.state==='returning')]];
   const target=$('detail-phases');target.replaceChildren();
@@ -56,8 +68,23 @@ function renderDetail(){
 }
 for(const key of ['active','recent']){$('tab-'+key).addEventListener('click',()=>chooseTab(key,true));$('tab-'+key).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'active':e.key==='End'?'recent':key==='active'?'recent':'active';chooseTab(next,true);$('tab-'+next).focus();}});}
 $('active').addEventListener('click',selectReceipt);$('recent').addEventListener('click',selectReceipt);
-function selectReceipt(event){const button=event.target.closest('.receipt-link');if(!button)return;selectedReceipt=button.dataset.receipt===selectedReceipt?null:button.dataset.receipt;renderDetail();if(selectedReceipt)$('receipt-detail').scrollIntoView({block:'nearest'});}
-$('close-detail').addEventListener('click',()=>{const id=selectedReceipt;selectedReceipt=null;renderDetail();[...document.querySelectorAll('.receipt-link')].find(b=>b.dataset.receipt===id)?.focus();});
+const detail = $('receipt-detail');
+function selectReceipt(event) {
+  const button = event.target.closest('tr')?.querySelector('.receipt-link');
+  if (!button) return;
+  selectedReceipt = button.dataset.receipt;
+  tabChosen = true;
+  renderDetail();
+  detail.showModal();
+}
+$('close-detail').onclick=()=>detail.close();
+detail.onclose=()=>{
+  const id=selectedReceipt;
+  selectedReceipt=null;
+  renderDetail();
+  const source=[...$(currentTab).querySelectorAll('.receipt-link')].find(b=>b.dataset.receipt===id);
+  (source || $('tab-'+currentTab)).focus();
+};
 function renderSensors(hardware){meter('cpu',hardware.cpu_percent);meter('gpu',hardware.gpu_percent);meter('vcn',hardware.vcn_percent);const runner=hardware.runner; $('queue').textContent=runner?`${runner.running} executando · ${runner.queued} aguardando`:'Fila indisponível';$('gpu-extra').textContent=[Number.isFinite(hardware.gpu_temperature_c)?`${hardware.gpu_temperature_c} °C`:null,Number.isFinite(hardware.gpu_clock_mhz)?`${hardware.gpu_clock_mhz} MHz`:null,Number.isFinite(hardware.amd_slow_ppt_w)?`${hardware.amd_slow_ppt_w} W PPT`:null].filter(Boolean).join(' · ')||'Sensores indisponíveis';}
 function render(data){latest=data;$('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
 // Peak and mean share an absolute scale. Unknown intervals stay invisible.
@@ -70,6 +97,15 @@ function inspectBucket(i){
   $('instant').textContent=i<0?'Janela inteira':new Date(selectedTime*1000).toLocaleString('pt-BR',{
     day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
   });
+  $('instant').setAttribute('aria-label', i<0 ? 'Janela inteira' : $('instant').textContent+' · Voltar à janela inteira');
+  for (const step of [-1,1]) {
+    const button = $(step < 0 ? 'sample-prev' : 'sample-next');
+    const counts = timeline.sample_counts;
+    let n = i<0 && step<0 ? counts.length-1 : i+step;
+    while (counts[n] === 0) n += step;
+    button.setAttribute('aria-disabled', String(!counts[n]));
+    button.onclick = () => { if (counts[n]) inspectBucket(n); };
+  }
   const readings=[];
   for(const card of $('hardware-history').children){
     card.querySelector('.selected')?.classList.remove('selected');
@@ -81,6 +117,7 @@ function inspectBucket(i){
   }
   scan.setAttribute('aria-valuetext',[$('instant').textContent,...readings].join(', '));
 }
+$('instant').onclick=()=>inspectBucket(-1);
 scan.addEventListener('input',()=>inspectBucket(scan.valueAsNumber));
 $('hardware-history').addEventListener('click',e=>{
   const slot=e.target.closest('.history-slot');
@@ -195,7 +232,7 @@ for (const key of ['screen', 'station', 'project'])
 stationLink.setAttribute('href', home.pathname + home.search);
 if (params.get('station') === '1') {
   connectPad(() => {
-    if (!$('receipt-detail').hidden) $('close-detail').click();
+    if (detail.open) detail.close();
     else stationLink.click();
   });
 }
