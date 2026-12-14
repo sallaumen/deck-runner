@@ -1067,6 +1067,12 @@ function pager(id, redraw) {
 }
 const workPage = pager("work-pages", render);
 const archivePage = pager("archive-pages", render);
+const outcome = byId("outcome");
+outcome.value = display ? "latest" : "all";
+outcome.onchange = () => {
+  pages.delete("history");
+  render();
+};
 const crewPage = pager("crew-pages", render);
 function projectColumns(){
   const box=byId('projects');
@@ -1303,9 +1309,16 @@ function render() {
   byId("projectCount").textContent = allNames.length;
   byId("waitingCount").textContent = waiting.length;
   const projectsToShow = new Set(allNames);
-  const results = display
-    ? history.filter((j) => projectsToShow.delete(j.meta.project))
-    : history;
+  outcome.hidden = archiveView !== "history";
+  const results = history.filter(j => {
+    switch (outcome.value) {
+      case "latest": return projectsToShow.delete(j.meta.project);
+      case "failed": return ["failed","timeout","disk_limit","output_limit"].includes(j.state);
+      case "stopped": return ["cancelled","interrupted"].includes(j.state);
+      case "passed": return j.state === "passed";
+      default: return true;
+    }
+  });
   const activeRows = workPage(
     workView === "running" ? current : waiting,
     room("work-space"),
@@ -1497,7 +1510,7 @@ function render() {
             resultTime(j.finished) +
             "</time></div>",
         )
-        .join("") || empty("Nenhum resultado registrado."),
+        .join("") || empty(history.length ? "Sem resultados neste filtro." : "Nenhum resultado registrado."),
     );
   }
   if (offline) showOffline();
