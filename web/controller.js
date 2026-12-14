@@ -11,8 +11,10 @@
   let reading = null;
 
   const search=byId("log-search"), query=byId("log-query"), hit=byId("log-hit");
+  let offsets = [], current = -1;
   function resetFind(){
-    search.querySelector("button").textContent="Buscar";
+    offsets = [];
+    current = -1;
     hit.textContent="";
     if (log.querySelector("mark")) log.textContent=log.textContent;
   }
@@ -20,22 +22,36 @@
     resetFind();
     updateEndButton();
   });
-  search.onsubmit=event=>{
-    event.preventDefault();
+  function find(step) {
     if (!query.value) return query.focus();
-    const text=log.textContent;
-    const pattern=new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
-    const previous=log.querySelector("mark");
-    if (previous) pattern.lastIndex=(previous.previousSibling?.length||0)+previous.textContent.length;
-    // A failed global search resets lastIndex, so the second pass wraps.
-    const match=pattern.exec(text)||(previous && pattern.exec(text));
-    if (!match) { hit.textContent="Sem resultado"; return; }
-    const mark=document.createElement("mark");
-    mark.textContent=match[0];
-    log.replaceChildren(text.slice(0,match.index),mark,text.slice(match.index+match[0].length));
+    const text = log.textContent;
+    if (!offsets.length) {
+      const pattern=new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
+      // The reader buffers new output for the lifetime of a query.
+      for (const match of text.matchAll(pattern)) offsets.push(match.index);
+      if (!offsets.length) { hit.textContent = "Sem resultado"; return; }
+      current = step > 0 ? 0 : offsets.length - 1;
+    } else {
+      current = (current + step + offsets.length) % offsets.length;
+    }
+    const index = offsets[current];
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(index, index + query.value.length);
+    const before = text.slice(0, index);
+    log.replaceChildren(before, mark, text.slice(index + mark.textContent.length));
     mark.scrollIntoView({block:"center"});
-    hit.textContent="Linha "+text.slice(0,match.index).split("\n").length;
-    search.querySelector("button").textContent="Próxima";
+    hit.textContent = (current + 1) + "/" + offsets.length + "\nLinha " + before.split("\n").length;
+  }
+  search.onsubmit = event => {
+    event.preventDefault();
+    find(1);
+  };
+  byId("log-prev").onclick = () => find(-1);
+  query.onkeydown = event => {
+    if (event.shiftKey && event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      find(-1);
+    }
   };
 
   function atEnd() {

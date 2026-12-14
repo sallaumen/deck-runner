@@ -84,6 +84,11 @@ function connectPad(backAction) {
   function shoulder(forward) {
     const dialog = document.querySelector("dialog[open]");
     if (dialog) {
+      const query = dialog.querySelector("#log-query");
+      if (query?.value && query.getClientRects().length) {
+        dialog.querySelector(forward ? "#log-next" : "#log-prev").click();
+        return;
+      }
       const week = dialog.querySelector("#weekly-period [aria-pressed=true]");
       if (week) {
         const target = forward ? week.nextElementSibling : week.previousElementSibling;
