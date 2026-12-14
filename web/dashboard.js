@@ -1838,6 +1838,7 @@ function stepDay(delta) {
   const selected=weekList.querySelector('[aria-current]');
   if (selected) readDay(Number(selected.dataset.day)+delta,true);
 }
+byId('day-today').onclick=()=>readDay(83,true);
 byId('day-before').onclick=()=>stepDay(-1);
 byId('day-after').onclick=()=>stepDay(1);
 weekList.addEventListener('keydown', event => {
@@ -1886,6 +1887,13 @@ function showComparison({periods, signed}, length) {
   byId('weekly-comparison').replaceChildren(...rows,note);
 }
 function renderWeeklyDetails(counts, dates, total, active) {
+  const closed = counts.slice(0,-1);
+  const highest = Math.max(0,...closed);
+  const peakDay = closed.lastIndexOf(highest);
+  const peakButton = byId("day-peak");
+  peakButton.disabled = !highest;
+  peakButton.title = highest ? dates[peakDay]+" · "+highest+" envios" : "Sem envios em dias completos";
+  peakButton.onclick = () => readDay(peakDay,true);
   const summary = (active===1?'1 dia ativo':active+' dias ativos') + ' · ' + total + (total===1?' envio':' envios');
   byId('weekly-description').textContent = summary + ' · UTC. A comparação exclui hoje.';
   const buttons = byId('weekly-period').querySelectorAll('button');
@@ -1919,6 +1927,7 @@ function renderWeeklyDetails(counts, dates, total, active) {
       day.setAttribute('aria-label',day.title);
       if(count!==null) day.style.setProperty('--height',100*count/peak+'%');
       if(index===83) day.className='today';
+      if(highest && index===peakDay) day.classList.add('peak-day');
       pattern.append(day);
     });
     cell.append(pattern);row.append(period,cell,value);rows.push(row);
