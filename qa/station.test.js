@@ -727,11 +727,17 @@ test(
             baseline,
             "One job changed the dashboard at " + w + "x" + h,
           );
-          assert.deepEqual(
-            await boxes(["#running .job"]),
-            jobRect,
-            "Row resized when the queue shrank",
-          );
+          const single=(await boxes(["#running .job"]))["#running .job"];
+          const space=baseline["#work-space"];
+          const expanded=mode.includes("screen=1") && h>=681 && space[3]>=108 && space[2]>=490;
+          assert.equal(await page.locator("#running .cargo-stamp").isVisible(),expanded);
+          if (expanded) {
+            assert.deepEqual(single.slice(0,3),jobRect["#running .job"].slice(0,3));
+            assert.ok(Math.abs(single[3]-Math.min(space[3],160))<=1);
+            assert.ok(bottomOf(single)<=bottomOf(space)+1);
+          } else {
+            assert.deepEqual(single,jobRect["#running .job"],"Compact row moved");
+          }
           shown = {
             ...sample,
             jobs: [],
