@@ -2230,12 +2230,14 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 #weekly-dialog .peak-day { box-shadow:inset 0 3px #ffcc72; }
 #day-peak:enabled { color:var(--warm); }
 #day-today,#day-peak { min-height:44px; }
-.week-reading #weekly-date { flex:1; }
+.week-reading .day-reading { flex:1; }
+#day-change { display:block; color:var(--mint); font-size:13px; min-height:1.2em; }
+.daily-counts .same-weekday { box-shadow:inset 2px 0 #80dac1,inset -2px 0 #80dac1; }
 .week-reading [aria-disabled] { font-size:23px; min-width:46px; color:var(--warm); }
 .week-reading [aria-disabled=true] { opacity:.38; cursor:default; }
 @media(max-width:560px) {
   .week-reading { display:grid; grid-template-columns:auto auto 1fr 1fr auto; gap:6px; }
-  .week-reading #weekly-date { grid-column:1/-1; grid-row:1; }
+  .week-reading .day-reading { grid-column:1/-1; grid-row:1; }
   #weekly-dialog table { font-size:13px; }
   #weekly-back { justify-self:end; min-width:0; }
   .week-reading button { padding-inline:4px; }
