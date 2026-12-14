@@ -142,10 +142,18 @@ function renderHistory(data){
     const series=data.series[key];const known=series.peak.filter(Number.isFinite);const ceiling=unit==='%'?100:Math.max(1,...known);
     if (unit === '%') {
       const marker = $(color+'-bar').nextElementSibling;
-      marker.hidden = !known.length;
+      const jump = $('peak-'+color);
+      jump.hidden = marker.hidden = !known.length;
       if (known.length) {
         const peak = Math.max(...known);
         marker.style.left = peak+'%';
+        jump.title='Ver pico de '+label+' · '+peak+'%';
+        jump.setAttribute('aria-label',jump.title);
+        jump.onclick=()=>{
+          inspectBucket(series.peak.lastIndexOf(peak));
+          scan.focus({preventScroll:true});
+          scan.scrollIntoView({block:'nearest'});
+        };
         marker.title = 'Pico observado na janela · '+peak+'%';
       }
     }
@@ -221,7 +229,7 @@ $('hours').addEventListener('change',()=>{
   update();
 });
 function clearScope() {
-  for (const mark of document.querySelectorAll('.scale i')) mark.hidden = true;
+  for (const mark of document.querySelectorAll('.scale i, .peak-link')) mark.hidden = true;
   scan.parentElement.hidden=true;
   selectedTime=null;
 }
