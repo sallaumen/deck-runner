@@ -96,6 +96,15 @@ function renderHistory(data){
   $('sample-total').textContent=`${data.sample_counts.reduce((a,b)=>a+b,0)} amostras`;
   for(const [key,label,unit,color] of [['cpu_percent','CPU','%','cpu'],['gpu_percent','GPU Vulkan','%','gpu'],['vcn_percent','Motor VCN','%','vcn'],['queued','Fila aguardando','','queue']]){
     const series=data.series[key];const known=series.peak.filter(Number.isFinite);const ceiling=unit==='%'?100:Math.max(1,...known);
+    if (unit === '%') {
+      const marker = $(color+'-bar').nextElementSibling;
+      marker.hidden = !known.length;
+      if (known.length) {
+        const peak = Math.max(...known);
+        marker.style.left = peak+'%';
+        marker.title = 'Pico observado na janela · '+peak+'%';
+      }
+    }
     const card=elt('article'),title=elt('h2',label),chart=elt('div',undefined,`history hardware-chart ${color}`);
     chart.setAttribute('role','img');chart.setAttribute('aria-label',`${label}, média e pico por intervalo`);
     for(let i=0;i<series.mean.length;i++){
@@ -136,7 +145,7 @@ async function update() {
     if (document.hidden || hours!==$('hours').value || windowHours!==$('hardware-hours').value) return;
     if (history.value) renderHistory(history.value);
     else {
-      scan.parentElement.hidden=true;selectedTime=null;
+      clearScope();
       $('sample-total').textContent='Indisponível';
       $('hardware-history').replaceChildren(elt('p',
         'Sem histórico de sensores. A estação vai tentar novamente.', 'history-unavailable'));
@@ -163,7 +172,13 @@ $('hours').addEventListener('change',()=>{
   $('connection').textContent='Consultando recibos…';
   update();
 });
+function clearScope() {
+  for (const mark of document.querySelectorAll('.scale i')) mark.hidden = true;
+  scan.parentElement.hidden=true;
+  selectedTime=null;
+}
 $('hardware-hours').addEventListener('change',()=>{
+  clearScope();
   $('hardware-history').replaceChildren();
   $('sample-total').textContent='Consultando…';
   update();
