@@ -697,7 +697,7 @@ function highlightOutput(previous) {
 }
 // Sprite atlas and scene are assets, not external requests. Keep the vector
 // fallback until the entire art set is decoded.
-Promise.all(['station-atlas.webp','station-scene.webp','station-pilot.webp'].map(src=>new Promise((resolve,reject)=>{
+Promise.all(['station-atlas.webp','skyline.webp','station-pilot.webp'].map(src=>new Promise((resolve,reject)=>{
   const asset=new Image();asset.onload=resolve;asset.onerror=reject;asset.src='/assets/'+src;
 }))).then(()=>document.body.dataset.art='ready').catch(()=>{});
 const pixelAtlas=new Image();pixelAtlas.onload=()=>document.body.dataset.pixelArt='ready';pixelAtlas.src='/assets/station-pixel-atlas.webp';
