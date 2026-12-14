@@ -2545,6 +2545,8 @@ body:not(.display) #filter { min-height:30px; }
 #interval-rows button svg { flex:none; }
 :is(#activity-totals,#interval-rows) tr:has(button:enabled) { cursor:pointer; }
 #interval-rows tr:is(:focus-within,:has([aria-pressed=true])) { background:#ffbf5226; color:#ffd58a; }
+#interval-rows th:first-child:not(:has(button)) { height:44px; padding-left:4px; }
+#interval-rows td[colspan] { color:var(--mint); font-weight:700; }
 #interval-back { justify-self:end; }
 body #filter, body #activity-period, body #fx-mode {
   appearance:none;

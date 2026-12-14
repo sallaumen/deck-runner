@@ -57,13 +57,17 @@
   function traceButton(row) {
     return `<button data-project="${esc(row.name)}" aria-pressed="${row.name === highlight}" aria-label="Destacar ${esc(row.name)} no gráfico" ${!row.count&&!row.runtime?'disabled':''}><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</button>`;
   }
-  function inspectBucket(index, {start, bucket_seconds}, rows, left, right) {
+  function inspectBucket(index, {start, bucket_seconds, queue}, rows, left, right) {
+    const flowOnly = !rows;
+    byId("interval-title").textContent = flowOnly ? "Fluxo da estação" : "Ritmo por projeto";
+    const headings = flowOnly ? ["Estação", "No fim", "Pico"] : ["Projeto", "Envios", "Tempo em execução"];
+    dialog.querySelectorAll("thead th").forEach((th,i) => th.textContent = headings[i]);
     // Match the two chart scales even when stepping across quiet intervals.
     function reading(row, value, ratio, dashed = false) {
       return `<td>${esc(value)}<svg width="100%" height="3" aria-hidden="true"><line x2="${100 * ratio}%" stroke="${color(row)}" stroke-width="5" ${dashed ? 'stroke-dasharray="4 3"' : ""}/></svg></td>`;
     }
     // Keep the selected window stable when the live graph advances.
-    const last = rows[0].requests.length - 1;
+    const last = (flowOnly ? queue.finished : rows[0].requests).length - 1;
     function show(i) {
       if (i < 0 || i > last) return;
       index = i;
@@ -73,6 +77,12 @@
       previous.setAttribute("aria-disabled", String(!index));
       next.setAttribute("aria-disabled", String(index === last));
       const body = byId("interval-rows");
+      if (flowOnly) {
+        body.innerHTML = ["queued","running"].map((key,n) =>
+          `<tr><th scope="row">${n ? "Executando" : "Na fila"}</th><td>${number.format(queue[key][i])}</td><td>${number.format(queue[key+"_peak"][i])}</td></tr>`
+        ).join("") + `<tr><th scope="row">Encerradas no intervalo</th><td colspan="2">${number.format(queue.finished[i])}</td></tr>`;
+        return;
+      }
       const focused = document.activeElement.closest("#interval-rows tr")?.sectionRowIndex;
       body.innerHTML = rows.map(row =>
         `<tr><th scope="row">${traceButton(row)}</th>
@@ -92,14 +102,15 @@
 
   function plotCombined(target, rows) {
     target.onclick = null;
+    inspect.disabled = target.hidden ? !durableFlow : true;
     if (!rows.length || !rows.some(row => row.requests.some(Boolean) || row.seconds.some(Boolean))) {
-      inspect.disabled = true;
+      inspect.onclick = inspectFlow;
       target.innerHTML = '<p class="activity-empty">Nenhuma atividade neste período.</p>';
       return;
     }
     const count=rows[0].requests.length, left=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.requests)),true), right=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.seconds.map(v=>v/60))),false);
-    inspect.disabled = target.hidden;
-    inspect.onclick = () => inspectBucket(count - 1, sample, rows, left, right);
+    if (!target.hidden) inspect.disabled = false;
+    inspect.onclick = () => target.hidden ? inspectFlow() : inspectBucket(count - 1, sample, rows, left, right);
     target.onclick = event => {
       const index = event.target.dataset.bucket;
       if (index !== undefined) inspectBucket(Number(index), sample, rows, left, right);
@@ -123,13 +134,23 @@
   // On the Deck the flow instruments otherwise have no independent space.
   const compactFlow = matchMedia("(min-width:720px) and (max-height:900px) and (min-aspect-ratio:6/5)");
   const flowToggle = byId("flow-toggle"), flow = byId("flow-console"), plot = byId("request-plot"), flowPeriod = byId("flow-period");
+  function inspectFlow() {
+    if (durableFlow) inspectBucket(durableFlow.queue.finished.length - 1, durableFlow);
+  }
+  flow.addEventListener("click", event => {
+    const svg = event.target.closest(".flow-card svg");
+    if (!svg || !durableFlow || !plot.hidden) return;
+    const box = svg.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width * 120 - 2) / 116;
+    inspectBucket(Math.round(Math.max(0, Math.min(1, x)) * (durableFlow.queue.finished.length - 1)), durableFlow);
+  });
   function showFlow(enabled) {
     flowToggle.setAttribute("aria-pressed", String(enabled));
     flowToggle.textContent = enabled ? "Ritmo" : "Fluxo";
     flowToggle.setAttribute("aria-label", enabled ? "Mostrar ritmo por projeto" : "Mostrar fluxo global da estação");
     byId("requests-title").textContent = enabled ? "Fluxo da estação" : "Ritmo por projeto";
-    inspect.disabled = enabled || !plot.querySelector("svg");
-    if (enabled) inspect.removeAttribute("aria-label");
+    inspect.disabled = enabled ? !durableFlow : !plot.querySelector("svg");
+    if (enabled) inspect.setAttribute("aria-label", "Consultar fluxo por intervalo");
     else inspect.setAttribute("aria-label", "Consultar intervalos por projeto");
     plot.hidden = enabled;
     for (const el of document.querySelectorAll(".combined-figure .chart-key, .combined-figure .activity-unit")) el.hidden = enabled;
