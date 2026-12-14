@@ -54,6 +54,20 @@
     }
   };
 
+  const size = byId("log-size");
+  const sizeKey = "deck-runner-large-log";
+  try { size.ariaPressed = String(localStorage.getItem(sizeKey) === "true"); } catch {}
+  size.onclick = () => {
+    const tail = atEnd();
+    const position = log.scrollTop / log.scrollHeight;
+    size.ariaPressed = String(size.ariaPressed !== "true");
+    try { localStorage.setItem(sizeKey, size.ariaPressed); } catch {}
+    const mark = log.querySelector("mark");
+    if (mark) mark.scrollIntoView({block:"center"});
+    else log.scrollTop = tail ? log.scrollHeight : position * log.scrollHeight;
+    updateEndButton();
+  };
+
   function atEnd() {
     return log.scrollHeight - log.scrollTop - log.clientHeight <= 3;
   }

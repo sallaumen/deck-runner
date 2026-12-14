@@ -576,10 +576,11 @@
         hidden
       ></pre>
       <form id="log-search" role="search" hidden>
-        <input type="search" id="log-query" aria-label="Buscar nesta saída" placeholder="Buscar nesta saída" maxlength="128" autocomplete="off" spellcheck="false" />
+        <input type="search" id="log-query" aria-label="Buscar nesta saída" placeholder="Buscar" maxlength="128" autocomplete="off" spellcheck="false" />
         <output for="log-query" id="log-hit"></output>
         <button type="button" id="log-prev" aria-label="Ocorrência anterior" title="Anterior · L1 ou Shift+Enter">↑</button>
         <button type="submit" id="log-next" aria-label="Próxima ocorrência" title="Próxima · R1 ou Enter">↓</button>
+        <button type="button" id="log-size" aria-label="Texto ampliado" title="Texto ampliado" aria-pressed="false">A+</button>
       </form>
       <p id="dialog-message" role="status"></p>
       <div class="dialog-actions">
