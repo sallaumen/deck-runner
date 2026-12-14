@@ -371,6 +371,21 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     shown={...shown,paused:false};
     await observe();
     await page.keyboard.press('Escape');
+    let outputText="amostra A";
+    const feed = route=>route.fulfill({body:outputText});
+    await page.route("**/logs/*",feed);
+    await page.locator('[data-view="running"]').click();
+    await page.locator('#running .job-title').first().click();
+    await page.locator('#hold-log').tap();
+    outputText="amostra B";
+    await page.evaluate(()=>refresh());
+    await page.locator('#log-end').waitFor();
+    assert.equal(await page.locator('#dialog-log').textContent(),"amostra A");
+    await page.locator('#hold-log').tap();
+    assert.equal(await page.locator('#dialog-log').textContent(),"amostra B");
+    await page.locator('#dialog-back').tap();
+    await page.unroute("**/logs/*",feed);
+
     // Both Deck landscape sizes expose the real global flow without moving tasks.
     for (const [width,height] of [[1280,800],[800,500]]) {
       await page.setViewportSize({width,height});
