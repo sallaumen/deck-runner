@@ -148,6 +148,8 @@ h1 { font-family:"Chakra Petch",Barlow,sans-serif; font-weight:600; letter-spaci
 .receipt-detail [aria-disabled=true] { opacity:.45; cursor:default; }
 .receipt-detail .detail-phases b { font-size:16px; }
 .receipt-detail .detail-phases small, .receipt-detail #detail-info { font-size:13px; }
+#receipt-warning, #active-panel.stale td { color:#ffc688; }
+#active-panel.stale tr:not(.empty-row) { background:repeating-linear-gradient(135deg,#e8984410 0 4px,transparent 4px 11px); }
 .receipt-section tr:has(.receipt-link) { cursor:pointer; }
 .receipt-section tr:has(.receipt-link):is(:hover,:focus-within) { background:#294344; }
 @media(max-width:480px) { .receipt-detail .detail-phases { grid-template-columns:1fr 1fr; } }

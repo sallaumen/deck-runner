@@ -1082,6 +1082,24 @@ function pager(id, redraw) {
     redraw();
     showChange(key);
   }
+  const panel = nav.closest(".board, .activity-key");
+  if (panel) {
+    let start;
+    panel.addEventListener("touchstart", e => {
+      start = !nav.hidden && e.touches.length === 1 && !e.target.closest("select,input,[data-cancel]")
+        ? e.touches[0] : null;
+    }, {passive:true});
+    panel.addEventListener("touchcancel", () => { start = null; });
+    panel.addEventListener("touchend", e => {
+      const finger = start;
+      start = null;
+      if (!finger || nav.hidden || e.touches.length) return;
+      const end = e.changedTouches[0], dx = end.clientX - finger.clientX;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(end.clientY - finger.clientY)) return;
+      e.preventDefault();
+      goTo(pages.get(key) + (dx < 0 ? 1 : -1));
+    }, {passive:false});
+  }
   choose.onclick = () => {
     jump.dataset.pageKey = key;
     byId("page-title").textContent = pageTitles[key];
@@ -1615,8 +1633,8 @@ async function refresh() {
       signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) throw Error();
-    const previous = offline || resync ? null : data;
     const incoming = await r.json();
+    const previous = offline || resync ? null : data;
     if (!previous?.alive || previous.instance !== incoming.instance) petEvent = null;
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
@@ -1830,6 +1848,10 @@ function connect() {
   if (!events && window.EventSource) {
     events = new EventSource("/api/events");
     events.addEventListener("queue", fromStream);
+    // Reopening the stream does not guarantee a queue event for missed changes.
+    events.addEventListener("error", () => {
+      events.addEventListener("open", fromStream, {once:true});
+    });
   }
   fromStream();
 }

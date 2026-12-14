@@ -9,11 +9,11 @@ import { webkit } from 'playwright';
 test('accelerator console distinguishes hardware sensors, receipts and waiting reasons', {timeout:60000}, async()=>{
   const fixture=fileURLToPath(new URL('../scripts/preview.py',import.meta.url));
   const service=spawn('python3',['-u',fixture,'--port','0'],{stdio:['ignore','pipe','inherit']});
-  const output=createInterface({input:service.stdout});let browser;
+  const output=createInterface({input:service.stdout});let browser,context;
   try {
     const [line]=await once(output,'line',{signal:AbortSignal.timeout(8000)});
     const url=new URL(line.match(/http:\/\/\S+/)[0]);
-    browser=await webkit.launch();const page=await browser.newPage({viewport:{width:1280,height:800}});
+    browser=await webkit.launch();context=await browser.newContext({viewport:{width:1280,height:800}});const page=await context.newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const now=Date.now()/1000;
     const summary={observed_at:now, engines:[{engine:'vulkan',active:{waiting:1},completed:{passed:1},execution_seconds:Array(24).fill(0),mean_execution_seconds:.6,mean_queue_seconds:1.2,input_bytes:2048,output_bytes:1200}],active:[{id:'active-1',engine:'vulkan',workload:'whisper',state:'waiting',waiting_reason:'shared_memory',created:now-5,input_bytes:2048}],recent:[{id:'recent-1',engine:'vaapi',workload:'video_h264',state:'passed',created:now-3,waiting_at:now-2.9,started:now-2.8,returning_at:now-2.5,finished:now-2.4,input_bytes:2048,output_bytes:1200}]};
@@ -28,6 +28,16 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     assert.equal(await page.locator('.nav-link').getAttribute('href'),'/');
     assert.ok(await page.locator('img.brandmark').evaluate(el=>el.complete&&el.naturalWidth>0));
     await page.evaluate(()=>document.fonts.ready);
+    const intercept = route=>route.abort();
+    await page.locator('#active .receipt-link').click();
+    await page.route('**/api/accelerators?*',intercept);
+    await page.evaluate(()=>update());
+    assert.match(await page.locator('#receipt-warning').innerText(), /Sem atualização desde/);
+    assert.equal(await page.locator('#active-panel.stale').count(),1);
+    await page.unroute('**/api/accelerators?*',intercept);
+    await page.evaluate(()=>update());
+    assert.ok(await page.locator('#receipt-warning').isHidden());
+    await page.keyboard.press('Escape');
     assert.ok(await page.evaluate(()=>document.fonts.check('600 24px "Chakra Petch"')));
     await page.locator('#tab-recent').click();
     await page.getByText('Concluído no Deck',{exact:true}).first().waitFor();
@@ -109,5 +119,5 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     assert.equal(await page.locator('body.display.station').count(),1);
     await page.waitForFunction(()=>document.querySelector('#filter').value==='atlas');
     assert.deepEqual(errors,[]);
-  } finally {if(browser)await browser.close();service.kill();output.close();}
+  } finally {await context?.close();if(browser)await browser.close();service.kill();output.close();}
 });
