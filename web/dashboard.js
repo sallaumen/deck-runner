@@ -340,18 +340,21 @@ function setInstrument(id, value, usage, detail, tone) {
 byId("wait-back").onclick = () => byId("wait-dialog").close();
 function renderWaitGroups() {
   const groups = new Map();
-  for (const fact of currentQueueFacts.values()) {
-    const group = groups.get(fact.code) || { ...fact, count:0 };
+  for (const [id,fact] of currentQueueFacts) {
+    const group = groups.get(fact.code) || { ...fact, id, count:0 };
     group.count++;
     groups.set(fact.code, group);
   }
   const total = currentQueueFacts.size;
   byId("wait-total").textContent = offline || !data.alive ? "Sem sinal · última fila conhecida" :
     total ? total + " na fila · todos os projetos" : "A fila está vazia.";
-  const html = [...groups.values()].sort((a,b)=>b.count-a.count).map(group =>
-    `<section><strong>${group.count}</strong><div><b>${esc(group.short)}</b>
-      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg></div></section>`
-  ).join("");
+  const html = [...groups.values()].sort((a,b)=>b.count-a.count).map(group => {
+    const first = data.jobs.find(j=>j.id===group.id);
+    const link = first && group.code!=="offline" ?
+      `<a href="/logs/${encodeURIComponent(first.id)}">#${group.rank} · ${esc(first.meta.project)} · ${esc(first.meta.label)} ›</a>` : "";
+    return `<section><strong>${group.count}</strong><div><b>${esc(group.short)}</b>
+      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg>${link}</div></section>`;
+  }).join("");
   writeRows("wait-groups",html);
 }
 const attentionAction=byId('attention-action');

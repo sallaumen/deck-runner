@@ -306,11 +306,13 @@
     const isLog = url.pathname.startsWith("/logs/");
     if (!isLog && !station) return;
     event.preventDefault();
+    const waitDialog=item.closest("#wait-dialog");
+    if (waitDialog) waitDialog.close();
     reading?.cancel.abort();
     reading = {
       id: decodeURIComponent(url.pathname.split("/").pop()),
       href: url.href,
-      source: item,
+      source: waitDialog ? document.querySelector('[data-view=waiting]') : item,
       fromTrend: !!item.closest("#trend"),
       isLog,
       cancel: new AbortController(),

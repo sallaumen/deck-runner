@@ -2704,6 +2704,10 @@ body #filter, body #activity-period, body #fx-mode {
 #wait-total { color:var(--muted); }
 #wait-groups { max-height:45dvh; overflow:auto; padding:0 10px; margin:6px 0 12px; }
 #wait-groups section { display:grid; grid-template-columns:46px minmax(0,1fr); align-items:center; border-top:1px solid var(--line); padding:7px 0; }
+#wait-groups a {
+  display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  line-height:44px; color:var(--mint); font-weight:600;
+}
 #wait-groups strong { color:var(--warm); font:600 24px "Chakra Petch",var(--sans); }
 #wait-groups p { color:var(--muted); font-size:14px; line-height:1.2; margin:2px 0 6px; overflow-wrap:anywhere; }
 #wait-groups svg { display:block; color:var(--warm); background:#304346; }
