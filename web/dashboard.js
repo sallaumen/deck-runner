@@ -759,6 +759,15 @@ const projectGlyphs = {
   layers: "M5 0h2v1h2v1h2v2H9v1H7v1H5V5H3V4H1V2h2V1h2z M1 6h2v1h2v1h2V7h2V6h2v3H9v1H7v1H5v-1H3V9H1z",
   grid: "M1 1h4v4H1z M7 1h4v4H7z M1 7h4v4H1z M7 7h4v4H7z"
 };
+// Keep default emblems stable when the local picker gains more options.
+const automaticIcons = Object.keys(projectGlyphs);
+Object.assign(projectGlyphs, {
+  bolt:"M6 0H10L7 5H11L3 12L5 7H1Z",
+  flag:"M1 0H3V1H11V7H3V12H1Z",
+  moon:"M3 1H7V2H5V4H4V7H5V8H7V9H10V8H11V10H9V11H3V10H2V9H1V3H2V2H3Z",
+  chip:"M2 2H10V10H2Z M4 4V8H8V4Z M3 0H5V2H3Z M7 0H9V2H7Z M3 10H5V12H3Z M7 10H9V12H7Z M0 3H2V5H0Z M0 7H2V9H0Z M10 3H12V5H10Z M10 7H12V9H10Z",
+  heart:"M1 2H5V3H7V2H11V3H12V6H11V7H10V8H9V9H8V10H7V11H5V10H4V9H3V8H2V7H1V6H0V3H1Z"
+});
 const machines = {
   deck: "M1 3h10v1h1v5h-1v1H1V9H0V4h1z M3 4v5h6V4z M1 5v1h1V5z M10 7v1h1V7z",
   windows: "M1 1h7v7H5v1h2v1H2V9h2V8H1z M2 2v4h5V2z M9 1h3v9H9z M10 3v1h1V3z",
@@ -813,7 +822,8 @@ inkGrid.onclick = event => {
   document.dispatchEvent(new Event("station-ink"));
 };
 const iconLabels = {robot:"Robô", dice:"Dado", audio:"Áudio", cargo:"Carga", music:"Música",
-  hive:"Colmeia", terminal:"Terminal", orbit:"Órbita", layers:"Camadas", grid:"Grade"};
+  hive:"Colmeia", terminal:"Terminal", orbit:"Órbita", layers:"Camadas", grid:"Grade",
+  bolt:"Raio", flag:"Bandeira", moon:"Lua", chip:"Chip", heart:"Coração"};
 let appearanceKey, localIcons = new Map();
 
 function loadAppearance() {
@@ -840,6 +850,7 @@ function loadAppearance() {
 
 function markIcon() {
   const icon = projectIcon(choice.value);
+  byId("cargo-preview").innerHTML = choice.value ? cargoStamp(choice.value) : "";
   iconGrid.style.setProperty("--project-ink",projectColor(choice.value) || "var(--mint)");
   for (const button of inkGrid.children) {
     button.disabled = !choice.value;
@@ -890,7 +901,7 @@ byId("appearance-back").onclick = () => appearanceDialog.close();
 
 function projectIcon(name){
   if(localIcons.has(name))return localIcons.get(name);
-  const configured=data.appearance?.[name]?.icon,keys=Object.keys(projectGlyphs);
+  const configured=data.appearance?.[name]?.icon,keys=automaticIcons;
   let hash=0;for(const char of name)hash=(Math.imul(hash,31)+char.codePointAt(0))>>>0;
   return Object.hasOwn(projectGlyphs,configured)?configured:keys[hash%keys.length];
 }

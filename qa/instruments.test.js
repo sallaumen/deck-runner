@@ -333,7 +333,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const ink = ()=>page.locator("#running-packs .loaded").first().evaluate(el=>el.style.getPropertyValue("--pack-ink"));
     assert.equal(await ink(),"#ff95b6");
     const symbols = await page.locator('#icon-grid svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d')));
-    assert.equal(new Set(symbols).size,10);
+    assert.equal(new Set(symbols).size,15);
+    await page.locator('#icon-grid [value=bolt]').tap();
+    assert.equal(await page.locator('#cargo-preview path[transform]').getAttribute('d'),symbols[10]);
+    assert.equal(await page.locator('#cargo-preview svg').getAttribute('color'),await ink());
     await page.getByRole('button',{name:'Dado',exact:true}).tap();
     await page.locator('#appearance-back').tap();
     const symbol=page.locator('#running-packs .packet-project').first();
