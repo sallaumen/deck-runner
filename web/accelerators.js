@@ -64,7 +64,9 @@ function renderDetail(){
     }
     target.append(item);
   }
-  $('detail-info').textContent=`${activeState(r)} · ${bytes(r.input_bytes)} enviados${Number.isFinite(r.output_bytes)?' · '+bytes(r.output_bytes)+' retornados':''}`;
+  $('detail-info').dataset.state = r.state;
+  const info = `${activeState(r)} · ${bytes(r.input_bytes)} enviados${Number.isFinite(r.output_bytes)?' · '+bytes(r.output_bytes)+' retornados':''}`;
+  if ($("detail-info").textContent !== info) $("detail-info").textContent = info;
 }
 for(const key of ['active','recent']){$('tab-'+key).addEventListener('click',()=>chooseTab(key,true));$('tab-'+key).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'active':e.key==='End'?'recent':key==='active'?'recent':'active';chooseTab(next,true);$('tab-'+next).focus();}});}
 $('active').addEventListener('click',selectReceipt);$('recent').addEventListener('click',selectReceipt);
@@ -86,7 +88,12 @@ detail.onclose=()=>{
   (source || $('tab-'+currentTab)).focus();
 };
 function renderSensors(hardware){meter('cpu',hardware.cpu_percent);meter('gpu',hardware.gpu_percent);meter('vcn',hardware.vcn_percent);const runner=hardware.runner; $('queue').textContent=runner?`${runner.running} executando · ${runner.queued} aguardando`:'Fila indisponível';$('gpu-extra').textContent=[Number.isFinite(hardware.gpu_temperature_c)?`${hardware.gpu_temperature_c} °C`:null,Number.isFinite(hardware.gpu_clock_mhz)?`${hardware.gpu_clock_mhz} MHz`:null,Number.isFinite(hardware.amd_slow_ppt_w)?`${hardware.amd_slow_ppt_w} W PPT`:null].filter(Boolean).join(' · ')||'Sensores indisponíveis';}
-function render(data){latest=data;$('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
+function render(data){
+  latest=data;
+  if (detail.open && currentTab==='active' && selectedReceipt &&
+      !data.active.some(r=>r.id===selectedReceipt) && data.recent.some(r=>r.id===selectedReceipt))
+    chooseTab('recent');
+  $('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
 // Peak and mean share an absolute scale. Unknown intervals stay invisible.
 const scan=$('scan');
 let selectedTime=null, timeline;
