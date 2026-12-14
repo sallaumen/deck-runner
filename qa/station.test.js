@@ -314,6 +314,14 @@ test(
         await page.evaluate(() => document.activeElement.id),
         "switch",
       );
+      await page.keyboard.press("ArrowLeft");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"journal-open");
+      await page.keyboard.press("Enter");
+      await page.locator("#journal[open]").waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"journal-open");
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await page.evaluate(()=>document.activeElement.id),"switch");
       await page.keyboard.press("ArrowRight");
       assert.equal(
         await page.evaluate(() => document.activeElement.id),
