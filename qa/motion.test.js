@@ -129,6 +129,13 @@ test(
       await page.getByText(/resultado é fictício/).waitFor();
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate(()=>document.activeElement.id),'pet-action');
+      await page.evaluate(() => { petEvent.until = Date.now() - 1; });
+      await update(jobs);
+      assert.match(await page.locator('#pet-detail').textContent(), /estudio · Verificar sincronização/);
+      const runningLog = page.waitForRequest(origin + "/logs/" + job(2, "running").id);
+      await page.locator('#pet-action').click();
+      await runningLog;
+      await page.keyboard.press('Escape');
       await page.locator('#switch').focus();
       const pilot = page.locator(".bay-runner .fx-pilot");
       const stride = () =>

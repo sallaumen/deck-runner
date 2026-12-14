@@ -374,23 +374,24 @@ function noticeOrder(a,b) {
     (b.finished||b.started||b.created)-(a.finished||a.started||a.created);
 }
 let petEvent=null,petLastMessage='',dispatchScene=null;
-function renderPet(title,detail,tone){
+function renderPet(title,detail,tone,solo){
   const pet=byId('pet-console');
   // The sensor strip still shows high load. Admission blockers take precedence here.
   const urgent = resultRank[petEvent?.state] >= resultRank.interrupted;
   const available = tone === 'normal' || tone === 'idle' || (urgent && title === 'Estação sob alta carga');
   const event = available && petEvent && Date.now() < petEvent.until ? petEvent : null;
   if (event && urgent) tone = event.state === 'interrupted' ? 'warning' : 'critical';
-  const speechTitle=event?.title||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
-  const speechDetail=event?.detail||detail||title;
+  const log=event||solo;
+  const speechTitle=event?.title||(solo?'Estou de olho!':'')||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
+  const speechDetail=event?.detail||(solo?solo.meta.project+' · '+solo.meta.label:detail||title);
   const signature=speechTitle+'|'+speechDetail.replace(/\d+(?:[.,]\d+)?%/g,'%')+'|'+tone;
   pet.dataset.expression=offline||!data?.alive?'offline':event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
   pet.dataset.tone=tone;
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   const action=byId('pet-action');
-  if (event) action.dataset.logId=event.id; else delete action.dataset.logId;
-  action.title=event?'Abrir log · '+speechDetail:speechDetail;
-  action.setAttribute('aria-label',(event?'Abrir log: ':'Operador: ')+speechTitle+' · '+speechDetail);
+  if (log) action.dataset.logId=log.id; else delete action.dataset.logId;
+  action.title=log?'Abrir log · '+speechDetail:speechDetail;
+  action.setAttribute('aria-label',(log?'Abrir log: ':'Operador: ')+speechTitle+' · '+speechDetail);
   if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const speech=pet.querySelector('.pet-speech');
     speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
@@ -449,7 +450,7 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
     label = "Motivos";
   }
   attentionAction.hidden=!action;attentionAction.dataset.action=action;attentionAction.textContent=label;
-  renderPet(title,detail,tone);
+  renderPet(title,detail,tone,active.length===1 && !action && tone==='normal' ? active[0] : null);
 }
 
 function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure) {
