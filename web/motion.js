@@ -447,6 +447,25 @@
     });
 
   const journal=byId("journal"), list=byId("fx-recent-list");
+  const alerts = byId("journal-alerts");
+  function filterJournal() {
+    const onlyAlerts = alerts.getAttribute("aria-pressed") === "true";
+    let count = 0;
+    for (const row of list.children) {
+      const alert = ["failed","timeout","interrupted","disk_limit","output_limit"].includes(row.firstChild.dataset.state);
+      if (alert) count++;
+      row.hidden = onlyAlerts && !alert;
+    }
+    alerts.querySelector("span").textContent = count;
+    const empty = byId("fx-no-events");
+    empty.hidden = !!(onlyAlerts ? count : list.childElementCount);
+    empty.textContent = onlyAlerts ? "Nenhum alerta nos últimos movimentos." : "Ainda não há tarefas registradas.";
+  }
+  alerts.onclick = () => {
+    alerts.setAttribute("aria-pressed", String(alerts.getAttribute("aria-pressed") !== "true"));
+    filterJournal();
+    list.scrollTop = 0;
+  };
   let recentInstance;
   function remember(jobs) {
     const stamp=job=>job.finished||job.started||job.created;
@@ -459,7 +478,12 @@
       link.href="/logs/"+encodeURIComponent(job.id);
       link.dataset.state=job.state;
       when.textContent=clock(stamp(job));
-      when.title=new Date(stamp(job)*1000).toLocaleString("pt-BR");
+      const date = new Date(stamp(job)*1000);
+      when.dateTime = date.toISOString();
+      when.title = date.toLocaleString("pt-BR");
+      const day = document.createElement("small");
+      day.textContent = date.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+      when.append(day);
       status.textContent=({running:"Início",queued:"Na fila"})[job.state]||labels[job.state]||job.state;
       title.textContent=job.meta.project+" · "+job.meta.label;
       link.append(when,status,title);
@@ -468,7 +492,7 @@
       list.insertBefore(row,next||null);
     }
     while (list.children.length>12) list.lastChild.remove();
-    byId("fx-no-events").hidden=!!list.childElementCount;
+    filterJournal();
     if (journal.open && journal.contains(document.activeElement))
       document.activeElement.closest("li")?.scrollIntoView({block:"nearest"});
   }
@@ -483,6 +507,8 @@
       link.pathname==="/logs/"+encodeURIComponent(j.id) && link.dataset.state===j.state)));
   });
   byId("journal-open").onclick=byId("fx-recent").onclick=()=>{
+    alerts.setAttribute("aria-pressed","false");
+    filterJournal();
     journal.showModal();
     list.scrollTop=0;
     (list.querySelector("a")||byId("journal-back")).focus();

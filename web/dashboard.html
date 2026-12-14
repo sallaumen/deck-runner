@@ -572,7 +572,10 @@
       </div>
     </dialog>
     <dialog id="journal" aria-labelledby="journal-title">
-      <h2 id="journal-title">Diário da estação</h2>
+      <div class="journal-heading">
+        <h2 id="journal-title">Diário da estação</h2>
+        <button id="journal-alerts" aria-pressed="false" aria-controls="fx-recent-list">Alertas <span>0</span></button>
+      </div>
       <ol id="fx-recent-list" aria-label="Últimos movimentos"></ol>
       <p id="fx-no-events">Ainda não há tarefas registradas.</p>
       <div class="dialog-actions"><button id="journal-back">Voltar</button></div>
