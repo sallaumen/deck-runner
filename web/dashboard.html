@@ -19,7 +19,12 @@
           >Deck Runner</strong
         >
       </div>
-      <div id="live-note" role="status" aria-atomic="true"></div>
+      <button id="journal-open" aria-label="Diário da estação" aria-haspopup="dialog" title="Abrir diário da estação">
+        <span id="live-note" role="status" aria-atomic="true"></span>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+          <path d="M1 1h14v14H1zM5 3v10h8V3zM7 5h4v2H7zM7 9h4v2H7z" fill-rule="evenodd"/>
+        </svg>
+      </button>
       <div class="top-actions">
         <span id="connection" class="status" role="status">Conectando…</span
         ><a class="button" id="switch" href="/?screen=1">Tela do Deck</a>
@@ -563,6 +568,12 @@
         <button id="confirm-leave" hidden>Fechar painel</button>
       </div>
     </dialog>
+    <dialog id="journal" aria-labelledby="journal-title">
+      <h2 id="journal-title">Diário da estação</h2>
+      <ol id="fx-recent-list" aria-label="Últimos movimentos"></ol>
+      <p id="fx-no-events">Ainda não há tarefas registradas.</p>
+      <div class="dialog-actions"><button id="journal-back">Voltar</button></div>
+    </dialog>
     <dialog id="fx-dialog" aria-labelledby="fx-dialog-title">
       <h2 id="fx-dialog-title">Efeitos do painel</h2>
       <label for="fx-mode">Intensidade</label>
@@ -580,17 +591,10 @@
           ><button data-demo="failed">Falha</button>
         </div>
       </fieldset>
-      <details id="fx-recent">
-        <summary>Últimos avisos <span id="fx-recent-count">0</span></summary>
-        <ol
-          id="fx-recent-list"
-          tabindex="0"
-          data-scroll
-          aria-label="Eventos recentes da sessão"
-        ></ol>
-        <p id="fx-no-events">Os próximos movimentos da fila aparecem aqui.</p>
-      </details>
-      <div class="dialog-actions"><button id="fx-back">Voltar</button></div>
+      <div class="dialog-actions">
+        <button id="fx-recent" aria-haspopup="dialog">Diário da estação</button>
+        <button id="fx-back">Voltar</button>
+      </div>
     </dialog>
     <div id="dispatch-effects" aria-hidden="true" inert></div>
     <div id="fx-stage" aria-hidden="true" inert>

@@ -446,51 +446,48 @@
       attributeFilter: ["open"],
     });
 
+  const journal=byId("journal"), list=byId("fx-recent-list");
   let recentInstance;
-  const recent = [];
-  function drawRecent() {
-    byId("fx-recent-count").textContent = String(recent.length);
-    byId("fx-no-events").hidden = recent.length > 0;
-    if (!byId("fx-recent").open) return;
-    const list = byId("fx-recent-list");
-    list.replaceChildren(
-      ...recent.map((item) => {
-        const row = document.createElement("li"),
-          when = document.createElement("time"),
-          what = document.createElement("span");
-        when.textContent = clock(item.at);
-        what.textContent = item.text;
-        row.append(when, what);
-        return row;
-      }),
-    );
-  }
   function remember(jobs) {
-    for (const job of [...jobs].sort(
-      (a, b) =>
-        (a.finished || a.started || a.created) -
-        (b.finished || b.started || b.created),
-    )) {
-      const verb =
-        { running: "Começou", queued: "Na fila" }[job.state] ||
-        labels[job.state] ||
-        job.state;
-      recent.unshift({
-        at: job.finished || job.started || job.created,
-        text: verb + " · " + job.meta.project + " · " + job.meta.label,
-      });
+    const stamp=job=>job.finished||job.started||job.created;
+    for (const job of [...jobs].sort((a,b)=>stamp(a)-stamp(b)).slice(-12)) {
+      if (!Number.isFinite(stamp(job))) continue;
+      const row=document.createElement("li"), link=document.createElement("a"),
+        when=document.createElement("time"), status=document.createElement("b"),
+        title=document.createElement("span");
+      row.dataset.at=stamp(job);
+      link.href="/logs/"+encodeURIComponent(job.id);
+      link.dataset.state=job.state;
+      when.textContent=clock(stamp(job));
+      when.title=new Date(stamp(job)*1000).toLocaleString("pt-BR");
+      status.textContent=({running:"Início",queued:"Na fila"})[job.state]||labels[job.state]||job.state;
+      title.textContent=job.meta.project+" · "+job.meta.label;
+      link.append(when,status,title);
+      row.append(link);
+      const next=[...list.children].find(item=>Number(item.dataset.at)<=stamp(job));
+      list.insertBefore(row,next||null);
     }
-    recent.length = Math.min(12, recent.length);
-    drawRecent();
+    while (list.children.length>12) list.lastChild.remove();
+    byId("fx-no-events").hidden=!!list.childElementCount;
+    if (journal.open && journal.contains(document.activeElement))
+      document.activeElement.closest("li")?.scrollIntoView({block:"nearest"});
   }
   document.addEventListener("station-resync", () => {
     if (recentInstance !== data?.instance) {
       recentInstance = data?.instance;
-      recent.length = 0;
-      drawRecent();
+      list.replaceChildren();
     }
+    // A snapshot can supply recorded times without replaying any animation.
+    const entries=[...list.querySelectorAll("a")];
+    remember(data.jobs.filter(j=>!entries.some(link=>
+      link.pathname==="/logs/"+encodeURIComponent(j.id) && link.dataset.state===j.state)));
   });
-  byId("fx-recent").addEventListener("toggle", drawRecent);
+  byId("journal-open").onclick=byId("fx-recent").onclick=()=>{
+    journal.showModal();
+    list.scrollTop=0;
+    (list.querySelector("a")||byId("journal-back")).focus();
+  };
+  byId("journal-back").onclick=()=>journal.close();
 
   function recentWins(job) {
     const sample = data.jobs

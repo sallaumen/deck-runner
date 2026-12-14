@@ -1500,10 +1500,26 @@ footer {
 }
 
 /* Latest transition occupies the existing header; signals never move the boards. */
+#journal-open {
+  flex:1;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  justify-content:end;
+  gap:8px;
+  margin-inline:clamp(4px,calc(5vw - 36px),32px);
+  padding:0 5px;
+  min-height:38px;
+  background:transparent;
+  border-color:transparent;
+  color:var(--warm);
+}
+#journal-open:hover { border-color:var(--edge); }
+#journal-open svg { flex:none; }
+#live-note:empty::after { content:"Diário da estação"; }
 #live-note {
-  flex: 1;
   min-width: 0;
-  margin-inline: clamp(10px, 3vw, 52px);
+
   text-align: right;
   font-size: 13px;
   color: var(--muted);
@@ -1657,7 +1673,7 @@ footer {
   width: 7em;
 }
 @media (max-width: 719px), (max-aspect-ratio: 6/5) {
-  #live-note {
+  #journal-open {
     display: none;
   }
   .metrics {
