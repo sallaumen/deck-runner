@@ -25,6 +25,9 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     let history = {...activity, queue};
     let shown = {...base, instance:"qa", jobs:[],vcn_percent:0};
     let acceleratorActive=[];
+    await page.route("**/api/telemetry", r=>r.fulfill({json:{
+      instance:"qa",gpu_clock_mhz:1500,battery:{percent:98,status:"idle",external_power:true}
+    }}));
     await page.route("**/api/accelerators?hours=6", route=>route.fulfill({json:{active:acceleratorActive}}));
     await page.route("**/api/activity?hours=*", route => route.fulfill({json:history}));
     await page.route("**/api/status", route => shown ? route.fulfill({json:{...shown, observed_at:Date.now()/1000}}) : route.abort());
@@ -90,6 +93,9 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");
+    await page.getByText("Fonte externa",{exact:true}).waitFor();
+    assert.equal(await page.locator('#battery-value').innerText(),'98%');
+    assert.equal(await page.locator('#thermal-detail').innerText(),'1500 MHz');
     shown = {...shown, disk_free:null};
     await observe();
     assert.equal(await page.locator("#connection").innerText(), "Executor ativo");
