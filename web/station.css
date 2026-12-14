@@ -2287,7 +2287,6 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   content:"";
   inset:-5px 0;
 }
-.display #work-pages button, .display #legend-pages button { min-width:36px; }
 }
 
 /* Local operator preferences, scoped to the executor instance. */
@@ -2643,12 +2642,28 @@ body #filter, body #activity-period, body #fx-mode {
   .reader .dialog-actions button { padding-inline:7px; font-size:13px; }
 }
 
+/* A three-part rocker keeps its width across single and double digit pages. */
+.pager button {
+  background:#162628;
+  box-shadow:inset 0 1px #4b6362, inset 0 -2px #091718;
+  border-radius:3px;
+}
+.pager button[aria-disabled=true] { opacity:.46; }
+.pager button:not([aria-disabled=true]):active { background:#41605c; box-shadow:inset 0 2px #102121; }
 .pager .page-counter {
-  padding-inline:3px;
+  padding-inline:4px;
   font:inherit;
   color:#ffda98;
-  text-decoration:underline dotted;
-  text-underline-offset:3px;
+  background:#0c191b;
+  box-shadow:inset 0 0 0 1px #536461;
+}
+#work-pages button, #legend-pages button, #archive-pages button { min-width:44px; }
+@media (min-width:720px) and (min-aspect-ratio:6/5) {
+  .display #work-pages button { min-height:26px; margin-block:-3px; }
+}
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:680px) {
+  .display .work #work-pages button { min-height:22px; margin-block:-2px; }
+  .archive #archive-pages button { min-width:32px; }
 }
 .pager .page-counter:hover { background:#384438; }
 #page-dialog { width:min(480px,94vw); }
