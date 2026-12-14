@@ -70,6 +70,15 @@ function inspectBucket(i){
   $('instant').textContent=i<0?'Janela inteira':new Date(selectedTime*1000).toLocaleString('pt-BR',{
     day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
   });
+  $('instant').setAttribute('aria-label', i<0 ? 'Janela inteira' : $('instant').textContent+' · Voltar à janela inteira');
+  for (const step of [-1,1]) {
+    const button = $(step < 0 ? 'sample-prev' : 'sample-next');
+    const counts = timeline.sample_counts;
+    let n = i<0 && step<0 ? counts.length-1 : i+step;
+    while (counts[n] === 0) n += step;
+    button.setAttribute('aria-disabled', String(!counts[n]));
+    button.onclick = () => { if (counts[n]) inspectBucket(n); };
+  }
   const readings=[];
   for(const card of $('hardware-history').children){
     card.querySelector('.selected')?.classList.remove('selected');
@@ -81,6 +90,7 @@ function inspectBucket(i){
   }
   scan.setAttribute('aria-valuetext',[$('instant').textContent,...readings].join(', '));
 }
+$('instant').onclick=()=>inspectBucket(-1);
 scan.addEventListener('input',()=>inspectBucket(scan.valueAsNumber));
 $('hardware-history').addEventListener('click',e=>{
   const slot=e.target.closest('.history-slot');
