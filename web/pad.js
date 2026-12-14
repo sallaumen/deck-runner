@@ -25,9 +25,21 @@ function connectPad(backAction) {
       document.getElementById("weekly-back").focus();
       return;
     }
-    // Keep horizontal navigation in the header even across the wide status gap.
-    const root = document.querySelector("dialog[open]") ||
-      (!vertical && active.closest("header")) || document;
+    // Cross wide gaps within the same row before considering nearby controls.
+    const root = (!vertical && active.closest("header, .interval-controls")) ||
+      document.querySelector("dialog[open]") || document;
+    if (vertical && root.id === "interval-dialog") {
+      const rows = [...root.querySelectorAll("#interval-rows button:enabled")];
+      if (rows.length) {
+        const index = active.id === "interval-back" ? rows.length : rows.indexOf(active);
+        const target = rows[index + sign] || document.getElementById(sign > 0 ? "interval-back" : "interval-prev");
+        if (index >= 0 || sign > 0) {
+          target.setAttribute("data-pad-focus", "");
+          target.focus();
+        }
+        return;
+      }
+    }
     const candidates = [
       ...root.querySelectorAll(
         'button:enabled, a[href], input:enabled, select:enabled, summary, [tabindex="0"]',

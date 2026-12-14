@@ -380,7 +380,17 @@ test(
         await gamepad(0);
         const interval = page.locator("#interval-range");
         const latest = await interval.innerText();
+        await gamepad(0);
+        assert.notEqual(await interval.innerText(), latest);
+        await gamepad(15);
+        assert.equal(await page.evaluate(()=>document.activeElement.id), "interval-next");
+        await gamepad(0);
+        assert.equal(await interval.innerText(), latest);
+        await gamepad(13);
+        const firstProject = page.locator("#interval-rows button:enabled").first();
+        assert.ok(await firstProject.evaluate(el => el === document.activeElement));
         await gamepad(4);
+        assert.ok(await firstProject.evaluate(el => el === document.activeElement));
         assert.notEqual(await interval.innerText(), latest);
         await gamepad(5);
         assert.equal(await interval.innerText(), latest);

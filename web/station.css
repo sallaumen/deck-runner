@@ -2533,7 +2533,7 @@ body:not(.display) #filter { min-height:30px; }
 .interval-controls { display:flex; justify-content:space-between; align-items:center; font-variant-numeric:tabular-nums; }
 .interval-controls button { min-width:48px; font-size:21px; }
 .interval-controls [aria-disabled=true] { opacity:.4; cursor:default; }
-#interval-list { overflow:auto; max-height:45dvh; }
+#interval-list { overflow:auto; max-height:45dvh; scroll-padding-top:36px; }
 #interval-list table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 #interval-list :is(th,td) { padding:9px 4px; text-align:right; border-bottom:1px solid #395054; white-space:nowrap; }
 #interval-list th:first-child { text-align:left; white-space:normal; overflow-wrap:anywhere; }
