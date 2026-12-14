@@ -128,6 +128,11 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await lastTrace.locator("td").last().tap();
     assert.equal(await page.locator("#activity-totals [aria-pressed=true]").textContent(),project);
     assert.equal(await page.locator("#request-plot .lit").first().getAttribute("data-project"),project);
+    const seriesPeak=activity.projects.find(r=>r.name===project).requests;
+    const bucket=seriesPeak.lastIndexOf(Math.max(...seriesPeak));
+    await page.locator('[data-peak=requests]').tap();
+    assert.deepEqual(await visibleCounts(),counts(bucket));
+    await page.keyboard.press('Escape');
     assert.equal(await page.locator("#filter").inputValue(),"");
     await page.locator("#activity-totals tr:has([aria-pressed=true]) td").first().tap();
     assert.equal(await page.locator("#request-plot .lit").count(),0);

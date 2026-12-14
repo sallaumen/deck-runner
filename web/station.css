@@ -1257,6 +1257,10 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .archive #projects .project-wait{font-size:10px}
 .project-activity .combined-figure figcaption{block-size:auto;min-height:20px;flex-wrap:nowrap;align-content:center;gap:4px;margin-bottom:4px}
 .project-activity .combined-figure{padding-top:0}
+#request-plot polyline:not(.lit) + circle { display:none; }
+.chart-key button { display:flex; gap:4px; align-items:center; background:none; border:0; padding:0 2px; min-height:20px; color:inherit; font:inherit; }
+.chart-key button:enabled { text-decoration:underline dotted; text-underline-offset:3px; }
+.chart-key button:enabled:hover { color:var(--warm); }
 .project-activity .combined-plot{min-height:0}
 .project-activity .combined-plot>svg,.project-activity .combined-plot>.activity-y{height:100%;min-height:0}
 .project-activity:has(.combined-figure){grid-template-rows:minmax(0,1fr) auto}
