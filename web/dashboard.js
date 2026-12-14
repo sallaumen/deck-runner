@@ -1082,6 +1082,24 @@ function pager(id, redraw) {
     redraw();
     showChange(key);
   }
+  const panel = nav.closest(".board, .activity-key");
+  if (panel) {
+    let start;
+    panel.addEventListener("touchstart", e => {
+      start = !nav.hidden && e.touches.length === 1 && !e.target.closest("select,input,[data-cancel]")
+        ? e.touches[0] : null;
+    }, {passive:true});
+    panel.addEventListener("touchcancel", () => { start = null; });
+    panel.addEventListener("touchend", e => {
+      const finger = start;
+      start = null;
+      if (!finger || nav.hidden || e.touches.length) return;
+      const end = e.changedTouches[0], dx = end.clientX - finger.clientX;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(end.clientY - finger.clientY)) return;
+      e.preventDefault();
+      goTo(pages.get(key) + (dx < 0 ? 1 : -1));
+    }, {passive:false});
+  }
   choose.onclick = () => {
     jump.dataset.pageKey = key;
     byId("page-title").textContent = pageTitles[key];
