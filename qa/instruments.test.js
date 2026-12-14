@@ -119,6 +119,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.keyboard.press("Escape");
     await page.locator("#flow-toggle").tap();
     const inspect = page.locator("#inspect-activity");
+    assert.equal(await page.locator('[data-peak=requests]').evaluate(el=>getComputedStyle(el).opacity),'1');
     await page.locator('#request-plot [data-bucket="0"]').tap();
     assert.equal(await page.locator('#interval-prev').getAttribute('aria-disabled'), 'true');
     const readings = page.locator('#interval-rows tr');

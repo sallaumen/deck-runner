@@ -1259,6 +1259,7 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .project-activity .combined-figure{padding-top:0}
 #request-plot polyline:not(.lit) + circle { display:none; }
 .chart-key button { display:flex; gap:4px; align-items:center; background:none; border:0; padding:0 2px; min-height:20px; color:inherit; font:inherit; }
+.chart-key button:disabled { opacity:1; }
 .chart-key button:enabled { text-decoration:underline dotted; text-underline-offset:3px; }
 .chart-key button:enabled:hover { color:var(--warm); }
 .project-activity .combined-plot{min-height:0}
