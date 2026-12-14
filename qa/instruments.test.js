@@ -131,6 +131,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#summary-name").textContent(), "Pronto para testar");
     assert.equal(await page.locator("#disk").innerText(), "—");
     await page.locator("#open-storage").tap();
+    const leader = page.locator("#storage-projects th").first();
+    assert.equal(await leader.textContent(),"sinal");
+    await page.locator('.storage-projects [data-disk-sort="0"]').tap();
+    assert.equal(await leader.textContent(),"atlas");
+    await page.locator('.storage-projects [data-disk-sort="1"]').tap();
+    assert.equal(await leader.textContent(),"sinal");
+    assert.equal(await leader.locator("progress").evaluate(el=>el.position),1);
     assert.match(await page.locator("#disk-headroom").innerText(), /indisponível/);
     assert.doesNotMatch(await page.locator("#disk-policy").innerText(), /0 B livres/);
     shown = {...shown, disk_free:base.disk_admit - 256 * 1024 ** 2};

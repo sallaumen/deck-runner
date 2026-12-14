@@ -18,6 +18,13 @@
     sending = false,
     failed = false,
     message = "";
+  const headers = document.querySelectorAll(".storage-projects [data-disk-sort]");
+  let order = 4;
+  for (const button of headers) button.onclick = () => {
+    order = Number(button.dataset.diskSort);
+    delete dialog.dataset.rendered;
+    renderDisk();
+  };
   function renderDisk() {
     const r = view?.report;
     byId("storage-used").textContent = r ? diskBytes(r.total) : "—";
@@ -67,13 +74,22 @@
             "</b></span>",
         )
         .join("");
-      byId("storage-projects").innerHTML = r.projects
+      for (const button of headers) {
+        const header = button.parentElement;
+        if (Number(button.dataset.diskSort) === order)
+          header.setAttribute("aria-sort", order ? "descending" : "ascending");
+        else header.removeAttribute("aria-sort");
+      }
+      const rows = r.projects.map(p => [p.name || "Sem projeto identificado", p.worktrees, p.cache, p.repos + p.jobs, p.total]);
+      rows.sort((a,b) => (order && b[order]-a[order]) || a[0].localeCompare(b[0],"pt-BR"));
+      byId("storage-projects").innerHTML = rows
         .map(
           (p) =>
             "<tr><th>" +
-            esc(p.name || "Sem projeto identificado") +
+            esc(p[0]) +
+            (order && rows[0][order] ? '<progress aria-hidden="true" max="'+rows[0][order]+'" value="'+p[order]+'"></progress>' : '') +
             "</th>" +
-            [p.worktrees, p.cache, p.repos + p.jobs, p.total]
+            p.slice(1)
               .map((n) => "<td>" + esc(diskBytes(n)) + "</td>")
               .join("") +
             "</tr>",
