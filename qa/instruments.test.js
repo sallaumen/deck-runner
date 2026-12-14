@@ -249,6 +249,21 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#wait-groups strong").innerText(),"76");
     assert.match(await page.locator("#wait-groups").innerText(),/Limite Deck/);
     await page.locator("#wait-back").tap();
+    const swipe = (x,y=0) => page.locator('.work').evaluate((el,[clientX,clientY])=>{
+      for (const type of ['touchstart','touchend']) {
+        const event = new Event(type,{bubbles:true,cancelable:true});
+        event.touches = type==='touchstart' ? [{clientX:0,clientY:0}] : [];
+        event.changedTouches = [{clientX,clientY}];
+        el.dispatchEvent(event);
+      }
+    },[x,y]);
+    await swipe(-90,80);
+    await swipe(-15);
+    assert.match(await jump.innerText(),/^1\//);
+    await swipe(-90);
+    assert.match(await jump.innerText(),/^2\//);
+    await swipe(90);
+    assert.match(await jump.innerText(),/^1\//);
     await jump.tap();
     const target = page.locator('#page-range');
     const lastPage = await target.getAttribute('max');
