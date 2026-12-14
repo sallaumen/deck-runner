@@ -833,6 +833,12 @@ dialog button,
   border-radius: 50%;
   font: inherit;
 }
+#pad-help kbd:nth-child(-n+2) {
+  width:2em;
+  border-radius:3px 3px 6px 6px;
+  color:#f7e6c5;
+  border-color:#8b7956;
+}
 #pad-help kbd:last-child {
   color: #ffc59e;
   border-color: #806455;

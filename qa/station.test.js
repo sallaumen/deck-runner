@@ -362,6 +362,15 @@ test(
       }
       for (const width of [800, 1280]) {
         await page.setViewportSize({width, height:width * 5 / 8});
+        await page.locator("#inspect-activity:enabled").focus();
+        await gamepad(0);
+        const interval = page.locator("#interval-range");
+        const latest = await interval.innerText();
+        await gamepad(4);
+        assert.notEqual(await interval.innerText(), latest);
+        await gamepad(5);
+        assert.equal(await interval.innerText(), latest);
+        await gamepad(1);
         await page.locator("#weekly-open:enabled").focus();
         await gamepad(0);
         await gamepad("right");
