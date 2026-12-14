@@ -17,7 +17,9 @@ function connectPad(backAction) {
       active.scrollBy(0, sign * active.clientHeight * 0.6);
       if (before !== active.scrollTop) return;
     }
-    const root = document.querySelector("dialog[open]") || document;
+    // Keep horizontal navigation in the header even across the wide status gap.
+    const root = document.querySelector("dialog[open]") ||
+      (!vertical && active.closest("header")) || document;
     const candidates = [
       ...root.querySelectorAll(
         'button:enabled, a[href], input:enabled, select:enabled, summary, [tabindex="0"]',
@@ -25,7 +27,7 @@ function connectPad(backAction) {
     ].filter((el) => el.getClientRects().length && !el.closest("[hidden]"));
     const rect = (el) => el.getBoundingClientRect();
     const origin = candidates.includes(active) ? rect(active) : null;
-    let best = candidates[0],
+    let best = candidates.find(item => item.id === "switch") || candidates[0],
       cost = Infinity;
     if (origin) {
       best = null;
