@@ -1600,9 +1600,29 @@ body[data-art=ready] header{background:#102326;border-bottom:1px solid #b18a53}
 }
 .display[data-art=ready] .bay-load-lamps { right:49%; bottom:1px; }
 .display[data-art=ready] .bay-readout { text-shadow:0 1px 3px #061215,0 0 7px #061215; }
-.display[data-scene=offline] .bay-world { filter:grayscale(1); }
-.display[data-scene=paused] .bay-world { filter:saturate(.45); }
+/* Cool the idle valley. The furnace lights only on a measured pressure signal. */
+.display[data-art=ready][data-scene=idle] .bay-world {
+  background-color:#488ac4; background-blend-mode:luminosity;
+}
+.display[data-art=ready][data-scene=idle] .bay-world::before {
+  background:linear-gradient(#202863aa,transparent 60%,#0a4348be),radial-gradient(ellipse at 51% 62%,#ffb8406b,transparent 23%); opacity:.85;
+}
+.display[data-art=ready][data-scene=offline] .bay-world { filter:grayscale(1) brightness(.6); }
+.display[data-art=ready][data-scene=paused] .bay-world { filter:sepia(.65) brightness(.75); }
 .display[data-scene=working] .bay-world { filter:saturate(1.12); }
+.display[data-art=ready][data-hot] .bay-world::before {
+  background:radial-gradient(ellipse at 51% 105%,#ffb44bd9,#ed5e2866 40%,transparent 66%);
+  opacity:1;
+}
+.display[data-art=ready]:is([data-hot],[data-scene=blocked]) .overview {
+  border-color:#de8a49;
+}
+.display[data-art=ready][data-scene=blocked] .bay-world::before {
+  background:linear-gradient(#952b22aa,transparent 60%,#d24630); opacity:1;
+}
+.display[data-art=ready][data-hot] .capacity {
+  background:linear-gradient(0deg,#513626,#1c292a 75%);
+}
 .display[data-art=ready] .bay-gate,.display[data-art=ready] .bay-wave,.display[data-art=ready] .bay-courier{display:none}
 .display[data-art=ready] .bay-runner{bottom:7%;left:61%;height:48%;filter:drop-shadow(0 2px 3px #050b0d)}
 .display[data-art=ready] .bay-runner .fx-pilot{background:url("/assets/station-pilot.webp") center/contain no-repeat!important;image-rendering:auto!important;animation:none!important}

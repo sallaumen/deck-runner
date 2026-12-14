@@ -165,6 +165,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     shown={...shown,cpu_percent:96};
     await observe();
     assert.equal(await page.locator('body').getAttribute('data-scene'),'pressure');
+    assert.equal(await page.locator('body[data-hot]').count(),1);
     assert.equal(await page.locator('#station-load').textContent(),'Carga alta');
     assert.equal(await page.locator('.bay-load-lamps .lit').count(),0);
     assert.match(await page.locator('#attention-title').textContent(),/alta carga/);
@@ -402,6 +403,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#station-load").textContent(), "Sem sinal");
     assert.equal(await page.locator("#waiting-packs").getAttribute("data-stale"),"true");
     assert.equal(await page.locator("#flow-queued").innerText(), "—");
+    assert.equal(await page.locator("body[data-hot]").count(),0);
     assert.equal(await page.locator("#ram").innerText(), "—");
     assert.equal(await page.locator("#disk-instrument").getAttribute("data-blocked"), "false");
     assert.equal(await page.locator("#disk-instrument").getAttribute("data-tone"), "unknown");
