@@ -386,6 +386,10 @@ test(
         await gamepad(13);
         const table = page.locator(".weekly-table");
         assert.ok(await table.evaluate(el => el === document.activeElement));
+        await gamepad(14);
+        assert.equal(await table.locator("[aria-current]").getAttribute("data-day"),"82");
+        await gamepad(15);
+        assert.equal(await table.locator("[aria-current]").getAttribute("data-day"),"83");
         await gamepad(13);
         assert.ok(await table.evaluate(el => el.scrollTop > 0 || el.clientHeight >= el.scrollHeight));
         await gamepad(12);

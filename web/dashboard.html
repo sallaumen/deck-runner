@@ -396,9 +396,11 @@
       <p id="weekly-description"></p>
       <div id="weekly-comparison" aria-live="polite"></div>
       <div class="weekly-table" tabindex="0" data-scroll aria-label="Semanas e envios">
-        <table><thead><tr><th scope="col">Período UTC</th><th scope="col">Envios por dia</th><th scope="col">Total</th></tr></thead><tbody id="weekly-totals"></tbody></table>
+        <table><thead><tr><th scope="col">Período UTC</th><th scope="col" aria-label="Envios por dia"><div id="weekdays"></div></th><th scope="col">Total</th></tr></thead><tbody id="weekly-totals"></tbody></table>
       </div>
       <div class="week-reading">
+        <button id="day-before" aria-label="Dia anterior">‹</button>
+        <button id="day-after" aria-label="Próximo dia">›</button>
         <output id="weekly-date"></output>
         <button id="weekly-back" type="button">Voltar</button>
       </div>
