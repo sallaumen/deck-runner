@@ -46,6 +46,33 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(() => document.querySelector("#flow-period").textContent.includes("6 h"));
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
     assert.equal(await page.locator('.shelf-log').count(),0);
+    // Inspect the transition timeline directly, without depending on polling speed.
+    const cpu = page.locator('#cpu-instrument .meter-fill');
+    const reading = value => cpu.evaluate((fill, value) => {
+      const scale = () => new DOMMatrix(getComputedStyle(fill).transform).a;
+      scale();
+      setInstrument("cpu", value == null ? "—" : value + "%", value);
+      const motion = fill.getAnimations()[0];
+      if (!motion) return [fill.offsetWidth ? scale() : null];
+      motion.pause();
+      const samples = [0, .12, .72, 1].map(t => {
+        motion.currentTime = motion.effect.getTiming().duration * t;
+        return scale();
+      });
+      motion.finish();
+      return samples;
+    }, value);
+    assert.deepEqual(await reading(25), [.25], "Reduced motion");
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const [low, rising, above, high] = await reading(75);
+    assert.ok(low === .25 && low < rising && rising < high && high === .75 && above > high);
+    const [, falling, below, settled] = await reading(25);
+    assert.ok(high > falling && falling > settled && settled === .25 && below < settled);
+    assert.deepEqual(await reading(25), [.25], "Repeated sample");
+    assert.deepEqual(await reading(null), [null], "Missing signal");
+    assert.deepEqual(await reading(50), [.5], "No interpolation across a gap");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await observe();
     const receipts = base.jobs.filter(j=>Number.isFinite(j.finished));
     shown = {...shown, jobs:receipts};
     await observe();

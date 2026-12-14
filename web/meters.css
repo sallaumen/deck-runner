@@ -1,0 +1,21 @@
+/* Only interpolate consecutive readings. Removing the fill on signal loss
+   also resets the transition before the next sample arrives. */
+.meter-fill {
+  display:block;
+  height:100%;
+  background:var(--signal, var(--accent));
+  transform-origin:left;
+  transform:scaleX(clamp(0, var(--level), 1));
+}
+[data-known=false] .meter-fill,
+[data-tone=unknown] .meter-fill,
+[data-missing] .meter-fill { display:none; }
+
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-effects=arcade] body:not(:has(dialog[open])) .meter-fill {
+    transition:transform 460ms cubic-bezier(.22,.86,.32,1.22);
+  }
+  :root[data-effects=quiet] body:not(:has(dialog[open])) .meter-fill {
+    transition:transform 180ms ease-out;
+  }
+}

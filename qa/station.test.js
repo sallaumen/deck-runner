@@ -735,7 +735,9 @@ test(
             ".activity-x",
             ".activity-notice",
             "#activity-totals",
+            "#activity-period",
             "#legend-pages",
+            ".project-activity",
           ]);
           const bottomOf = (rect) => rect[1] + rect[3];
           assert.ok(
@@ -744,8 +746,9 @@ test(
             "Chart status overlaps the time axis at " + w,
           );
           assert.ok(
-            bottomOf(chartEdges["#activity-totals"]) <=
-              chartEdges["#legend-pages"][1] + 1,
+            bottomOf(chartEdges["#legend-pages"]) <= chartEdges["#activity-totals"][1] + 1 &&
+              chartEdges["#activity-period"][0] + chartEdges["#activity-period"][2] <= chartEdges["#legend-pages"][0] + 1 &&
+              bottomOf(chartEdges["#activity-totals"]) <= bottomOf(chartEdges[".project-activity"]) + 1,
             "Legend pager overlaps a project at " + w,
           );
           const shell = [
@@ -768,6 +771,16 @@ test(
           ];
           const baseline = await boxes(shell);
           const jobRect = await boxes(["#running .job"]);
+          if (mode.includes("screen=1")) {
+            const minimum = w === 1280 ? 4 : 2;
+            assert.ok(await page.locator("#running .job").count() >= minimum, "Running capacity at " + w);
+            assert.ok(await page.locator("#running .task-main > svg").count() >= minimum);
+            assert.ok(await page.locator("#projects .project-emblem svg").first().evaluate(svg =>
+              svg.getBoundingClientRect().width >= (innerHeight >= 681 ? 36 : 24)));
+            await page.locator('[data-view="waiting"] .task-tab-label').click({position:{x:8,y:6}});
+            assert.ok(await page.locator("#waiting .queued").count() >= minimum, "Queue capacity at " + w);
+            await page.locator('[data-view="running"] .task-tab-label').click({position:{x:8,y:6}});
+          }
           shown = { ...sample, jobs: [job] };
           await refresh();
           await page.locator("#usage").getByText("1 / 5").waitFor();

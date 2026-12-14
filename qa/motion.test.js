@@ -316,7 +316,7 @@ test(
       for (let i = 0; i < 4; i++) {
         for (const href of await rows.locator('.job-title').evaluateAll(links => links.map(link => link.getAttribute('href')))) seen.add(href);
         const next = page.locator('#work-pages button').last();
-        if (await next.getAttribute('aria-disabled') === 'true') break;
+        if (await next.isHidden() || await next.getAttribute('aria-disabled') === 'true') break;
         await next.click();
       }
       assert.equal(seen.size, 4);

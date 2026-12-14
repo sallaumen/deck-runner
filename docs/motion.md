@@ -22,3 +22,7 @@ No modo Arcade, uma nave chega ao portal quando uma execução começa. O bilhet
 Em **Discreto**, acompanhe as mudanças pelas linhas e pelo cabeçalho. Em **Sem efeitos**, os contadores, os resultados e os gráficos continuam atualizando. Com movimento reduzido ativado no sistema, o modo Arcade usa avisos compactos e parados. Todos os modos são silenciosos.
 
 Ao abrir um log, você pode continuar lendo e usando o controle enquanto outros testes terminam. Para rever algo que passou pelo canto do olho, abra **Efeitos → Últimos avisos**. A lista guarda até 12 mudanças observadas nesta sessão. Ao voltar da suspensão ou reconectar, a estação retoma a partir da fila atual. As demonstrações ficam fora do histórico.
+
+## Réguas dos instrumentos
+
+Na estação e nos aceleradores, o número mostra a leitura mais recente imediatamente. Em Arcade, a barra se acomoda com um pequeno retorno em 460 ms. Em Discreto, a transição dura 180 ms, sem retorno. Sem efeitos, com movimento reduzido ou durante a leitura de um diálogo, a mudança é imediata. A primeira amostra e a recuperação de uma leitura ausente aparecem diretamente no valor medido.

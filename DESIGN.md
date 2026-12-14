@@ -17,7 +17,9 @@ A estação acompanha testes a uma distância de braço, em uma tela de 1280 × 
 
 Os valores de cor e tipografia estão em `web/dashboard.css`. Valide mudanças em 1280 × 800 e 375 × 812, com a fila vazia, ativa, pausada e sem conexão. Use `scripts/preview.py` para imagens públicas.
 
-Na tela do Deck, cada execução tem sua própria faixa na cor do projeto, com agente e tarefa. A faixa abre o log daquela execução. Em 1280 × 800, duas execuções ganham linhas grandes e três ou mais usam até três linhas por página. O controle muda de página dentro da doca. Concluir uma tarefa real destaca as que já estavam rodando e continuam. Em espera, a doca mostra a primeira tarefa da fila ou o último resultado. A arte de carga aparece no espaço livre sob a lista e os gráficos usam a mesma paleta das faixas.
+Na tela do Deck, o espaço medido da lista e a altura das linhas determinam a paginação. Em 1280 × 800, cabem quatro tarefas por página com projeto, agente, tempo, memória e uma coluna para saída e comando. Em 800 × 500, cabem duas, com a saída acessível pelo log. Uma tarefa sozinha pode mostrar o pacote ampliado. Quando há várias, cada linha usa o mesmo símbolo do projeto que aparece na esteira. Os emblemas na lista de projetos medem 36 e 24 px, respectivamente. Os controles reservam espaço para as ações individuais.
+
+O seletor de período e a paginação da legenda compartilham a mesma linha. A leitura desatualizada substitui os horários do eixo enquanto o aviso estiver visível, preservando o tamanho da lista.
 
 ## Instrumentos e fluxo
 

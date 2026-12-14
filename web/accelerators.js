@@ -5,7 +5,25 @@ const names={vulkan:'Vulkan · GPU',vaapi:'VA-API · VCN'};
 const pct=v=>Number.isFinite(v)?`${v}%`:'—';
 const sec=v=>!Number.isFinite(v)?'—':v<10?`${v.toFixed(2)} s`:v<60?`${Math.round(v)} s`:`${(v/60).toFixed(1)} min`;
 const bytes=v=>!Number.isFinite(v)?'—':v<1024?`${v} B`:v<1048576?`${(v/1024).toFixed(1)} KiB`:`${(v/1048576).toFixed(2)} MiB`;
-function meter(id,v){$(id).textContent=pct(v);const bar=$(id+'-bar');if(Number.isFinite(v)){bar.value=v;bar.dataset.known='true';}else{bar.value=0;bar.dataset.known='false';}}
+const effectsKey = "deck-runner:effects:v1";
+function syncEffects() {
+  try {
+    document.documentElement.dataset.effects = localStorage.getItem(effectsKey) || "arcade";
+  } catch {
+    document.documentElement.dataset.effects = "arcade";
+  }
+}
+syncEffects();
+window.addEventListener("storage", event => {
+  if (!event.key || event.key === effectsKey) syncEffects();
+});
+function meter(id, value) {
+  $(id).textContent = pct(value);
+  const bar = $(id + "-bar");
+  const known = Number.isFinite(value);
+  bar.dataset.known = String(known);
+  bar.style.setProperty("--level", known ? value / 100 : 0);
+}
 function elt(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 const workloadNames={whisper:'Transcrição',whisper_alignment:'Alinhamento de letras',video_h264:'Codificação H.264'};
 let currentTab='active', tabChosen=false, selectedReceipt=null, latest=null;
