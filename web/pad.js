@@ -3,6 +3,10 @@ function connectPad(backAction) {
     const vertical = key === "ArrowUp" || key === "ArrowDown";
     const sign = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
     const active = document.activeElement;
+    if (!vertical && active.matches(".weekly-table")) {
+      active.dispatchEvent(new KeyboardEvent("keydown",{key}));
+      return;
+    }
     if (!vertical && active.matches('input[type="range"]')) {
       active.stepUp(sign);
       active.dispatchEvent(new Event("input", { bubbles:true }));
@@ -16,6 +20,10 @@ function connectPad(backAction) {
       const before = active.scrollTop;
       active.scrollBy(0, sign * active.clientHeight * 0.6);
       if (before !== active.scrollTop) return;
+    }
+    if (key==="ArrowDown" && active.matches(".weekly-table")) {
+      document.getElementById("weekly-back").focus();
+      return;
     }
     // Keep horizontal navigation in the header even across the wide status gap.
     const root = document.querySelector("dialog[open]") ||
