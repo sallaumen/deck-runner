@@ -162,6 +162,8 @@ test(
       assert.equal(await page.evaluate(() => window.flights), 2);
       assert.ok(await result.isHidden());
       assert.deepEqual(await expression(),['happy']);
+      assert.ok(await page.locator('.pet-cheer').isVisible());
+      assert.ok(await page.locator('.pet-arms').isHidden());
       assert.equal(await page.locator("#fx-verdict").textContent(), "Passou!");
       assert.equal(await page.locator("#fx-score").textContent(), "2");
       assert.equal(await page.locator("#fx-elapsed").textContent(), "12s");
@@ -173,6 +175,8 @@ test(
       await update([...jobs, job(3, "failed", 1), job(6, "passed", 2)]);
       assert.equal(await page.locator("#fx-verdict").textContent(), "Falhou");
       assert.deepEqual(await expression(),['alert']);
+      assert.ok(await page.locator('.pet-cheer').isHidden());
+      assert.ok(await page.locator('.pet-arms').isVisible());
       assert.equal(await page.locator('#pet-title').textContent(),'O teste falhou');
       assert.equal(await page.locator('#pet-action').getAttribute('data-log-id'),job(3,'failed').id);
       assert.ok(await page.locator("#fx-combo").isHidden());
