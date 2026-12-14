@@ -54,7 +54,14 @@
   const inspect = byId("inspect-activity");
   const dialog = byId("interval-dialog");
   const previous = byId("interval-prev"), next = byId("interval-next");
-  function inspectBucket(index, {start, bucket_seconds}, rows) {
+  function traceButton(row) {
+    return `<button data-project="${esc(row.name)}" aria-pressed="${row.name === highlight}" aria-label="Destacar ${esc(row.name)} no gráfico" ${!row.count&&!row.runtime?'disabled':''}><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</button>`;
+  }
+  function inspectBucket(index, {start, bucket_seconds}, rows, left, right) {
+    // Match the two chart scales even when stepping across quiet intervals.
+    function reading(row, value, ratio, dashed = false) {
+      return `<td>${esc(value)}<svg width="100%" height="3" aria-hidden="true"><line x2="${100 * ratio}%" stroke="${color(row)}" stroke-width="5" ${dashed ? 'stroke-dasharray="4 3"' : ""}/></svg></td>`;
+    }
     // Keep the selected window stable when the live graph advances.
     const last = rows[0].requests.length - 1;
     function show(i) {
@@ -66,7 +73,9 @@
       previous.setAttribute("aria-disabled", String(!index));
       next.setAttribute("aria-disabled", String(index === last));
       byId("interval-rows").innerHTML = rows.map(row =>
-        `<tr><th scope="row">${esc(row.name)}</th><td>${number.format(row.requests[index])}</td><td>${esc(elapsed(row.seconds[index]))}</td></tr>`
+        `<tr><th scope="row">${traceButton(row)}</th>
+          ${reading(row, number.format(row.requests[index]), row.requests[index] / left)}
+          ${reading(row, elapsed(row.seconds[index]), row.seconds[index] / 60 / right, true)}</tr>`
       ).join("");
     }
     previous.onclick = () => show(index - 1);
@@ -87,10 +96,10 @@
     }
     const count=rows[0].requests.length, left=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.requests)),true), right=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.seconds.map(v=>v/60))),false);
     inspect.disabled = target.hidden;
-    inspect.onclick = () => inspectBucket(count - 1, sample, rows);
+    inspect.onclick = () => inspectBucket(count - 1, sample, rows, left, right);
     target.onclick = event => {
       const index = event.target.dataset.bucket;
-      if (index !== undefined) inspectBucket(Number(index), sample, rows);
+      if (index !== undefined) inspectBucket(Number(index), sample, rows, left, right);
     };
     const x=i=>((i+.5)*480)/count, y=(v,max)=>67-v/max*62;
     const traces=[],hits=[];
@@ -151,15 +160,21 @@
       line.classList.toggle("lit", line.dataset.project===name);
     }
   }
-  totals.addEventListener("click", event => {
-    const button=event.target.closest("button");
+  function pickTrace(event) {
+    const button = event.target.closest("tr")?.querySelector("button:enabled");
     if (!button) return;
-    const name=button.dataset.project;
+    const name = button.dataset.project;
     if (plot.hidden) showFlow(false);
-    trace(name===highlight ? null : name);
-  });
+    if (dialog.open) {
+      dialog.close();
+      highlight = name === highlight ? null : name;
+      render(name);
+    } else trace(name === highlight ? null : name);
+  }
+  totals.addEventListener("click", pickTrace);
+  byId("interval-rows").addEventListener("click", pickTrace);
   const legendPage = pager("legend-pages", render);
-  function render() {
+  function render(reveal) {
     if (!sample) return;
     const selected = byId("filter").value;
     const rows = sample.projects
@@ -176,12 +191,15 @@
           b.runtime - a.runtime ||
           a.name.localeCompare(b.name),
       );
+    const size = shortDisplay.matches ? 2 : mediumDisplay.matches ? 3 : 4;
+    const index = rows.findIndex(row => row.name === reveal);
+    if (index >= 0) pages.set(totals.id, Math.floor(index / size));
     const focused=totals.contains(document.activeElement) && document.activeElement.dataset.project;
     totals.innerHTML =
-      legendPage(rows, shortDisplay.matches ? 2 : mediumDisplay.matches ? 3 : 4, "activity-totals")
+      legendPage(rows, size, totals.id)
         .map(
           (row) => `<tr>
-      <th scope="row" title="${esc(row.name)}"><button data-project="${esc(row.name)}" aria-label="Destacar ${esc(row.name)} no gráfico" ${!row.count&&!row.runtime?'disabled':''}><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</button></th>
+      <th scope="row" title="${esc(row.name)}">${traceButton(row)}</th>
       <td title="${number.format(row.count)}">${tick(row.count)}</td><td title="${esc(elapsed(row.runtime))}">${esc(elapsed(row.runtime))}</td></tr>`,
         )
         .join("") || '<tr><td colspan="3">Nenhum projeto cadastrado.</td></tr>';

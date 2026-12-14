@@ -96,6 +96,16 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator('#interval-next').getAttribute('aria-disabled'), 'true');
     await page.locator('#interval-back').tap();
     assert.equal(await page.evaluate(()=>document.activeElement.id),'inspect-activity');
+    await inspect.tap();
+    const lastTrace = readings.filter({has:page.locator("button:enabled")}).last();
+    const project = await lastTrace.locator("button").textContent();
+    assert.ok(!(await page.locator("#activity-totals button").allTextContents()).includes(project));
+    await lastTrace.locator("td").last().tap();
+    assert.equal(await page.locator("#activity-totals [aria-pressed=true]").textContent(),project);
+    assert.equal(await page.locator("#request-plot .lit").first().getAttribute("data-project"),project);
+    assert.equal(await page.locator("#filter").inputValue(),"");
+    await page.locator("#activity-totals tr:has([aria-pressed=true]) td").first().tap();
+    assert.equal(await page.locator("#request-plot .lit").count(),0);
     assert.equal(await page.locator("#running-packs .rail-pack.vacant").count(),5);
     assert.equal(await page.locator(".bay-load-lamps .lit").count(),0);
     assert.equal(await page.locator("#vcn-value").innerText(),"0%");

@@ -2527,7 +2527,7 @@ body:not(.display) #filter { min-height:30px; }
 #inspect-activity:enabled { color:#ffda98; text-decoration:underline dotted; text-underline-offset:3px; }
 #request-plot rect[data-bucket] { cursor:pointer; }
 #request-plot rect[data-bucket]:hover { fill:#ffdc9824; }
-#interval-dialog { width:min(480px,94vw); }
+#interval-dialog { width:min(560px,94vw); }
 #interval-dialog[open] { display:grid; gap:14px; grid-template-rows:auto auto minmax(0,1fr) auto; }
 #interval-dialog h2 { margin:0; }
 .interval-controls { display:flex; justify-content:space-between; align-items:center; font-variant-numeric:tabular-nums; }
@@ -2537,7 +2537,14 @@ body:not(.display) #filter { min-height:30px; }
 #interval-list table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
 #interval-list :is(th,td) { padding:9px 4px; text-align:right; border-bottom:1px solid #395054; white-space:nowrap; }
 #interval-list th:first-child { text-align:left; white-space:normal; overflow-wrap:anywhere; }
-#interval-list thead { position:sticky; top:0; background:#142629; font-size:12px; color:var(--muted); }
+#interval-list thead { position:sticky; top:0; z-index:1; background:#142629; font-size:12px; color:var(--muted); }
+#interval-rows th:first-child { padding:0; }
+#interval-rows td { position:relative; width:28%; }
+#interval-rows td svg { transform:scaleX(-1); position:absolute; bottom:5px; right:4px; width:calc(100% - 16px); }
+#interval-rows button { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; text-align:left; background:none; border:0; box-shadow:none; padding:4px; outline-offset:-2px; }
+#interval-rows button svg { flex:none; }
+:is(#activity-totals,#interval-rows) tr:has(button:enabled) { cursor:pointer; }
+#interval-rows tr:is(:focus-within,:has([aria-pressed=true])) { background:#ffbf5226; color:#ffd58a; }
 #interval-back { justify-self:end; }
 body #filter, body #activity-period, body #fx-mode {
   appearance:none;
