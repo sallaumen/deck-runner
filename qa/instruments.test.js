@@ -162,6 +162,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-finished").innerText(), String(queue.finished.at(-1)));
     const job = base.jobs.find(j => j.state === "running");
     const now = Date.now()/1000;
+    shown={...shown,jobs:[5,1,4,2,0,3].map(i=>({...job,id:String(i),state:i===4?'failed':'passed',finished:now-5+i}))};
+    await observe();
+    assert.deepEqual(await page.locator('.tile-record i').evaluateAll(marks=>marks.map(mark=>mark.className)),
+      ['passed','passed','passed','failed','passed']);
     for (const [command,output,expected] of [
       [['python3','-m','unittest'],'Ran 3 tests in 0.31s\r\n\r\nOK','unittest · 3 testes em 0.31s · OK'],
       [['node','--test'],'# tests 5\n# suites 1\n# pass 4\n# fail 1','Node · testes 5 · suítes 1 · aprovações 4 · falhas 1'],

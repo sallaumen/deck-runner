@@ -1400,6 +1400,11 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .tile-copy strong{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
 .tile-state{font:10px/1.1 var(--mono);color:#a3b9ca;white-space:nowrap}
 .project-tile[data-demand=running] .tile-state,.project-tile[data-demand=waiting] .tile-state{color:#a5e7ce}
+.tile-record { display:flex; align-items:center; gap:1px; width:100%; justify-content:flex-end; }
+.tile-record i { width:6px; min-width:2px; height:7px; background:#ffca77; }
+.tile-record .passed { background:#91e6be; height:5px; }
+.tile-record .failed { background:#ff907d; height:12px; }
+.tile-record i:last-child { border-bottom:2px solid #fcf1d4; }
 .tile-signal{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:center;justify-items:end;min-width:0}
 .tile-queue{font:700 10px/1 var(--mono);color:#ffc781;visibility:hidden;height:10px}
 .tile-queue.has-queue{visibility:visible}
@@ -2459,8 +2464,7 @@ body #filter, body #activity-period, body #fx-mode {
   }
   .display[data-art=ready] .archive .project-art-shell { width:32px; height:32px; }
   .archive .project-art-shell .project-emblem svg { width:20px; height:20px; }
-  #projects .project-tile[data-demand=idle] .tile-copy { grid-column:2/-1; }
-  #projects .project-tile[data-demand=idle] .tile-signal { display:none; }
+  #projects .project-tile[data-demand=idle]:not(:has(.tile-record)) .tile-copy { grid-column:2/-1; }
   .command-deck .aux-meter { min-height:52px; }
   .command-deck .aux-meter>span { font-size:11px; }
   #vcn-readout>span::after { content:none; }

@@ -1183,9 +1183,10 @@ function render() {
   currentQueueFacts = qFacts;
   renderTabPacks('running-packs',current,filter.value?data.project_slots:data.slots,offline||!data.alive,qFacts);
   renderTabPacks('waiting-packs',waiting,0,offline||!data.alive,qFacts);
-  const history = data.jobs
-    .filter((j) => !["queued", "running"].includes(j.state) && select(j))
-    .sort((a, b) => b.finished - a.finished);
+  const finished = data.jobs
+    .filter(j => !["queued", "running"].includes(j.state))
+    .sort((a,b) => (b.finished||0) - (a.finished||0));
+  const history = finished.filter(select);
   const recent = history
     .filter((j) => allNames.includes(j.meta.project))
     .slice(0, 12)
@@ -1393,27 +1394,35 @@ function render() {
     activeRows.map(task).join("") || idleScene ||
       empty(workView === "running" ? filter.value ? "Nenhum teste em execução neste projeto." : "Nenhum teste em execução." : "Fila vazia."),
   );
-  const latestByProject=new Map();
-  for(const job of data.jobs)if(Number.isFinite(job.finished)&&!['running','queued'].includes(job.state)){
-    const previous=latestByProject.get(job.meta.project);
-    if(!previous||job.finished>previous.finished)latestByProject.set(job.meta.project,job);
-  }
   if (archiveView === "projects") {
+    const ribbons=new Map();
+    for (const job of finished) {
+      if (!Number.isFinite(job.finished)) continue;
+      const name=job.meta.project;
+      if (!ribbons.has(name)) ribbons.set(name,[]);
+      const ribbon=ribbons.get(name);
+      if (ribbon.length<5) ribbon.unshift(job);
+    }
     const previousTiles=new Map([...byId('projects').querySelectorAll('.project-tile')].map(t=>[t.dataset.projectSelect,t.dataset.activityKey]));
     writeRows(
       "projects",
       sideRows
         .map((n) => {
           const { running: count, queued: pending } = demand.get(n);
-          const last=latestByProject.get(n),stale=offline||!data.alive;
+          const ribbon=ribbons.get(n)||[], last=ribbon.at(-1),stale=offline||!data.alive;
           const firstWaiting=queued.find(j=>j.meta.project===n),fact=firstWaiting?qFacts.get(firstWaiting.id):null;
           const blocker=fact&&!["waiting","reason"].includes(fact.code)?fact:null;
           const outcome=stale?'unknown':count||pending?'active':last?.state||'none';
           const state=stale?'Sem sinal':count?count+(count===1?' ativo':' ativos')+(blocker?' · '+blocker.short:''):pending?(blocker?blocker.short:'Aguardando'):last?(last.state==='passed'?'Último passou':last.state==='failed'?'Último falhou':labels[last.state]||'Concluído'):'Sem histórico';
           const detail=n+' · '+count+' executando · '+pending+' na fila'+(fact?' · '+fact.detail:'')+(last?' · '+(labels[last.state]||last.state)+' · '+resultTime(last.finished):'');
+          const signal=count||pending ? '<span class="tile-queue '+(pending?'has-queue':'')+'">'+(pending?'▣ '+pending:'')+'</span><span class="tile-meter" aria-label="'+count+' de '+data.project_slots+' vagas">'+bars(Math.min(count,data.project_slots),Math.min(data.project_slots,12))+'</span>' :
+            stale||!last ? '' :
+            '<span class="tile-record" role="img" aria-label="Resultados, do mais antigo ao mais recente: '+
+            esc(ribbon.map(j=>labels[j.state]||j.state).join(', '))+'">'+
+            ribbon.map(j=>'<i class="'+esc(j.state)+'" title="'+esc((labels[j.state]||j.state)+' · '+resultTime(j.finished))+'"></i>').join('')+'</span>';
           return (
             '<button type="button" class="project project-select project-tile" data-project-select="'+esc(n)+'" data-activity-key="'+esc([count,pending,outcome,last?.id||''].join(':'))+'" data-demand="'+(pending?'waiting':count?'running':'idle')+'" aria-pressed="'+String(filter.value===n)+'" title="'+esc(detail)+'">' +
-            projectEmblem(n) + '<span class="tile-copy"><strong>'+esc(n)+'</strong><span class="tile-state" data-outcome="'+esc(outcome)+'" data-cause="'+esc(blocker?.code||'')+'">'+esc(state)+'</span></span><span class="tile-signal"><span class="tile-queue '+(pending?'has-queue':'')+'">'+(pending?'▣ '+pending:'')+'</span><span class="tile-meter" aria-label="'+count+' de '+data.project_slots+' vagas">'+bars(Math.min(count,data.project_slots),Math.min(data.project_slots,12))+'</span></span></button>'
+            projectEmblem(n) + '<span class="tile-copy"><strong>'+esc(n)+'</strong><span class="tile-state" data-outcome="'+esc(outcome)+'" data-cause="'+esc(blocker?.code||'')+'">'+esc(state)+'</span></span><span class="tile-signal">'+signal+'</span></button>'
 
           );
         })
