@@ -16,7 +16,7 @@
     document.documentElement.dataset.effects === "arcade" &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches &&
     !document.querySelector("dialog[open]");
-  function prepare(previous, incoming, display) {
+  function prepare(previous, incoming, display, noticeOrder) {
     if (!display || !permitted()) return null;
     if (!previous?.alive || !incoming?.alive || previous.instance !== incoming.instance) {
       stop();
@@ -29,6 +29,9 @@
       [node.dataset.cargo, node.getBoundingClientRect()]));
     if (underway.size) stop();
     const cells = new Map([...document.querySelectorAll("#running-packs [data-package],#waiting-packs [data-package]")].map(e => [e.dataset.package,e]));
+    // Give the same result priority as the operator before capping a batch.
+    const jobs=new Map(incoming.jobs.map(job=>[job.id,job]));
+    changes.sort((a,b)=>noticeOrder(jobs.get(a.id),jobs.get(b.id)));
     const moves = changes.flatMap(move => {
       const node=cells.get(move.id);
       if (!node) return [];
@@ -86,14 +89,25 @@
         stamped = true;
         const plate = document.createElement('i'), seal = document.createElement('b');
         plate.className = 'result-plate';
-        plate.append(seal);
+        const ram=document.createElement("span");
+        ram.className="stamp-ram";
+        const symbol=ghost.querySelector(".packet-project svg");
+        if (symbol) plate.append(symbol.cloneNode(true));
+        plate.append(ram,seal);
         ghost.append(plate);
         plate.animate([{transform:'scale(.2)',opacity:0},{transform:'none',opacity:1,offset:.24},
           {transform:'none',opacity:1,offset:.7},{transform:'scale(.2)',opacity:0}],
           {duration,delay,fill:'both',id:'dispatch-plate'});
-        seal.animate([{transform:'translateY(-14px) scale(1.6)',opacity:0},
-          {transform:'translateY(2px) scale(.94)',opacity:1,offset:.7},{transform:'none',opacity:1}],
-          {duration:210,delay:delay+390,fill:'both',id:'dispatch-seal'});
+        // Contact and imprint share the same instant, even for staggered arrivals.
+        ram.animate([
+          {transform:"translateY(-16px)",opacity:0},
+          {transform:"translateY(-12px)",opacity:1,offset:.2},
+          {transform:"none",opacity:1,offset:.4},
+          {transform:"none",opacity:1,offset:.53},
+          {transform:"translateY(-16px)",opacity:0}
+        ],{duration:400,delay:delay+350,fill:"both",id:"dispatch-press"});
+        seal.animate([{transform:"scale(.86)",opacity:0},{transform:"none",opacity:1}],
+          {duration:80,delay:delay+510,fill:"both",id:"dispatch-seal"});
       }
       // Lift clear of the rollers, traverse, then lower onto the receiving bed.
       const lift = Math.round(a.height * .22);
@@ -135,5 +149,6 @@
     guard.observe(dialog,{attributes:true,attributeFilter:["open"]});
   document.getElementById("filter").addEventListener("change", stop);
   window.addEventListener("resize", stop);
+  window.addEventListener("scroll", stop, {passive:true});
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",()=>{if(!permitted())stop();});
 })();
