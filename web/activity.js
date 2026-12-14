@@ -17,7 +17,7 @@
   });
   const hour = (seconds) => time.format(seconds * 1000);
   const sum = (values) => values.reduce((total, value) => total + value, 0);
-  const color = (row) => projectInk(row.color);
+  const color = (row) => localInks.get(row.name) || projectInk(row.color);
   let sample, pending = false, rerun = false, suspended = false, timer;
   function marker(row, x, y) {
     const shapes = [
@@ -256,7 +256,7 @@
       updateDurableFlow(result);
       let inksChanged = false;
       for (const row of result.projects) {
-        const ink = color(row);
+        const ink = projectInk(row.color);
         if (projectColors.get(row.name) !== ink) inksChanged = true;
         projectColors.set(row.name, ink);
       }
@@ -305,6 +305,7 @@
   });
   byId("filter").addEventListener("change", render);
   document.addEventListener("station-filter", render);
+  document.addEventListener("station-ink",render);
   function suspend() {
     clearTimeout(timer);
     clearTimeout(chartUpdate);

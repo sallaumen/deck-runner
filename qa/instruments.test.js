@@ -283,6 +283,9 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.locator('#station-machine').selectOption('windows');
     assert.equal(await identity.textContent(),'Windows');
     await page.locator('#station-alias').fill('Bancada 2');
+    await page.locator('#ink-grid button[aria-label="Rosa"]').tap();
+    const ink = ()=>page.locator("#running-packs .loaded").first().evaluate(el=>el.style.getPropertyValue("--pack-ink"));
+    assert.equal(await ink(),"#ff95b6");
     const symbols = await page.locator('#icon-grid svg path').evaluateAll(paths=>paths.map(p=>p.getAttribute('d')));
     assert.equal(new Set(symbols).size,10);
     await page.getByRole('button',{name:'Dado',exact:true}).tap();
@@ -291,6 +294,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await symbol.getAttribute('data-icon'),'dice');
     shown={...shown,instance:'second'};
     await observe();
+    assert.notEqual(await ink(),"#ff95b6");
     assert.equal(await identity.textContent(),'Steam Deck');
     assert.equal(await symbol.getAttribute('data-icon'),'cargo');
     shown={...shown,instance:'qa'};
@@ -309,6 +313,9 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await symbol.getAttribute('data-icon'),'dice');
     await identity.tap();
     await page.locator('#appearance-project').selectOption(name);
+    assert.equal(await ink(),"#ff95b6");
+    await page.locator('#ink-grid button').first().tap();
+    assert.notEqual(await ink(),"#ff95b6");
     await page.locator('#restore-icon').tap();
     await page.locator('#appearance-back').tap();
     assert.equal(await symbol.getAttribute('data-icon'),'cargo');
