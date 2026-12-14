@@ -245,6 +245,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
     const jump = page.locator('#work-pages .page-counter');
     await page.locator('[data-view=waiting]').tap();
+    await page.locator("#attention-action").tap();
+    assert.equal(await page.locator("#wait-groups strong").innerText(),"76");
+    assert.match(await page.locator("#wait-groups").innerText(),/Limite Deck/);
+    await page.locator("#wait-back").tap();
     await jump.tap();
     const target = page.locator('#page-range');
     const lastPage = await target.getAttribute('max');
