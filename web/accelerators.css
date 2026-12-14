@@ -105,6 +105,13 @@ h1 { font-family:"Chakra Petch",Barlow,sans-serif; font-weight:600; letter-spaci
 .meter-top svg { flex:none; width:clamp(22px,3vw,36px); color:var(--accent); shape-rendering:crispEdges; }
 .meter-top h2 { flex:1; }
 .meter:has([data-known=false]) svg { color:var(--muted); }
+.meter { position:relative; }
+.peak-link {
+  padding:0 4px; min-height:0; border:0; color:var(--amber);
+  background:transparent; font:inherit; cursor:pointer;
+}
+.peak-link::after { content:""; position:absolute; inset:0; z-index:1; }
+.meter:has(.peak-link:focus-visible), .meter:has(.peak-link:not([hidden])):hover { box-shadow:inset 0 0 0 2px var(--amber); }
 .scale { position:relative; }
 .scale i { position:absolute; top:-3px; bottom:-3px; width:2px; transform:translateX(-1px); background:var(--amber); box-shadow:0 0 0 1px #0d1b1c; }
 @media (max-width:719px), (max-aspect-ratio:6/5) { .meter-top svg { display:none; } }

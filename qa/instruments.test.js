@@ -287,7 +287,11 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.locator("#attention-action").tap();
     assert.equal(await page.locator("#wait-groups strong").innerText(),"76");
     assert.match(await page.locator("#wait-groups").innerText(),/Limite Deck/);
-    await page.locator("#wait-back").tap();
+    await page.locator('#wait-groups a').first().tap();
+    assert.equal(await page.locator('#wait-dialog').isVisible(),false);
+    assert.match(await page.locator('#dialog-log').innerText(),/Chegada #1/);
+    await page.locator('#dialog-back').tap();
+    assert.ok(await page.locator('[data-view=waiting]').evaluate(el=>el===document.activeElement));
     const swipe = (x,y=0) => page.locator('.work').evaluate((el,[clientX,clientY])=>{
       for (const type of ['touchstart','touchend']) {
         const event = new Event(type,{bubbles:true,cancelable:true});
