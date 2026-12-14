@@ -1390,7 +1390,8 @@ footer {
 #station-dialog.reader[open] {
   display: grid;
   block-size: min(36rem, 85dvh);
-  grid-template-rows: minmax(0, min(7rem, 23dvh)) minmax(0, 1fr) 1.6rem 44px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows: minmax(0, min(7rem, 23dvh)) minmax(0, 1fr) 38px 44px;
   gap: 8px;
 }
 .reader #reader-heading,
@@ -1419,6 +1420,17 @@ footer {
   margin: 0;
   max-height: none;
 }
+#log-search { display:none; }
+.reader #log-search:not([hidden]):has(+ #dialog-message:empty) {
+  grid-row:3;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+#log-query { width:0; min-width:0; flex:1; background:#0b1d20; color:var(--text); padding:5px 8px; border:1px solid #64756e; }
+#log-search :is(input,button) { font-size:14px; height:38px; min-height:0; }
+#log-hit { color:var(--muted); font-size:12px; }
+#dialog-log mark { background:#ffcc74; color:#14201f; }
 .reader #dialog-message {
   grid-row: 3;
   margin: 0;

@@ -550,6 +550,11 @@
         tabindex="0"
         hidden
       ></pre>
+      <form id="log-search" role="search" hidden>
+        <input type="search" id="log-query" aria-label="Buscar nesta saída" placeholder="Buscar nesta saída" maxlength="128" autocomplete="off" spellcheck="false" />
+        <output for="log-query" id="log-hit"></output>
+        <button type="submit">Buscar</button>
+      </form>
       <p id="dialog-message" role="status"></p>
       <div class="dialog-actions">
         <button id="log-start" hidden>Ir ao início</button>
