@@ -80,6 +80,14 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#weekly-dialog').isVisible(),false);
 
+    await page.locator("#flow-toggle").tap();
+    await page.locator("#inspect-activity").tap();
+    const flowValues = page.locator("#interval-rows td");
+    assert.deepEqual(await flowValues.allTextContents(),["2","6","3","4","1"]);
+    await page.locator("#interval-prev").tap();
+    assert.deepEqual(await flowValues.allTextContents(),["1","5","2","3","0"]);
+    await page.keyboard.press("Escape");
+    await page.locator("#flow-toggle").tap();
     const inspect = page.locator("#inspect-activity");
     await page.locator('#request-plot [data-bucket="0"]').tap();
     assert.equal(await page.locator('#interval-prev').getAttribute('aria-disabled'), 'true');
