@@ -49,6 +49,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const receipts = base.jobs.filter(j=>Number.isFinite(j.finished));
     shown = {...shown, jobs:receipts};
     await observe();
+    await page.locator('[data-view=history]').tap();
+    const ticket = page.locator('.history-row').first();
+    const firstId = await ticket.getAttribute("data-job");
+    const record = receipts.find(j=>j.id===firstId);
+    assert.equal(await ticket.locator('.ticket-runtime').innerText(),await page.evaluate(j=>stopwatch(Math.floor(j.finished-j.started)),record));
+    assert.equal(await ticket.locator('.project-dot').count(),1);
+    await page.locator('[data-view=projects]').tap();
     const shelf = page.locator('.shelf-log');
     assert.equal(await shelf.count(),Math.min(5,receipts.length));
     assert.equal(await shelf.last().getAttribute('href'),await page.locator('#trend a').last().getAttribute('href'));

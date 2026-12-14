@@ -1593,7 +1593,10 @@ function render() {
             esc(j.meta.label) +
             '</a><small title="' +
             esc(j.meta.owner) +
-            '"><span>' +
+            '">' +
+            (Number.isFinite(j.started) && Number.isFinite(j.finished) && j.finished>=j.started ?
+              '<strong class="ticket-runtime" title="Tempo de execução">'+stopwatch(Math.floor(j.finished-j.started))+'</strong>' : '') +
+            '<span>'+projectDot(j.meta.project)+' '+
             esc(j.meta.project) +
             " · " +
             esc(j.meta.owner) +
