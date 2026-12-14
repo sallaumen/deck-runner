@@ -2510,6 +2510,8 @@ body:not(.display) .archive .project-art-shell { width:var(--badge,38px); height
 body:not(.display) .archive .tile-state { font-family:var(--sans); font-size:11px; }
 .archive .history-row { position:relative; grid-template-columns:auto minmax(0,1fr) auto; }
 .display .history-row > div > a::after { content:""; position:absolute; inset:0; }
+.archive .ticket-runtime { color:#ffdc9f; font:600 12px var(--mono); }
+.archive .history-row .project-dot { vertical-align:baseline; }
 .archive .history-row:focus-within, .archive .history-row:hover { background:#284344; }
 #work-space .links a {
   justify-content:center;
