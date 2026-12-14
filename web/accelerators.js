@@ -190,7 +190,11 @@ async function update() {
     const data=jobs.value;
     renderSensors({...data?.hardware,...sensors.value});
     if (data) render(data);
-    $('connection').textContent=!data ? 'Recibos sem atualização' :
+    const warning=$('receipt-warning');
+    warning.hidden=!!data;
+    warning.textContent=data?'':latest?'Sem atualização desde · '+new Date(latest.observed_at*1000).toLocaleTimeString('pt-BR'):'Recibos indisponíveis';
+    $('active-panel').classList.toggle('stale',!data);
+    $('connection').textContent=!data ? warning.textContent :
       !sensors.value ? 'Sem telemetria · recibos atualizados' :
       'Ao vivo · '+new Date(data.observed_at*1000).toLocaleTimeString('pt-BR');
     $('connection').dataset.ok=String(!!data && !!sensors.value);
