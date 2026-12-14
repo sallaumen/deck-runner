@@ -221,6 +221,9 @@ test(
       await page.locator("#fx-recent").click();
       assert.ok((await page.locator("#fx-recent-list li").count()) >= 4);
       const entry=page.locator('#fx-recent-list [data-state="failed"]').first();
+      await page.locator("#journal-alerts").click();
+      assert.ok(await entry.isVisible());
+      assert.equal(await page.locator('#fx-recent-list [data-state="passed"]:visible').count(),0);
       await entry.focus();
       await update([...jobs, job(5, "passed", 3)]);
       assert.ok(await entry.evaluate(e=>document.activeElement===e));
@@ -229,6 +232,7 @@ test(
       await logRequest;
       await page.keyboard.press("Escape");
       assert.ok(await page.locator("#journal").isVisible());
+      assert.equal(await page.locator("#journal-alerts").getAttribute("aria-pressed"),"true");
       await page.keyboard.press("Escape");
       assert.ok(await result.isHidden());
       await mode.selectOption("off");
