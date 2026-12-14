@@ -108,7 +108,7 @@ test(
         .getByRole("button", { name: "Ordenar por tempo de execução" })
         .click();
       assert.equal(
-        await page.locator("[aria-sort] button").getAttribute("data-order"),
+        await page.locator(".activity-key [aria-sort] button").getAttribute("data-order"),
         "runtime",
       );
       await page.getByRole("button", { name: "Ordenar por envios" }).click();
