@@ -46,6 +46,15 @@ test(
       assert.equal(await page.locator("#disk").innerText(), "84 GiB");
       await page.locator('[data-view="history"]').click();
       assert.ok(await page.locator("#history .history-row").count() >= 1);
+      const outcome = page.locator("#outcome");
+      const original = await outcome.inputValue();
+      await outcome.selectOption("failed");
+      assert.ok(await page.locator("#history .failed").count());
+      assert.equal(await page.locator("#history .passed").count(),0);
+      await outcome.selectOption("passed");
+      assert.ok(await page.locator("#history .passed").count());
+      assert.equal(await page.locator("#history .failed").count(),0);
+      await outcome.selectOption(original);
       const segment = page.locator("#trend a").first();
       await segment.click();
       await page.locator("#dialog-log").waitFor();

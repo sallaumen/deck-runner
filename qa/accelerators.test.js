@@ -40,6 +40,8 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.getByText('3 amostras',{exact:true}).waitFor();
     assert.equal(await page.locator('#hardware-history article').count(),4);
     assert.match(await page.locator('#hardware-history').innerText(),/Pico observado: 80%/);
+    assert.equal(await page.locator('.scale i:visible').count(),1);
+    assert.equal(await page.locator('.meter.cpu .scale i').evaluate(e=>e.style.left),'80%');
     await page.locator('.cpu .history-slot').last().click();
     assert.equal(await page.locator('.history-slot.selected').count(),4);
     assert.match(await page.locator('#hardware-history').innerText(),/Média 27% · Pico 80%/);
@@ -76,6 +78,7 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     await page.waitForFunction(()=>document.getElementById('recent-count').textContent==='0',null,{timeout:2500});
     assert.equal(await page.locator('#gpu').textContent(),'—');
     assert.equal(await page.locator('#hardware-history article').count(),0);
+    assert.equal(await page.locator('.scale i:visible').count(),0);
     assert.match(await page.locator('#hardware-history').innerText(), /Sem histórico de sensores/);
     await page.unroute('**/api/telemetry');
     await page.goto(url.origin+'/?screen=1&station=1&unrelated=ignore');

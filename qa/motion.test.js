@@ -136,6 +136,13 @@ test(
       assert.equal(await stride(), "operator-stride");
       const tread = () => page.locator("#running-packs").evaluate(el => getComputedStyle(el, "::before").animationName);
       assert.equal(await tread(), "processing-treads");
+      const belt = await page.locator("#running-packs").evaluate(el => {
+        const layer = getComputedStyle(el, "::before");
+        const [motion] = el.getAnimations({subtree:true}).filter(a => a.animationName==="processing-treads");
+        return [parseFloat(layer.height), el.clientHeight, motion.effect.getKeyframes().at(-1).transform];
+      });
+      assert.equal(belt[0],belt[1]);
+      assert.equal(belt[2],"translateX(-16px)");
       const loops = () => page.locator(".task-rail").evaluateAll(rails =>
         rails.flatMap(rail => rail.getAnimations({subtree:true}))
           .filter(a => a.effect.getTiming().iterations === Infinity).map(a => a.animationName));

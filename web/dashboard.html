@@ -261,6 +261,13 @@
           <div class="trend">
             <div class="trend-title">
               <h2>Resultados recentes</h2>
+              <select id="outcome" aria-label="Filtrar resultados" hidden>
+                <option value="latest">Por projeto</option>
+                <option value="all">Todos</option>
+                <option value="failed">Falhas e limites</option>
+                <option value="stopped">Interrupções</option>
+                <option value="passed">Aprovações</option>
+              </select>
               <span id="trendSummary"></span>
             </div>
             <div

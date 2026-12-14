@@ -19,6 +19,9 @@ jobs:
       - run: python -m compileall -q scripts
   interface:
     runs-on: ubuntu-latest
+    # Keep the bundled WebKit and its system libraries in sync with qa/package-lock.json.
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +31,4 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci --prefix qa
-      # Some runners finish apt-get update without the Ubuntu mirror; one retry refreshes it.
-      - run: cd qa && (npx playwright install --with-deps webkit || (sleep 20 && npx playwright install --with-deps webkit))
       - run: npm test --prefix qa
