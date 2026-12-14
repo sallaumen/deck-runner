@@ -78,6 +78,17 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     assert.match(await page.locator('#active').innerText(),/Aguardando · memória/);
     await page.locator('#tab-recent').click();
     assert.match(await page.locator('#recent').innerText(),/0\.60 s.*2\.0 KiB/s);
+    await page.locator('#tab-active').click();
+    await page.locator('#active .receipt-link').click();
+    const task = summary.active.pop();
+    summary.recent.unshift({...task,state:'passed',finished:now});
+    await page.evaluate(()=>update());
+    assert.equal(await page.locator('#receipt-detail').isVisible(),true);
+    assert.match(await page.locator('#detail-info').innerText(),/Concluído/);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>document.activeElement.dataset.receipt==='active-1');
+    summary.active.push(task);
+    summary.recent.shift();
     await page.locator('#hours').selectOption('6');
     await page.waitForFunction(()=>document.getElementById('hours').value==='6');
     // The selector refreshes data rather than implying a different period locally.
