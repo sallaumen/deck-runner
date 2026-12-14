@@ -71,6 +71,28 @@ function connectPad(backAction) {
       move(e.key);
     }
   });
+  function shoulder(forward) {
+    const dialog = document.querySelector("dialog[open]");
+    if (dialog) {
+      const week = dialog.querySelector("#weekly-period [aria-pressed=true]");
+      if (week) {
+        const target = forward ? week.nextElementSibling : week.previousElementSibling;
+        target?.click();
+        target?.focus();
+      } else {
+        dialog.querySelector(forward ? "#interval-next" : "#interval-prev")?.click();
+      }
+      return;
+    }
+    const region = document.activeElement.closest(".board,.project-activity");
+    const pages = region?.querySelector(".pager:not([hidden])");
+    if (!pages?.getClientRects().length) return;
+    const arrow = forward ? pages.lastElementChild : pages.firstElementChild;
+    if (arrow.getAttribute("aria-disabled") === "true") return;
+    arrow.focus({preventScroll:true});
+    arrow.setAttribute("data-pad-focus", "");
+    arrow.click();
+  }
   let frame = 0,
     held = "",
     repeatAt = 0;
@@ -92,6 +114,8 @@ function connectPad(backAction) {
         ? "back"
         : pressed(0)
           ? "accept"
+          : pressed(4) ? "previous"
+          : pressed(5) ? "next"
           : pressed(12)
             ? "ArrowUp"
             : pressed(13)
@@ -117,6 +141,7 @@ function connectPad(backAction) {
       (input !== held || (input.startsWith("Arrow") && time >= repeatAt))
     ) {
       if (input === "back") backAction();
+      else if (input === "previous" || input === "next") shoulder(input === "next");
       else if (input === "accept") {
         const active = document.activeElement;
         if (active.matches('input[type="range"]')) {

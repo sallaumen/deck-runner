@@ -309,7 +309,7 @@
         <button id="fx-settings" aria-haspopup="dialog">Efeitos</button></span
       >
       <span id="pad-help" hidden
-        >Direcional move · <kbd>A</kbd> seleciona · <kbd>B</kbd> volta</span
+        ><kbd>L1</kbd> <kbd>R1</kbd> páginas · <kbd>A</kbd> abrir · <kbd>B</kbd> voltar</span
       >
       <time id="updated"></time>
     </footer>
@@ -382,7 +382,10 @@
       <div class="weekly-table" tabindex="0" data-scroll aria-label="Semanas e envios">
         <table><thead><tr><th scope="col">Período UTC</th><th scope="col">Envios por dia</th><th scope="col">Total</th></tr></thead><tbody id="weekly-totals"></tbody></table>
       </div>
-      <button id="weekly-back" type="button">Voltar</button>
+      <div class="week-reading">
+        <output id="weekly-date"></output>
+        <button id="weekly-back" type="button">Voltar</button>
+      </div>
     </dialog>
     <dialog id="storage-dialog" aria-labelledby="storage-title">
       <div class="storage-head">
