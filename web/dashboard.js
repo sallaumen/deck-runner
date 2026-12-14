@@ -1604,7 +1604,10 @@ function render() {
             esc(j.meta.label) +
             '</a><small title="' +
             esc(j.meta.owner) +
-            '"><span>' +
+            '">' +
+            (Number.isFinite(j.started) && Number.isFinite(j.finished) && j.finished>=j.started ?
+              '<strong class="ticket-runtime" title="Tempo de execução">'+stopwatch(Math.floor(j.finished-j.started))+'</strong>' : '') +
+            '<span>'+projectDot(j.meta.project)+' '+
             esc(j.meta.project) +
             " · " +
             esc(j.meta.owner) +
@@ -1907,7 +1910,14 @@ function readDay(index, reveal) {
   const day = byId('weekly-totals').querySelector('[data-day="' + index + '"]');
   weekList.querySelector('[aria-current]')?.removeAttribute('aria-current');
   day.setAttribute('aria-current','true');
+  const days = weekList.querySelectorAll('[data-day]');
+  for (const item of days) item.classList.toggle('same-weekday',Number(item.dataset.day)%7===index%7);
+  const prior = weekList.querySelector('[data-day="' + (index-7) + '"]');
+  const delta = Number(day.textContent) - Number(prior?.textContent);
+  const trend = index===83 ? 'Hoje · parcial' : Number.isFinite(delta) ?
+    (delta>0?'+':'')+delta+' vs. semana anterior' : '';
   byId('weekly-date').textContent = cell.title + ' · UTC';
+  byId('day-change').textContent = trend;
   byId('day-before').setAttribute('aria-disabled',String(index===0));
   byId('day-after').setAttribute('aria-disabled',String(index===83));
   if (reveal) day.scrollIntoView({block:'center'});
@@ -1926,9 +1936,10 @@ byId('day-today').onclick=()=>readDay(83,true);
 byId('day-before').onclick=()=>stepDay(-1);
 byId('day-after').onclick=()=>stepDay(1);
 weekList.addEventListener('keydown', event => {
-  if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  const step = {ArrowLeft:-1,ArrowRight:1,PageUp:7,PageDown:-7}[event.key];
+  if (!step) return;
   event.preventDefault();
-  stepDay(event.key==='ArrowRight'?1:-1);
+  stepDay(step);
 });
 weekList.addEventListener('click', event => {
   const day = event.target.closest('[data-day]');

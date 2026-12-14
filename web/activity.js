@@ -100,7 +100,9 @@
   byId("interval-back").onclick = () => dialog.close();
   dialog.addEventListener("close", () => inspect.focus({preventScroll:true}));
 
+  let openBucket;
   function plotCombined(target, rows) {
+    openBucket=null;
     target.onclick = null;
     inspect.disabled = target.hidden ? !durableFlow : true;
     if (!rows.length || !rows.some(row => row.requests.some(Boolean) || row.seconds.some(Boolean))) {
@@ -110,10 +112,11 @@
     }
     const count=rows[0].requests.length, left=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.requests)),true), right=scaleTop(Math.max(0,...sample.projects.flatMap(r=>r.seconds.map(v=>v/60))),false);
     if (!target.hidden) inspect.disabled = false;
-    inspect.onclick = () => target.hidden ? inspectFlow() : inspectBucket(count - 1, sample, rows, left, right);
+    openBucket = index=>inspectBucket(index,sample,rows,left,right);
+    inspect.onclick = () => target.hidden ? inspectFlow() : openBucket(count-1);
     target.onclick = event => {
       const index = event.target.dataset.bucket;
-      if (index !== undefined) inspectBucket(Number(index), sample, rows, left, right);
+      if (index !== undefined) openBucket(Number(index));
     };
     const x=i=>((i+.5)*480)/count, y=(v,max)=>67-v/max*62;
     const traces=[],hits=[];
@@ -121,6 +124,8 @@
       if(!r[key].some(v=>v>0))continue;
       const points=r[key].map((v,i)=>x(i).toFixed(1)+','+y(v/divisor,scale).toFixed(2)).join(' ');
       traces.push(`<polyline data-project="${esc(r.name)}" points="${points}" fill="none" stroke="${color(r)}" stroke-width="${dashed?1.6:2.1}" ${dashed?'stroke-dasharray="4 3" opacity=".8"':''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
+      const peak = Math.max(...r[key]);
+      traces.push(`<circle cx="${x(r[key].lastIndexOf(peak))}" cy="${y(peak/divisor,scale)}" r="4" fill="${dashed?'#0f2224':'#ffda98'}" stroke="#ffda98" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`);
     }
     for(let i=0;i<count;i++){const a=sample.start+i*sample.bucket_seconds;const label=[hour(a)+'–'+hour(a+sample.bucket_seconds),...rows.map(r=>r.name+' · '+r.requests[i]+' envios · '+elapsed(r.seconds[i]))].join('\n');hits.push(`<rect data-bucket="${i}" x="${i*480/count}" y="0" width="${480/count}" height="72" fill="transparent"><title>${esc(label)}</title></rect>`);}
     target.innerHTML=`<div class="activity-y"><span title="${number.format(left)}">${tick(left)}</span><span title="${number.format(left/2)}">${tick(left/2)}</span><span>0</span></div><svg role="img" aria-label="Envios por projeto (linha sólida) e minutos em execução (pontilhada), escalas independentes" viewBox="0 0 480 72" preserveAspectRatio="none"><path class="activity-grid" d="M0 5H480 M0 36H480 M0 67H480" vector-effect="non-scaling-stroke"/>${traces.join('')}${hits.join('')}</svg><div class="activity-y right-axis"><span title="${number.format(right)} min">${tick(right)}m</span><span title="${number.format(right/2)} min">${tick(right/2)}m</span><span>0</span></div><div class="activity-x"><span>${hour(sample.start)}</span><span>${hour((sample.start+sample.end)/2)}</span><span>${hour(sample.end)}</span></div>`;
@@ -179,6 +184,15 @@
     highlight=name;
     for (const button of totals.querySelectorAll("button"))
       button.setAttribute("aria-pressed", String(button.dataset.project===name));
+    for (const button of document.querySelectorAll(".chart-key button")) {
+      const metric = button.dataset.peak;
+      const values = sample?.projects.find(p=>p.name===name)?.[metric];
+      const peak = values && Math.max(...values);
+      button.disabled = !peak || !openBucket;
+      button.title = button.disabled ? "Destaque um projeto para consultar o pico" :
+        "Pico de "+name+" · "+(metric==="seconds"?elapsed(peak):peak+" envios");
+      button.onclick = button.disabled ? null : () => openBucket(values.lastIndexOf(peak));
+    }
     for (const line of plot.querySelectorAll("polyline")) {
       line.classList.toggle("dim", !!name && line.dataset.project!==name);
       line.classList.toggle("lit", line.dataset.project===name);
@@ -282,6 +296,7 @@
   }
   period.onchange = () => {
     sample = null;
+    trace(null);
     inspect.disabled = true;
     updateDurableFlow(null);
     byId("legend-pages").hidden = true;

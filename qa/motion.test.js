@@ -351,6 +351,9 @@ test(
       assert.equal(await stamped.getAttribute("data-cargo"),await page.locator("#pet-action").getAttribute("data-log-id"));
       assert.equal(await page.locator("#live-note").getAttribute("data-state"),"failed");
       assert.equal(await stamped.locator(".stamp-ram").count(),1);
+      const timing = await stamped.evaluate(el=>Object.fromEntries(el.getAnimations({subtree:true}).map(anim=>[anim.id,anim.effect.getTiming().delay])));
+      assert.equal(timing["dispatch-impact"],timing["dispatch-seal"]);
+      assert.equal(timing["dispatch-impact"]-timing["dispatch-press"],160);
       assert.equal(await stamped.locator(".result-plate svg").count(),1);
       await page.evaluate(()=>window.dispatchMotion.stop());
       const head = job(100, "queued", 21), tail = job(101, "queued", 22);
