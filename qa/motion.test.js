@@ -326,6 +326,15 @@ test(
       );
       // Freeze the transfer between the lanes, then finish before touchdown.
       await page.evaluate(() => { window.holdTransfer = true; });
+      await update([job(102,"running",20),job(103,"running",20)]);
+      await update([job(102,"passed",21),job(103,"failed",21)]);
+      const stamped=page.locator(".dispatch-ghost:has(.result-plate)");
+      assert.equal(await stamped.getAttribute("data-result"),"failed");
+      assert.equal(await stamped.getAttribute("data-cargo"),await page.locator("#pet-action").getAttribute("data-log-id"));
+      assert.equal(await page.locator("#live-note").getAttribute("data-state"),"failed");
+      assert.equal(await stamped.locator(".stamp-ram").count(),1);
+      assert.equal(await stamped.locator(".result-plate svg").count(),1);
+      await page.evaluate(()=>window.dispatchMotion.stop());
       const head = job(100, "queued", 21), tail = job(101, "queued", 22);
       await update([head, tail]);
       await update([job(100, "running", 23), tail]);
