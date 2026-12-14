@@ -324,7 +324,7 @@
             aria-label="Páginas de totais por projeto"
           ></div>
         </div>
-        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><button type="button" id="inspect-activity" aria-haspopup="dialog" aria-label="Consultar intervalos por projeto" disabled><strong id="requests-title">Ritmo por projeto</strong></button><span class="chart-key"><i></i> Envios <i class="dashed"></i> Minutos</span><span class="activity-unit"></span><button type="button" id="flow-toggle" aria-pressed="false" aria-controls="flow-console request-plot" title="Alternar entre ritmo por projeto e fluxo global">Fluxo</button></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
+        <figure class="activity-figure combined-figure" aria-labelledby="requests-title"><figcaption><button type="button" id="inspect-activity" aria-haspopup="dialog" aria-label="Consultar intervalos por projeto" disabled><strong id="requests-title">Ritmo por projeto</strong></button><span class="chart-key"><button data-peak="requests" disabled><i></i> Envios</button><button data-peak="seconds" disabled><i class="dashed"></i> Minutos</button></span><span class="activity-unit"></span><button type="button" id="flow-toggle" aria-pressed="false" aria-controls="flow-console request-plot" title="Alternar entre ritmo por projeto e fluxo global">Fluxo</button></figcaption><div id="request-plot" class="activity-plot combined-plot"></div></figure>
         <div class="activity-notice">
           <p id="activity-status" role="status">Carregando atividade…</p>
         </div>
