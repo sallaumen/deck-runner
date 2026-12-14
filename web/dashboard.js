@@ -910,6 +910,21 @@ function queueFacts(status,active,queued,stale){
   return facts;
 }
 
+function cargoStamp(name) {
+  const ink=esc(projectColors.get(name)||'#81dfc3');
+  const mark=projectGlyphs[projectIcon(name)];
+  return `<svg class="cargo-stamp" viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges" color="${ink}">
+    <path fill="#071213" d="M1 28h30v3H1z M3 7h2V5h2V3h18v2h2v2h2v21H3z"/>
+    <path fill="#935d39" d="M4 9h24v18H4z"/>
+    <path fill="#ca8b49" d="M5 10h22v5H5z M5 16h22v5H5z M5 22h22v3H5z"/>
+    <path fill="#ffce81" d="M4 8h24v2H4z M6 6h20v2H6z M8 4h16v2H8z"/>
+    <path fill="#503725" d="M6 8h3v19H6z M23 8h3v19h-3z"/>
+    <path fill="currentColor" d="M6 8h2v18H6z M24 8h2v18h-2z M8 6h2v2H8z M22 6h2v2h-2z M10 4h2v2h-2z M20 4h2v2h-2z"/>
+    <path fill="#152328" d="M9 10h14v15H9z"/>
+    <path transform="translate(10 12)" fill="currentColor" fill-rule="evenodd" d="${mark}"/>
+    <path fill="#536667" d="M3 27h26v2H3z M1 29h3v2H1z M28 29h3v2h-3z"/>
+  </svg>`;
+}
 function projectDot(name) {
   const ink = projectColors.get(name) || "none";
   return (
@@ -1359,7 +1374,8 @@ function render() {
       (running ? "job" : "queued") +
       '" data-job="' +
       esc(j.id) +
-      '"><div class="task-main"><strong title="' +
+      '">' + (display && activeRows.length===1 && !offline && data.alive ? cargoStamp(j.meta.project) : "") +
+      '<div class="task-main"><strong title="' +
       name +
       '">' +
       title +

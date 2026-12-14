@@ -120,6 +120,9 @@ test(
       assert.ok(await launch.isHidden());
       assert.equal(await page.locator("#used-count").innerText(), "1");
       assert.equal(await page.locator("#running-packs [data-package]").count(), 1);
+      assert.ok(await page.locator("#running .cargo-stamp").isVisible());
+      assert.equal(await page.locator("#running .cargo-stamp path[transform]").getAttribute("d"),
+        await page.locator("#running-packs .packet-project path").getAttribute("d"));
       assert.match(await page.locator("#pet-title").innerText(), /Iniciei/);
       await page.getByRole('button',{name:/Abrir log:/}).click();
       assert.equal(await page.locator('#station-dialog').isVisible(),true);

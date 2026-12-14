@@ -2281,6 +2281,40 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   .display #pet-action { width:56px; height:60px; }
 }
 
+.cargo-stamp { display:none; }
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (min-height:681px) {
+  .display #work-space { container:cradle / size; }
+}
+@container cradle (min-height:108px) and (min-width:490px) {
+  .display #work-space .task-row:has(.cargo-stamp) {
+    height:min(100cqh,160px);
+    grid-template-columns:96px minmax(0,1fr) auto;
+    grid-template-rows:auto auto;
+    align-content:center;
+    row-gap:9px;
+    background-image:linear-gradient(90deg,#203637,transparent 45%);
+  }
+  .display #work-space .cargo-stamp {
+    display:block;
+    grid-row:1/3;
+    width:96px;
+    height:96px;
+    pointer-events:none;
+  }
+  .display #work-space .task-row:has(.cargo-stamp) .task-main strong { font-size:21px; }
+  .display #work-space .task-row:has(.cargo-stamp) .task-main small { font-size:14px; }
+  .display #work-space .task-row:has(.cargo-stamp) time { font-size:26px; }
+  .display #work-space .job:has(.cargo-stamp) .task-detail {
+    grid-column:2/-1;
+    height:auto;
+    padding:6px;
+    background:#0f1b1e;
+    border-left:2px solid var(--mint);
+  }
+  .display #work-space .job:has(.cargo-stamp) .task-detail :is(code,span) { font-size:13px; }
+  .display #work-space .queued:has(.cargo-stamp) :is(.task-main,.task-usage) { grid-row:1/3; }
+}
+
 /* Empty receiving bay. Only the live list can put cargo on a belt. */
 .idle-dock {
   position:absolute;
