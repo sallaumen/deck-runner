@@ -61,7 +61,37 @@ $('close-detail').addEventListener('click',()=>{const id=selectedReceipt;selecte
 function renderSensors(hardware){meter('cpu',hardware.cpu_percent);meter('gpu',hardware.gpu_percent);meter('vcn',hardware.vcn_percent);const runner=hardware.runner; $('queue').textContent=runner?`${runner.running} executando · ${runner.queued} aguardando`:'Fila indisponível';$('gpu-extra').textContent=[Number.isFinite(hardware.gpu_temperature_c)?`${hardware.gpu_temperature_c} °C`:null,Number.isFinite(hardware.gpu_clock_mhz)?`${hardware.gpu_clock_mhz} MHz`:null,Number.isFinite(hardware.amd_slow_ppt_w)?`${hardware.amd_slow_ppt_w} W PPT`:null].filter(Boolean).join(' · ')||'Sensores indisponíveis';}
 function render(data){latest=data;$('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
 // Peak and mean share an absolute scale. Unknown intervals stay invisible.
+const scan=$('scan');
+let selectedTime=null, timeline;
+function inspectBucket(i){
+  const {start,bucket_seconds}=timeline;
+  selectedTime=i<0?null:start+i*bucket_seconds;
+  scan.value=i;
+  $('instant').textContent=i<0?'Janela inteira':new Date(selectedTime*1000).toLocaleString('pt-BR',{
+    day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
+  });
+  const readings=[];
+  for(const card of $('hardware-history').children){
+    card.querySelector('.selected')?.classList.remove('selected');
+    const slot=card.querySelector('.history').children[i];
+    slot?.classList.add('selected');
+    const readout=card.querySelector('p');
+    readout.textContent=slot?.dataset.reading||readout.dataset.summary;
+    readings.push(card.firstChild.textContent+' '+readout.textContent);
+  }
+  scan.setAttribute('aria-valuetext',[$('instant').textContent,...readings].join(', '));
+}
+scan.addEventListener('input',()=>inspectBucket(scan.valueAsNumber));
+$('hardware-history').addEventListener('click',e=>{
+  const slot=e.target.closest('.history-slot');
+  if(slot){inspectBucket(+slot.dataset.index);scan.focus({preventScroll:true});}
+});
 function renderHistory(data){
+  const index=selectedTime===null||timeline?.bucket_seconds!==data.bucket_seconds?
+    -1:(selectedTime-data.start)/data.bucket_seconds;
+  timeline=data;
+  scan.max=data.sample_counts.length-1;
+  scan.parentElement.hidden=!data.sample_counts.some(Boolean);
   const target=$('hardware-history');target.replaceChildren();
   $('sample-total').textContent=`${data.sample_counts.reduce((a,b)=>a+b,0)} amostras`;
   for(const [key,label,unit,color] of [['cpu_percent','CPU','%','cpu'],['gpu_percent','GPU Vulkan','%','gpu'],['vcn_percent','Motor VCN','%','vcn'],['queued','Fila aguardando','','queue']]){
@@ -70,7 +100,10 @@ function renderHistory(data){
     chart.setAttribute('role','img');chart.setAttribute('aria-label',`${label}, média e pico por intervalo`);
     for(let i=0;i<series.mean.length;i++){
       const slot=elt('div',undefined,'history-slot');
+      slot.dataset.index=i;
+      slot.dataset.reading='Sem amostra';
       if(Number.isFinite(series.peak[i])){
+        slot.dataset.reading=`Média ${series.mean[i]}${unit} · Pico ${series.peak[i]}${unit}`;
         const peak=elt('div',undefined,'history-peak'),mean=elt('div',undefined,'history-mean');
         peak.style.height=`${100*series.peak[i]/ceiling}%`;mean.style.height=`${100*series.mean[i]/ceiling}%`;
         slot.title=`${new Date((data.start+i*data.bucket_seconds)*1000).toLocaleString('pt-BR')} · média ${series.mean[i]}${unit} · pico ${series.peak[i]}${unit} · ${series.count[i]} amostras`;
@@ -78,8 +111,11 @@ function renderHistory(data){
       }else{slot.classList.add('unknown');slot.title='Sem amostra';}
       chart.append(slot);
     }
-    card.append(title,elt('p',known.length?`Pico observado: ${Math.max(...known)}${unit}`:'Nenhuma leitura disponível','muted'),chart,elt('p','Média (forte) · Pico (suave)','hint'));target.append(card);
+    const reading=elt('p',known.length?`Pico observado: ${Math.max(...known)}${unit}`:'Nenhuma leitura disponível','muted');
+    reading.dataset.summary=reading.textContent;
+    card.append(title,reading,chart);target.append(card);
   }
+  inspectBucket(Number.isInteger(index)&&index>=0&&index<=+scan.max?index:-1);
 }
 async function read(path) {
   const res = await fetch('/api/' + path, {cache:'no-store', signal:AbortSignal.timeout(6000)});
@@ -100,6 +136,7 @@ async function update() {
     if (document.hidden || hours!==$('hours').value || windowHours!==$('hardware-hours').value) return;
     if (history.value) renderHistory(history.value);
     else {
+      scan.parentElement.hidden=true;selectedTime=null;
       $('sample-total').textContent='Indisponível';
       $('hardware-history').replaceChildren(elt('p',
         'Sem histórico de sensores. A estação vai tentar novamente.', 'history-unavailable'));
