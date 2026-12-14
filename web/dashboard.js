@@ -1066,11 +1066,20 @@ function activate(view, manual = false) {
   }
 }
 document.querySelectorAll("[data-view]").forEach((button) => {
-  button.onclick = () => {
+  button.onclick = event => {
     const view = button.dataset.view;
     const changed = button.getAttribute("aria-pressed") !== "true";
+    const pack = event.target.closest(".rail-pack[data-package]");
+    if (pack && !changed) {
+      const index = [...pack.parentElement.querySelectorAll("[data-package]")].indexOf(pack);
+      pages.set(view, Math.floor(index / room("work-space")));
+    }
     activate(view, true);
     if (data) render();
+    if (pack && !changed) {
+      const row = [...byId(view).children].find(item => item.dataset.job === pack.dataset.package);
+      row?.querySelector("a")?.focus({preventScroll:true});
+    }
     if (changed) showChange(view);
   };
 });
@@ -1270,6 +1279,9 @@ function render() {
     room("work-space"),
     workView,
   );
+  const onPage = new Set(activeRows.map(job => job.id));
+  for (const pack of document.querySelectorAll(".task-rail [data-package]"))
+    pack.classList.toggle("on-page", onPage.has(pack.dataset.package));
   const demand = new Map(
     allNames.map((name) => [name, { running: 0, queued: 0 }]),
   );
