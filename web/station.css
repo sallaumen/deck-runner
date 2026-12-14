@@ -1259,6 +1259,7 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .project-activity .combined-figure{padding-top:0}
 #request-plot polyline:not(.lit) + circle { display:none; }
 .chart-key button { display:flex; gap:4px; align-items:center; background:none; border:0; padding:0 2px; min-height:20px; color:inherit; font:inherit; }
+.chart-key button:disabled { opacity:1; }
 .chart-key button:enabled { text-decoration:underline dotted; text-underline-offset:3px; }
 .chart-key button:enabled:hover { color:var(--warm); }
 .project-activity .combined-plot{min-height:0}
@@ -2318,6 +2319,8 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   padding:16px; background:var(--plate); color:var(--text);
   border:1px solid #77674d; border-radius:5px;
 }
+.project-choice { display:grid; grid-template-columns:1fr 64px; gap:12px; align-items:end; }
+#cargo-preview .cargo-stamp { display:block; width:100%; }
 #appearance-dialog::backdrop { background:#071018cc; }
 #appearance-title { font:600 21px "Chakra Petch",var(--sans); }
 #appearance-dialog label, #appearance-note { display:block; color:var(--muted); font-size:14px; margin:10px 0 4px; }
@@ -2347,9 +2350,14 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
 #icon-grid .project-art-shell { width:35px; height:35px; }
 #icon-grid .project-art-shell::after { display:none; }
 #appearance-dialog .dialog-actions { margin-top:12px; }
+@media(max-height:560px) {
+  #appearance-dialog { padding:10px 16px; width:min(34rem,96vw); }
+  #appearance-dialog :is(label,#appearance-note) { margin:4px 0; }
+  #appearance-dialog #icon-grid button { grid-template-columns:30px 1fr; align-items:center; min-height:40px; padding-inline:3px; }
+  #appearance-dialog .dialog-actions { margin-top:4px; }
+}
 @media(max-width:480px) {
-  #icon-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #icon-grid button { grid-template-columns:40px 1fr; align-items:center; padding-right:6px; }
+  #icon-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .fx-footer { gap:5px; }
 }
 
