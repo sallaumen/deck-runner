@@ -10,6 +10,7 @@
     <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/dashboard.css" />
     <link rel="stylesheet" href="/assets/motion.css" />
+    <link rel="stylesheet" href="/assets/meters.css" />
     <link rel="stylesheet" href="/assets/station.css" />
   </head>
   <body>
@@ -105,19 +106,6 @@
                 ><span id="bay-owner"></span><span id="bay-label"></span
               ></a>
             </div>
-            <div id="crew" hidden>
-              <div
-                id="crew-lines"
-                role="group"
-                aria-label="Execuções na doca"
-              ></div>
-              <div
-                class="pager"
-                id="crew-pages"
-                aria-label="Páginas da doca"
-                hidden
-              ></div>
-            </div>
           </div>
         </div>
         <div class="capacity">
@@ -142,31 +130,35 @@
       </div>
       <section class="command-deck" aria-label="Instrumentos da estação">
         <div class="metrics" aria-label="Recursos do Deck">
-          <div class="instrument" id="cpu-instrument">
+          <div class="instrument" data-tone="unknown" id="cpu-instrument">
             <span class="instrument-name">CPU em uso</span><b id="cpu">—</b>
-            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <div class="resource-meter" aria-hidden="true"><i class="meter-fill"></i></div>
             <small id="cpu-detail">Sem leitura</small>
           </div>
-          <div class="instrument" id="gpu-instrument">
+          <div class="instrument" data-tone="unknown" id="gpu-instrument">
             <span class="instrument-name">GPU em uso</span><b id="gpu">—</b>
-            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <div class="resource-meter" aria-hidden="true"><i class="meter-fill"></i></div>
             <small id="gpu-detail">Sem leitura</small>
 
           </div>
-          <div class="instrument" id="ram-instrument">
+          <div class="instrument" data-tone="unknown" id="ram-instrument">
             <span class="instrument-name">RAM livre</span><b id="ram">—</b>
-            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <div class="resource-meter" aria-hidden="true"><i class="meter-fill"></i></div>
             <small id="ram-detail">Sem leitura</small>
           </div>
-          <div class="instrument" id="disk-instrument">
+          <div class="instrument" data-tone="unknown" id="disk-instrument">
             <span class="instrument-name">Disco livre</span><b id="disk">—</b>
-            <div class="resource-meter" aria-hidden="true"><i></i></div>
+            <div class="resource-meter" aria-hidden="true"><i class="meter-fill"></i></div>
             <button id="open-storage" aria-haspopup="dialog" aria-label="Ver armazenamento e limpeza">
               Testes <b id="storage-used">—</b><span aria-hidden="true">›</span>
             </button>
           </div>
         </div>
-        <div class="aux-instruments" aria-label="Sensores auxiliares"><a class="aux-meter" href="/accelerators" title="Abrir detalhes dos aceleradores reais" id="vcn-readout"><span>Vídeo · VCN</span><b id="vcn-value">—</b><i id="vcn-meter"></i><small id="vcn-detail"></small></a><div class="aux-meter"><span>GPU °C</span><b id="thermal-value">—</b><i id="thermal-meter"></i><small id="thermal-detail"></small></div><div class="aux-meter"><span>Bateria</span><b id="battery-value">—</b><i id="battery-meter"></i><small id="battery-detail"></small></div></div>
+        <div class="aux-instruments" aria-label="Sensores auxiliares">
+          <a class="aux-meter" data-missing href="/accelerators" title="Abrir detalhes dos aceleradores reais" id="vcn-readout"><span>Vídeo · VCN</span><b id="vcn-value">—</b><i id="vcn-meter" aria-hidden="true"><span class="meter-fill"></span></i><small id="vcn-detail"></small></a>
+          <div class="aux-meter" data-missing><span>GPU °C</span><b id="thermal-value">—</b><i id="thermal-meter" aria-hidden="true"><span class="meter-fill"></span></i><small id="thermal-detail"></small></div>
+          <div class="aux-meter" data-missing><span>Bateria</span><b id="battery-value">—</b><i id="battery-meter" aria-hidden="true"><span class="meter-fill"></span></i><small id="battery-detail"></small></div>
+        </div>
         <section id="flow-console" class="flow-console" aria-label="Histórico de fluxo da estação">
           <div class="flow-heading">
             <strong>Fluxo de tarefas</strong><span id="flow-period">Sessão · até 30 min</span>

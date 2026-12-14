@@ -28,6 +28,12 @@ test('accelerator console distinguishes hardware sensors, receipts and waiting r
     assert.equal(await page.locator('.nav-link').getAttribute('href'),'/');
     assert.ok(await page.locator('img.brandmark').evaluate(el=>el.complete&&el.naturalWidth>0));
     await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator('#vcn-bar .meter-fill').isVisible(),false);
+    assert.equal(await page.locator('#cpu-bar .meter-fill').evaluate(fill => {
+      getComputedStyle(fill).transform;
+      meter('cpu', 70);
+      return fill.getAnimations()[0]?.transitionProperty;
+    }), 'transform');
     const intercept = route=>route.abort();
     await page.locator('#active .receipt-link').click();
     await page.route('**/api/accelerators?*',intercept);

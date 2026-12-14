@@ -139,62 +139,6 @@ function trackContinuing(incoming, previous) {
     continuing.clear();
   }
 }
-function renderCrew(active) {
-  const crew = byId("crew");
-  const hadFocus = crew.contains(document.activeElement);
-  crew.hidden = !active.length;
-  crew.dataset.single = String(active.length === 1);
-  const dense = active.length > 2 && threeCrewLines.matches;
-  crew.dataset.dense = String(dense);
-  const visible = crewPage(active, dense ? 3 : 2, "crew-lines");
-  writeRows(
-    "crew-lines",
-    visible
-      .map((job) => {
-        const { project, owner, label } = job.meta;
-        const retained = continuing.has(job.id);
-        const description = [
-          project,
-          owner,
-          label,
-          retained && "Continua em execução",
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        return (
-          '<a class="crew-line' +
-          (retained ? " continues" : "") +
-          '" href="/logs/' +
-          encodeURIComponent(job.id) +
-          '" title="' +
-          esc(description) +
-          '"><strong>' +
-          esc(project) +
-          '</strong><span class="crew-owner">' +
-          esc(owner) +
-          '</span><span class="crew-task">' +
-          esc(label) +
-          "</span></a>"
-        );
-      })
-      .join(""),
-  );
-  [...byId("crew-lines").children].forEach((row, index) => {
-    row.style.setProperty(
-      "--crew-ink",
-      projectColor(visible[index].meta.project) || "var(--mint)",
-    );
-  });
-  if (
-    hadFocus &&
-    (!crew.contains(document.activeElement) ||
-      !document.activeElement.getClientRects().length)
-  ) {
-    (crew.querySelector(".crew-line") || byId("edit-limits")).focus({
-      preventScroll: true,
-    });
-  }
-}
 // The flow recorder keeps only observations from this panel. Missing intervals
 // stay blank; the recent-results window is not a complete historical ledger.
 const FLOW_STEP = 15;
@@ -331,7 +275,7 @@ function setInstrument(id, value, usage, detail, tone) {
   byId(id).textContent = value;
   const card = byId(id + "-instrument");
   card.dataset.tone = tone || usageTone(usage);
-  card.style.setProperty("--resource-load", usage == null ? "0%" : usage + "%");
+  card.style.setProperty("--level", (usage ?? 0) / 100);
   if (detail != null) byId(id + "-detail").textContent = detail;
 }
 
@@ -534,11 +478,11 @@ function renderInstruments(status, active, queued, stale) {
   const state={charging:"Carregando",discharging:"Em uso",full:"Carga completa"}[battery?.status];
   byId("battery-detail").textContent=state||(battery?.external_power?"Fonte externa":"");
   byId("battery-value").parentElement.toggleAttribute("data-plugged",!!battery?.external_power);
-  for(const [id,val] of [["vcn",vcn],["thermal",temp],["battery",battery?.percent]]){
-    const meter=byId(id+"-meter");
-    const fill=Number.isFinite(val)?Math.max(0,Math.min(100,val)):0;
-    meter.style.setProperty("--aux-fill",fill+"%");
-    meter.parentElement.toggleAttribute("data-missing",!Number.isFinite(val));
+  for (const [id, reading] of [["vcn", vcn], ["thermal", temp], ["battery", percent(battery?.percent)]]) {
+    const meter = byId(id + "-meter");
+    const known = Number.isFinite(reading);
+    meter.style.setProperty("--level", known ? reading / 100 : 0);
+    meter.parentElement.toggleAttribute("data-missing", !known);
   }
   byId("vcn-readout").setAttribute("aria-label","Abrir aceleradores · "+
     (vcn==null?"Motor de vídeo sem leitura":"Motor de vídeo "+pctValue(vcn)));
@@ -628,7 +572,6 @@ function updateHeadline(active, queued) {
     "--bay-ink",
     (busy && projectColor(featured.meta.project)) || "#85f5e5",
   );
-  if (display) renderCrew(busy ? active : []);
   const names = [...new Set(active.map((job) => job.meta.project))];
   const summary = byId("summary-name");
   const extra = byId("summary-more");
@@ -776,8 +719,8 @@ const machines = {
   windows: "M1 1h7v7H5v1h2v1H2V9h2V8H1z M2 2v4h5V2z M9 1h3v9H9z M10 3v1h1V3z",
   mac: "M1 2h10v6H1z M2 3v4h8V3z M0 9h12v1H0z"
 };
-function glyph(path) {
-  return '<svg aria-hidden="true" viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg>';
+function glyph(path, ink = "currentColor") {
+  return `<svg aria-hidden="true" viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="${esc(ink)}" fill-rule="evenodd" d="${path}"/></svg>`;
 }
 const gaugeIcons = {
   cpu: "M2 2h8v8H2z M4 4v4h4V4z M0 3h2v2H0z M0 7h2v2H0z M10 3h2v2h-2z M10 7h2v2h-2z M3 0h2v2H3z M7 0h2v2H7z M3 10h2v2H3z M7 10h2v2H7z",
@@ -1042,13 +985,6 @@ let workView = "running",
   workChosen = false;
 const panelsFit = matchMedia("(min-width: 720px) and (min-aspect-ratio: 6/5)");
 
-const threeCrewLines = matchMedia(
-  "(min-width: 720px) and (min-aspect-ratio: 6/5) and (min-height: 681px)",
-);
-threeCrewLines.addEventListener("change", () => {
-  if (display && data) render();
-});
-
 function showChange(view) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     byId(view).animate([{ opacity: 0.68 }, { opacity: 1 }], { duration: 130 });
@@ -1057,7 +993,7 @@ function showChange(view) {
 const jump = byId("page-dialog"), destination = byId("page-range");
 const pageTitles = {
   running: "Em execução", waiting: "Na fila", projects: "Projetos",
-  history: "Resultados", "crew-lines": "Doca", "activity-totals": "Atividade por projeto"
+  history: "Resultados", "activity-totals": "Atividade por projeto"
 };
 function pageReading() {
   byId("page-reading").value = "Página " + destination.value + " de " + destination.max;
@@ -1161,7 +1097,6 @@ outcome.onchange = () => {
   pages.delete("history");
   render();
 };
-const crewPage = pager("crew-pages", render);
 function projectColumns(){
   const box=byId('projects');
   const tracks=getComputedStyle(box).gridTemplateColumns;
@@ -1222,7 +1157,11 @@ function taskSymbol(kind) {
 }
 function renderTabPacks(id,jobs,slots,stale,facts){
   const target=byId(id),running=id==='running-packs',compact=innerHeight<=680;
-  const unit=compact?31:42,limit=Math.max(3,Math.min(running?8:7,Math.floor(((target.clientWidth||240)-23)/unit)));
+  const unit = compact ? 31 : 40;
+  const width = target.clientWidth || 240;
+  const full = Math.min(8, Math.floor((width - 10) / unit));
+  const reserve = jobs.length > full ? (jobs.length > 99 ? 32 : 23) : 10;
+  const limit = Math.max(3, Math.min(8, Math.floor((width - reserve) / unit)));
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
   const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,compact,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColor(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
   if(target.dataset.signature===signature)return;
@@ -1284,6 +1223,54 @@ function renderTabPacks(id,jobs,slots,stale,facts){
 
 byId('clear-project').addEventListener('click',()=>{const filter=byId('filter');filter.value='';filter.dispatchEvent(new Event('change'));document.querySelector('[data-view="'+workView+'"]').focus();});
 byId('projects').addEventListener('click',event=>{const button=event.target.closest('[data-project-select]');if(!button)return;const filter=byId('filter');filter.value=filter.value===button.dataset.projectSelect?'':button.dataset.projectSelect;filter.dispatchEvent(new Event('change'));});
+function taskTime(job, running) {
+  const start = running ? job.started : job.created;
+  if (!Number.isFinite(start)) return running ? '<time class="stopwatch">—</time>' : "—";
+  const attrs = running ? 'class="stopwatch" aria-label="Tempo em execução"'
+    : `aria-label="Tempo na fila" title="Entrou às ${clock(start)}"`;
+  const caption = running || display ? "" : "<small>de espera</small>";
+  return `<time role="timer" aria-live="off" data-started="${start}" ${attrs}>—</time>${caption}`;
+}
+
+function taskActions(job) {
+  const id = esc(job.id);
+  const disabled = offline || job.cancel || data.instance === "preview";
+  return `<div class="links"><a href="/logs/${id}">Log</a><a href="/result/${id}">Detalhes</a>
+    <button class="danger" data-cancel="${id}" ${disabled ? "disabled" : ""}>${job.cancel ? "Cancelando…" : "Cancelar"}</button></div>`;
+}
+
+function taskDetail(job) {
+  const command = esc(job.meta.command.join(" "));
+  const line = activityLine(job);
+  return `<div class="task-detail">
+    <span class="task-output" title="Última atividade: ${esc(job.activity || line)}"><b aria-hidden="true">›</b> ${esc(line)}</span>
+    <code title="${command}">${command}</code></div>`;
+}
+
+function taskRow(job, fact, single) {
+  const { project, owner, label } = job.meta;
+  const running = job.state === "running";
+  const kind = packetKind(job);
+  const title = display ? `<a class="job-title" href="/logs/${esc(job.id)}">${esc(label)}</a>` : esc(label);
+  const stamp = single && display && data.alive && !offline ? cargoStamp(project) : "";
+  const mark = display && !single
+    ? glyph(projectGlyphs[projectIcon(project)], projectColor(project) || "#81dfc3") : "";
+  const badge = `<span class="task-kind-label" title="${esc(kind.label)}">${taskSymbol(kind)}${esc(kind.label)}</span>`;
+  const rank = fact ? `<span class="task-rank" title="${esc(fact.detail)}">#${fact.rank}</span> ` : "";
+  const cause = fact ? `<small class="queue-cause" data-cause="${esc(fact.code)}" title="${esc(fact.detail)}">${esc(fact.short)}</small>` : "";
+  const usage = running ? `<small>${Math.round(job.memory / 1048576)} MiB</small>` : cause;
+  const state = running ? "job" : "queued";
+  const retained = display && continuing.has(job.id) ? " continues" : "";
+  return `<div class="task-row ${state}${retained}" data-job="${esc(job.id)}">${stamp}
+    <div class="task-main">${mark}<strong title="${esc(label)}">${title}</strong>
+      <small title="${esc(project)} · ${esc(owner)}">${mark ? "" : projectDot(project)}${badge} ${rank}<b>${esc(project)}</b> · ${esc(owner)}</small>
+    </div>
+    <div class="task-usage">${taskTime(job, running)}${usage}</div>
+    ${display ? "" : taskActions(job)}
+    ${running ? taskDetail(job) : ""}
+  </div>`;
+}
+
 function render() {
   loadAppearance();
   const active = data.jobs
@@ -1447,91 +1434,6 @@ function render() {
     archiveView,
   );
   const empty = (text) => '<p class="empty">' + text + "</p>";
-  const cancel = (j) =>
-    '<button class="danger" data-cancel="' +
-    esc(j.id) +
-    '" ' +
-    (offline || j.cancel || data.instance === "preview" ? "disabled" : "") +
-    ">" +
-    (j.cancel ? "Cancelando…" : "Cancelar") +
-    "</button>";
-  const task = (j) => {
-    const name = esc(j.meta.label),
-      project = esc(j.meta.project),
-      owner = esc(j.meta.owner);
-    const running = j.state === "running";
-    const kind=packetKind(j),fact=qFacts.get(j.id);
-    const title = display
-      ? '<a class="job-title" href="/logs/' + esc(j.id) + '">' + name + "</a>"
-      : name;
-    const status = !running
-      ? Number.isFinite(j.created)
-        ? '<time role="timer" aria-live="off" aria-label="Tempo na fila" data-started="' +
-          j.created +
-          '" title="Entrou às ' +
-          clock(j.created) +
-          '">—</time>' + (display ? '' : '<small>de espera</small>')
-        : "—"
-      : Number.isFinite(j.started)
-        ? '<time class="stopwatch" role="timer" aria-live="off" aria-label="Tempo em execução" data-started="' +
-          j.started +
-          '">—</time>'
-        : '<time class="stopwatch">—</time>';
-    const links = display
-      ? ""
-      : '<div class="links"><a href="/logs/' +
-        esc(j.id) +
-        '">Log</a><a href="/result/' +
-        esc(j.id) +
-        '">Detalhes</a>' +
-        cancel(j) +
-        "</div>";
-    const command = esc(j.meta.command.join(" "));
-    const activity = esc(activityLine(j));
-    const detail = running
-      ? '<div class="task-detail"><span class="task-output" title="Última atividade: ' +
-        esc(j.activity || activityLine(j)) +
-        '"><b aria-hidden="true">›</b> ' +
-        activity +
-        '</span><code title="' +
-        command +
-        '">' +
-        command +
-        "</code></div>"
-      : "";
-    return (
-      '<div class="task-row ' +
-      (running ? "job" : "queued") +
-      '" data-job="' +
-      esc(j.id) +
-      '">' + (display && activeRows.length===1 && !offline && data.alive ? cargoStamp(j.meta.project) : "") +
-      '<div class="task-main"><strong title="' +
-      name +
-      '">' +
-      title +
-      '</strong><small title="' +
-      project +
-      " · " +
-      owner +
-      '">' +
-      projectDot(j.meta.project) +
-      '<span class="task-kind-label" title="'+esc(kind.label)+'">'+taskSymbol(kind)+esc(kind.label)+'</span> ' +
-      (fact?'<span class="task-rank" title="'+esc(fact.detail)+'">#'+fact.rank+'</span> ':'') +
-      "<b>" +
-      project +
-      "</b> · " +
-      owner +
-      '</small></div><div class="task-usage">' +
-      status +
-      (running
-        ? "<small>" + Math.round(j.memory / 1048576) + " MiB</small>"
-        : fact?'<small class="queue-cause" data-cause="'+esc(fact.code)+'" title="'+esc(fact.detail)+'">'+esc(fact.short)+'</small>':"") +
-      "</div>" +
-      links +
-      detail +
-      "</div>"
-    );
-  };
   const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
   const tagged = trulyIdle && display ? recent.filter(j=>Number.isFinite(j.finished)).slice(-5) : [];
   const rack = tagged.map(j=>{
@@ -1545,7 +1447,7 @@ function render() {
     '<div class="idle-dock"><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
   writeRows(
     workView,
-    activeRows.map(task).join("") || idleScene ||
+    activeRows.map(job => taskRow(job, qFacts.get(job.id), activeRows.length === 1)).join("") || idleScene ||
       empty(workView === "running" ? filter.value ? "Nenhum teste em execução neste projeto." : "Nenhum teste em execução." : "Fila vazia."),
   );
   if (archiveView === "projects") {

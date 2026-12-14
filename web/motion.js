@@ -579,12 +579,12 @@
           ),
       )
     ) {
-      for (const row of document.querySelectorAll(".crew-line.continues")) {
+      for (const row of document.querySelectorAll("#running:not([hidden]) .job.continues")) {
         row.animate(
           [
             {
               transform: "translateX(7px)",
-              boxShadow: "inset 0 0 0 2px var(--crew-ink)",
+              boxShadow: "inset 0 0 0 2px var(--mint)",
             },
             {
               transform: "translateX(0)",
@@ -592,7 +592,7 @@
             },
           ],
           {
-            id: "crew-continues",
+            id: "task-continues",
             duration: 1450,
             easing: "cubic-bezier(.18,.78,.22,1)",
           },

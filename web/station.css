@@ -542,121 +542,6 @@ body:has(dialog[open]) .bay *,
   min-width: 0;
   height: clamp(76px, 11dvh, 92px);
 }
-.display .bay-readout:has(#crew:not([hidden])) #summary {
-  opacity: 0;
-}
-#crew {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-#crew[hidden],
-#crew-pages[hidden] {
-  display: none;
-}
-#crew-lines {
-  display: grid;
-  width: 78%;
-  min-width: 0;
-  gap: 4px;
-}
-.crew-line {
-  --crew-ink: var(--mint);
-  display: grid;
-  position: relative;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.96fr) minmax(0, 1.74fr);
-  align-items: center;
-  gap: 12px;
-  padding: 0 12px 0 21px;
-  min-height: 36px;
-  border: 1px solid color-mix(in srgb, var(--crew-ink) 48%, #19263a);
-  border-radius: 2px 10px 2px 2px;
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--crew-ink) 19%, #0c1727),
-    #111c2af5 72%
-  );
-  color: #f3f6f5;
-  text-decoration: none;
-}
-.crew-line::before {
-  content: "";
-  position: absolute;
-  left: 6px;
-  width: 6px;
-  height: 14px;
-  background: var(--crew-ink);
-  clip-path: polygon(
-    0 0,
-    50% 0,
-    50% 25%,
-    100% 25%,
-    100% 75%,
-    50% 75%,
-    50% 100%,
-    0 100%
-  );
-}
-.crew-line > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.crew-line strong {
-  color: var(--crew-ink);
-  font-size: clamp(17px, 1.8vw, 25px);
-  line-height: 1.15;
-  letter-spacing: -0.035em;
-}
-.crew-owner {
-  font-size: clamp(14px, 1.22vw, 18px);
-  font-weight: 680;
-}
-.crew-task {
-  color: #d5e0ea;
-  font-size: clamp(14px, 1.18vw, 18px);
-}
-.crew-line:hover,
-.crew-line.continues {
-  border-color: var(--crew-ink);
-}
-#crew[data-single="true"] .crew-line {
-  min-height: 55px;
-}
-.crew-line.continues::before {
-  height: 12px;
-  width: 9px;
-  clip-path: polygon(
-    0 0,
-    38% 0,
-    38% 20%,
-    72% 20%,
-    72% 38%,
-    100% 38%,
-    100% 62%,
-    72% 62%,
-    72% 80%,
-    38% 80%,
-    38% 100%,
-    0 100%
-  );
-}
-#crew-pages {
-  margin: 0;
-  align-self: flex-end;
-  background: #101c2d;
-  border: 1px solid var(--edge);
-  border-radius: 3px;
-}
-#crew-pages button {
-  min-width: 30px;
-}
-.display:has(.crew-line.continues) #run-context {
-  color: #e9ffe5;
-}
-
 /* Cargo bay, flight recorder and two instrument displays share the station's metalwork. */
 header {
   background: linear-gradient(110deg, #14263a, #101a29 42%, #152132);
@@ -851,76 +736,21 @@ dialog {
   .display .bay-readout {
     height: 53px;
   }
-  #crew-lines {
-    gap: 2px;
-  }
-  .crew-line {
-    min-height: 24px;
-    gap: 6px;
-  }
-  .crew-line strong {
-    font-size: 16px;
-  }
-  .crew-owner,
-  .crew-task {
-    font-size: 12px;
-  }
-  #crew[data-single="true"] .crew-line {
-    min-height: 36px;
-  }
 }
 @media (max-width: 719px), (max-aspect-ratio: 6/5) {
   .display .bay-readout {
     height: 112px;
   }
-  #crew-lines {
-    width: 100%;
-  }
-  #crew:has(#crew-pages:not([hidden])) #crew-lines {
-    width: calc(100% - 50px);
-  }
-  #crew-pages {
-    align-self: center;
-    flex-direction: column;
-  }
-  #crew-pages button {
-    min-height: 27px;
-  }
-  .crew-line {
-    min-height: 49px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 9px;
-    padding: 4px 9px 4px 19px;
-  }
-  .crew-task {
-    grid-column: 1 / -1;
-    font-size: 13px;
-  }
-  .crew-owner {
-    font-size: 13px;
-  }
-}
-
-@media (min-width: 720px) and (min-aspect-ratio: 6/5) and (min-height: 681px) {
-  #crew[data-dense="true"] #crew-lines {
-    gap: 2px;
-  }
-  #crew[data-dense="true"] .crew-line {
-    min-height: 26px;
-  }
-  #crew[data-dense="true"] strong {
-    font-size: 18px;
-  }
 }
 
 /* Keep identities legible while an announcement passes over the lower panels. */
-.display:has(.crew-line) #fx-launch {
+.display:has(#running .job) #fx-launch {
   top: clamp(175px, 32dvh, 325px);
 }
-.display:has(.crew-line.continues) #fx-stage .finish-field {
+.display:has(#running .job.continues) #fx-stage .finish-field {
   background: none;
 }
-.display:has(.crew-line.continues) .finish-field::before {
+.display:has(#running .job.continues) .finish-field::before {
   top: 40%;
 }
 
@@ -979,12 +809,6 @@ main { gap: 9px; }
   background: #0c1724;
   border: 1px solid #3b5061;
   overflow: hidden;
-}
-.resource-meter i {
-  display: block;
-  width: var(--resource-load, 0%);
-  height: 100%;
-  background: var(--signal);
 }
 .instrument small, .flow-scale {
   font: 11px/1.15 var(--mono);
@@ -1110,12 +934,10 @@ main { gap: 9px; }
   .flow-card b { font-size: 16px; }
   .flow-grid { gap: 4px; }
   .flow-heading { font-size: 11px; }
-  .project-activity { block-size: 156px; }
   .toolbar button, .toolbar select { min-height: 32px; }
 }
 @media (min-width: 720px) and (min-aspect-ratio: 6/5) and (max-height: 600px) {
   .overview, .display .overview { block-size: 84px; }
-  .project-activity { block-size: 130px; }
   .display .capacity { padding-block: 2px; }
   .station-load { margin-inline-start: 0; font-size: 9px; }
   .instrument-name, .flow-card figcaption { font-size: 10px; }
@@ -1144,7 +966,6 @@ main { gap: 9px; }
   .board-head .views button, .board-head .pager button { min-height: 32px; }
   #archive-space { --row-height: 42px; }
   .display #archive-space { --row-height: 42px; }
-  #work-space { --row-height: 50px; }
 }
 
 /* Recover a full fourth result row at the native Deck resolution. The
@@ -1221,11 +1042,7 @@ body[data-scene=waiting] header,body[data-scene=congested] header { border-botto
 body[data-scene=congested] { background-image:radial-gradient(ellipse at 82% 0%,#8b4f2d44,transparent 67%); }
 body[data-scene=congested] .station-yard { background-image:linear-gradient(90deg,#342a23 0%,#342c2a 45%,#182b3be0),url("/assets/cargo.webp"); border-top-color:#a67c49; }
 body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,0 0 6px color-mix(in srgb,var(--cargo-ink) 35%,transparent);}
-/* The compact station already lists active jobs below; give the illustration
-   breathing room rather than duplicate the crew manifest in 84 pixels. */
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (max-height:600px){
-  .display #crew{display:none}
-  .display .bay-readout:has(#crew:not([hidden])) #summary{opacity:1}
   .display .headline #summary{font-size:clamp(23px,3.3vw,32px);width:66%}
   .display .bay-readout{height:34px}
   .display .notice-slot{width:66%}
@@ -1238,13 +1055,13 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .bay-load-lamps i.lit{background:color-mix(in srgb,var(--scene-hue) 70%,#dff6ef);box-shadow:0 0 4px color-mix(in srgb,var(--scene-hue) 75%,white);}
 @media(min-width:1100px) and (min-height:740px){.station-yard{min-height:57px;background-size:auto,auto 160px}.yard-track .queue-cargo{height:28px;min-height:28px}.yard-track .queue-cargo i{height:19px;flex-basis:23px}.yard-gate{height:34px;width:19px}}
 /* Concept: compact overview, projects first, a single shared time axis. */
-.display #crew{display:none}.display .bay-readout:has(#crew:not([hidden])) #summary{opacity:1}.display .bay-readout{height:clamp(34px,7dvh,56px)}.display .headline #summary{width:65%;font-size:clamp(24px,3vw,44px)}.display .notice-slot{width:68%}
-.command-deck{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto auto;row-gap:4px}.command-deck .metrics{grid-column:1;grid-row:1}.flow-console{grid-column:2;grid-row:1/3}.aux-instruments{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.aux-meter{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 5px;min-width:0;background:#162636;border:1px solid #3a4e63;border-radius:3px 7px 3px 3px;padding:3px 5px;color:#c6d6e7;text-decoration:none;font-size:10px}.aux-meter b{text-align:right;font:650 13px/1 var(--mono);white-space:nowrap;color:#8ce8c9}.aux-meter i{grid-column:1/-1;height:3px;background:linear-gradient(90deg,var(--signal,#6ab6b9) 0 var(--aux-fill,0%),#2b3e50 var(--aux-fill,0%) 100%);border-radius:3px}.aux-meter:hover{border-color:#84dcd1}#gpu-instrument{grid-template-rows:auto auto 5px 1fr}
+.display .bay-readout{height:clamp(34px,7dvh,56px)}.display .headline #summary{width:65%;font-size:clamp(24px,3vw,44px)}.display .notice-slot{width:68%}
+.command-deck{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto auto;row-gap:4px}.command-deck .metrics{grid-column:1;grid-row:1}.flow-console{grid-column:2;grid-row:1/3}.aux-instruments{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.aux-meter{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 5px;min-width:0;background:#162636;border:1px solid #3a4e63;border-radius:3px 7px 3px 3px;padding:3px 5px;color:#c6d6e7;text-decoration:none;font-size:10px}.aux-meter b{text-align:right;font:650 13px/1 var(--mono);white-space:nowrap;color:#8ce8c9}.aux-meter i{grid-column:1/-1;height:3px;background:#2b3e50;overflow:hidden;border-radius:3px}.aux-meter:hover{border-color:#84dcd1}#gpu-instrument{grid-template-rows:auto auto 5px 1fr}
 .tab-packs{display:inline-flex!important;gap:2px;margin:0 3px 0 0!important;vertical-align:middle}.tab-package{display:inline-block;width:9px;height:8px;transform:skewY(-8deg);border:1px solid #698399;border-radius:1px;background:#20364a}.tab-package.filled{background:linear-gradient(135deg,color-mix(in srgb,var(--pack-ink) 75%,white) 0 28%,var(--pack-ink) 29% 75%,color-mix(in srgb,var(--pack-ink) 60%,#20364a) 76%);border-color:#ffffff30;box-shadow:1px 1px #0b1420}
 .project-select{background:transparent;border:0;color:var(--text);font:inherit;font-weight:700;padding:3px 5px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:nowrap;cursor:pointer}.project-select[aria-pressed=true]{background:#2a4056;border-radius:4px;color:var(--mint)}.project-select:hover{color:var(--mint)}.archive .trend{padding:4px 8px}.archive .trend-title h2{font-size:10px}.archive .trend-title{gap:5px}.archive .trend-title span{font-size:10px}.archive #trend{height:5px}
 .project-activity{grid-template-columns:minmax(0,.8fr) minmax(0,1.7fr)!important;gap:0 12px}.combined-figure{min-width:0}.combined-plot{grid-template-columns:24px minmax(0,1fr) 27px!important;grid-template-rows:minmax(0,1fr) auto}.combined-plot svg{grid-column:2!important;grid-row:1}.combined-plot .activity-y{grid-column:1;grid-row:1}.combined-plot .right-axis{grid-column:3;text-align:right}.combined-plot .activity-x{grid-column:2;grid-row:2}.chart-key{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);white-space:nowrap}.chart-key i{width:13px;border-top:2px solid #a6c0d4}.chart-key i.dashed{border-top-style:dashed}.combined-figure figcaption strong{margin-right:6px}.combined-figure figcaption .activity-unit{margin-left:auto;white-space:nowrap}
 .weekly-ribbon{display:flex;align-items:center;gap:9px;min-width:0;background:#122131;border:1px solid #354b60;border-radius:4px;padding:5px 9px;flex:none}.weekly-ribbon>div:first-child{display:grid;gap:2px;flex:none}.weekly-ribbon b{font-size:11px;line-height:1.1}.weekly-ribbon small{font-size:9px;color:#94acbf;white-space:nowrap}.weekly-days{display:flex;gap:2px;align-items:center;flex:1;min-width:0}.weekly-cell{min-width:1px;height:11px;flex:1;background:#263b4b;border-radius:1px}.weekly-cell.week-start{margin-left:3px}.weekly-cell[data-level=unknown]{background:transparent;border:1px solid #263949}.weekly-cell[data-level="1"]{background:#305f59}.weekly-cell[data-level="2"]{background:#438d79}.weekly-cell[data-level="3"]{background:#69bda0}.weekly-cell[data-level="4"]{background:#a0e7ba}.weekly-scale{display:flex;gap:2px;align-items:center;white-space:nowrap;font-size:9px;color:#94acbf}.weekly-scale i{height:7px;width:7px;border-radius:1px;background:#305f59}.weekly-scale i:nth-child(2){background:#438d79}.weekly-scale i:nth-child(3){background:#69bda0}.weekly-scale i:nth-child(4){background:#a0e7ba}
-@media(min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5){.command-deck{row-gap:3px}.aux-instruments{gap:4px}.aux-meter{padding:2px 4px;font-size:9px}.aux-meter b{font-size:11px}.aux-meter i{height:2px}.weekly-ribbon{padding:3px 5px;gap:5px}.weekly-ribbon b{font-size:10px}.weekly-ribbon small{font-size:8px}.weekly-cell{height:9px}.weekly-days{gap:1px}.weekly-cell.week-start{margin-left:2px}.weekly-scale{display:none}.project-activity{block-size:118px!important}.tab-package{width:7px;height:6px}.tab-packs{gap:1px}.chart-key{font-size:9px}.chart-key i{width:9px}}
+@media(min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5){.command-deck{row-gap:3px}.aux-instruments{gap:4px}.aux-meter{padding:2px 4px;font-size:9px}.aux-meter b{font-size:11px}.aux-meter i{height:2px}.weekly-ribbon{padding:3px 5px;gap:5px}.weekly-ribbon b{font-size:10px}.weekly-ribbon small{font-size:8px}.weekly-cell{height:9px}.weekly-days{gap:1px}.weekly-cell.week-start{margin-left:2px}.weekly-scale{display:none}.tab-package{width:7px;height:6px}.tab-packs{gap:1px}.chart-key{font-size:9px}.chart-key i{width:9px}}
 @media(max-width:719px),(max-aspect-ratio:6/5){.command-deck{grid-template-columns:1fr}.command-deck .metrics{grid-row:1}.aux-instruments{grid-row:2}.flow-console{grid-column:1;grid-row:3}.project-activity{grid-template-columns:1fr!important}.weekly-ribbon{flex-wrap:wrap}.weekly-days{flex:1 0 100%}.weekly-scale{display:none}.weekly-cell{height:12px}}
 
 /* Concept polish: prioritize the current roster and make the shared plot
@@ -1306,11 +1123,10 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
   .instrument > b{font-size:15px}
   .aux-meter{grid-template-columns:1fr;grid-template-rows:auto auto 3px;align-content:center;align-items:center;gap:5px}
   .aux-meter b{text-align:left;font-size:15px}
-  .aux-meter span{font:650 9px/1 var(--mono)}
+  .aux-meter>span{font:650 9px/1 var(--mono)}
   .aux-meter i{grid-column:1;height:3px}
   .display .overview{block-size:77px}
   .display .bay-readout{height:33px}
-  .project-activity{block-size:104px!important}
   .weekly-ribbon{padding:2px 5px}
 }
 @media(min-width:720px) and (min-height:561px) and (max-height:900px) and (min-aspect-ratio:6/5){
@@ -1320,11 +1136,10 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
   .flow-console{display:none}
   .aux-meter{grid-template-columns:1fr;grid-template-rows:auto auto 5px;align-content:center;align-items:center;gap:6px;padding:7px 9px}
   .aux-meter b{text-align:left;font-size:clamp(17px,1.8vw,30px);letter-spacing:-.065em}
-  .aux-meter span{font:650 11px/1.2 var(--mono)}
+  .aux-meter>span{font:650 11px/1.2 var(--mono)}
   .aux-meter i{grid-column:1;height:5px}
   .display .overview{block-size:96px}
   .display .bay-readout{height:45px}
-  .project-activity{block-size:156px!important}
   .archive:has(#projects:not([hidden])) #archive-space{--row-height:32px}
   .archive #projects .project{min-height:32px;height:32px}
   .archive #projects .project-select{height:29px}
@@ -1379,7 +1194,7 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .rail-pack.loaded{opacity:1;border:1px solid #ffffff41;background:linear-gradient(140deg,color-mix(in srgb,var(--pack-ink) 70%,white) 0 22%,var(--pack-ink) 23% 76%,color-mix(in srgb,var(--pack-ink) 55%,#101d2a) 77%);box-shadow:2px 2px #071522}
 .rail-pack.loaded::after{position:absolute;content:"";inset:1px 2px;background:repeating-linear-gradient(90deg,transparent 0 3px,#0b182b55 3px 4px)}
 .task-rail[data-stale=true]{opacity:.4}
-.work .task-rail .rail-more{margin:0 0 0 2px;color:#f7ce94;font:700 11px var(--mono);flex:none}
+.work .task-rail .rail-more{position:relative;margin:0 0 0 2px;color:#f7ce94;font:700 11px var(--mono);flex:none}
 .attention-strip{min-height:33px;flex:none;display:flex;align-items:center;gap:8px;padding:5px 8px;border-top:1px solid #476071;background:linear-gradient(90deg,#1b3541,#131f2a);--attention:#86dfc6;color:#d7e8e9}
 .attention-strip[data-tone=warning]{--attention:#ffca82;background:linear-gradient(90deg,#3a3025,#182634);border-color:#937b54}
 .attention-strip[data-tone=critical]{--attention:#ff9e93;background:linear-gradient(90deg,#3b282d,#182634);border-color:#a16d6d}
@@ -1397,6 +1212,8 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .archive #projects .project-tile[data-demand=waiting]{border-right:2px solid #e5b077}
 .project-emblem { display:grid; place-items:center; color:var(--project-ink,#ffcf89); }
 .project-emblem svg { width:24px; height:24px; }
+.archive .project-emblem svg { width:30px; height:30px; }
+.display .archive .project-emblem svg { width:36px; height:36px; }
 #appearance-open svg { width:18px; height:18px; vertical-align:middle; margin-right:5px; }
 .station-identity { display:grid; grid-template-columns:2fr 3fr; gap:10px; }
 .station-identity :is(input,select) { margin-top:4px; }
@@ -1466,7 +1283,7 @@ body.display{background-color:var(--station-chassis);background-image:radial-gra
 .display .instrument+.instrument,.display .aux-meter+.aux-meter{border-left:1px solid var(--station-seam)}
 .display .instrument{border-top:2px solid color-mix(in srgb,var(--signal) 75%,#3a5061)}
 .display .aux-meter{border-top:2px solid #586f7e;align-content:center}
-.display .instrument-name,.display .aux-meter span{color:#b7c9d4;font:600 10px/1.15 system-ui,sans-serif;letter-spacing:.012em}
+.display .instrument-name,.display .aux-meter>span{color:#b7c9d4;font:600 10px/1.15 system-ui,sans-serif;letter-spacing:.012em}
 .display .instrument>b,.display .aux-meter b{font-size:clamp(16px,1.75vw,25px);letter-spacing:-.045em;color:var(--signal,#d6eee4);font-variant-numeric:tabular-nums}
 .display .resource-meter,.display .aux-meter i{height:4px;border:0;border-radius:1px;background-color:#0f1b25}
 .display .instrument small{color:#a5b6c3;font-size:10px}
@@ -1529,7 +1346,7 @@ body.display{background-color:var(--station-chassis);background-image:radial-gra
   .display .overview{block-size:77px}
   .display .headline #summary{font-size:clamp(21px,2.6vw,29px)}
   .display .instrument,.display .aux-meter{padding:4px 4px;gap:3px}
-  .display .instrument-name,.display .aux-meter span{font-size:9px}
+  .display .instrument-name,.display .aux-meter>span{font-size:9px}
   .display .instrument>b,.display .aux-meter b{font-size:15px}
   .display .instrument small,.display #open-storage{font-size:8px}
   .display .resource-meter,.display .aux-meter i{height:3px}
@@ -1695,7 +1512,7 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .display #bay-job{font-size:13px;font-weight:500}
 .display .capacity h2{font-family:var(--sans);font-size:14px;font-weight:600}
 .display #used-count,.display #slot-count{font-family:var(--sans);font-variant-numeric:tabular-nums;font-weight:600}
-.display .instrument-name,.display .aux-meter span{font-family:var(--sans);font-size:12px;font-weight:500;letter-spacing:.025em;color:#c2c9c8}
+.display .instrument-name,.display .aux-meter>span{font-family:var(--sans);font-size:12px;font-weight:500;letter-spacing:.025em;color:#c2c9c8}
 .display .instrument>b,.display .aux-meter b{font-family:var(--sans);font-size:clamp(19px,1.9vw,29px);font-weight:600;letter-spacing:.005em;line-height:1.05;font-variant-numeric:tabular-nums}
 .display .instrument small,.display #open-storage,.display #open-storage b{font-family:var(--sans);font-size:11px;font-weight:500}
 .display .task-heading h2{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.095em;color:#c9d0ce}
@@ -1746,7 +1563,7 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 @media(min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5){
   .display .headline #summary{font-size:clamp(22px,2.6vw,29px)}
   .display .brand{font-size:19px}
-  .display .instrument-name,.display .aux-meter span{font-size:10px}
+  .display .instrument-name,.display .aux-meter>span{font-size:10px}
   .display .instrument>b,.display .aux-meter b{font-size:17px}
   .display .instrument small,.display #open-storage,.display #open-storage b{font-size:9px}
   .display .task-heading h2{font-size:10px}
@@ -1769,6 +1586,7 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 /* The compact Deck view has a fixed height. Do not let the new type metrics
  * consume the task manifest or the diagnostic strip. */
 @media(min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5){
+  #work-space { --row-height:48px; }
   .display .work .task-heading{height:18px;min-height:18px}
   .display .work .task-heading .pager button{height:18px;min-height:18px;min-width:22px}
   .display .command-deck .instrument,.display .aux-meter{height:60px;min-height:60px;gap:2px;padding-block:3px}
@@ -1781,8 +1599,10 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
   .display[data-art=ready] .archive #projects .project-tile{min-height:33px;height:33px}
 }
 @media(min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5){
-  .display #work-space{--row-height:40px}
-  .display #work-space .task-row{height:40px}
+  .display #work-space { --row-height:40px; }
+  .display main { gap:3px; }
+  .display .weekly-ribbon { padding-block:1px; }
+  .display .command-deck .instrument,.display .aux-meter { height:56px; min-height:56px; padding-block:1px; }
 }
 
 /* V7 / Dispatch deck. Project identity and job type are distinct signals.
@@ -1857,7 +1677,7 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
   .rail-pack.loaded .packet-project { top:calc(50% - 7px); left:2px; transform:none; }
   .packet-project svg { width:12px; height:12px; }
   .rail-pack.loaded :is(.packet-code,.packet-rank) { top:calc(50% - 6px); left:14px; bottom:auto; font-size:9px; }
-  .project-art-shell .project-emblem svg { width:18px; height:18px; }
+  .display .archive .project-emblem svg { width:24px; height:24px; }
 }
 .work .task-tab .rail-more{align-self:center;font-size:11px;font-family:var(--sans)}
 .display .rail-pack[data-cause=cpu],.display .rail-pack[data-cause=memory],.display .rail-pack[data-cause=disk],.display .rail-pack[data-cause=project],.display .rail-pack[data-cause=slots]{border-color:#92704a}
@@ -1886,31 +1706,32 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .display[data-art=ready] .capacity{grid-template-rows:auto auto;align-content:center}
 .queue-cause[data-cause=preceding]{color:#b6c4c0!important}
 @media(prefers-reduced-motion:reduce){:root[data-effects] .display .rail-pack::after{animation:none!important}}
-/* A waiting row needs less height than an executing row: show more of the
- * arrival order instead of spending a whole execution slot on each waiter. */
+.task-main > svg {
+  float:left;
+  width:24px;
+  height:24px;
+  margin:5px 10px 0 0;
+}
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (min-height:681px){
-  .display #work-space:has(#running:not([hidden])){--row-height:60px}
-  .display #work-space:has(#waiting:not([hidden])){--row-height:44px}
-  .display #work-space .queued{height:44px;min-height:44px}
-  .display #work-space .job{height:60px;min-height:60px}
-  .display #work-space .job .task-detail{gap:4px}
+  .display main { gap:8px; }
+  .display #work-space { --row-height:44px; }
+  body:not(.display) #work-space { --row-height:66px; }
+  body:not(.display) #work-space:has(#waiting:not([hidden])) { --row-height:48px; }
+  body:not(.display) #work-space .job { row-gap:2px; }
   .display #work-space .queued .task-usage{line-height:1.05}
 }
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (max-height:560px){
   .display .overview{block-size:68px}
-  .display .project-activity{block-size:98px!important}
   .display[data-art=ready] .work .task-views .task-tab{grid-template-rows:auto 24px;gap:2px;min-height:42px;padding-block:2px 2px}
   .display[data-art=ready] .work .task-tab .task-rail{height:24px}
   .display .work .task-tab .task-tab-label{line-height:1}
   .display .task-tab-label b{font-size:15px}
-  .display #work-space{--row-height:40px}
-  .display #work-space .queued{height:40px;min-height:40px}
   .display .task-usage .queue-cause{font-size:9px;line-height:1}
 }
 .display[data-art=ready] #message:not(:empty)+#run-context:not([hidden]){display:block}
 @media(min-width:720px) and (max-height:560px){.display[data-art=ready] #run-context{display:none!important}}
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (max-height:560px){
-  .display .project-activity{block-size:104px!important}
+  #project-activity { block-size:84px; padding-block:3px; }
 }
 .display .queued .task-usage time{font-family:var(--sans);font-size:15px;line-height:1;font-weight:600}
 .display .queued .task-usage .queue-cause{display:block;margin-top:3px;font-size:10px;line-height:1}
@@ -1979,14 +1800,26 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
   .display .attention-copy b{font-size:11px}
   .display .attention-copy span{font-size:10px}
 }
-/* Preserve both metadata and the activity line in each execution row. */
+/* The log excerpt shares the row with the label. One large parcel can still
+   use the entire cradle, including its dedicated output line. */
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (min-height:681px){
-  .display #work-space .job{grid-template-rows:minmax(0,36px) 15px;row-gap:2px;align-content:center}
+  .display #work-space .job {
+    grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;
+    grid-template-rows:minmax(0,1fr);
+  }
+  .display #work-space .job .task-detail {
+    grid-area:1 / 2;
+    grid-template-columns:minmax(0,1fr);
+    display:grid;
+    gap:2px;
+    font-size:11px;
+    justify-items:start;
+  }
+  .display #work-space .job .task-detail :is(code,span) { max-width:100%; }
   .display #work-space .job .task-main strong{line-height:1.05}
   .display #work-space .job .task-main small{line-height:1.2;margin-top:2px}
   .display #work-space .job .task-usage time{font-size:21px;line-height:1}
   .display #work-space .job .task-usage small{font-size:10px;line-height:1.1;margin:1px 0 0}
-  .display #work-space .job .task-detail{line-height:1.1;height:15px;min-height:0;overflow:hidden}
   .display #work-space .job .task-detail code{font-size:10px;line-height:1.1;padding:1px 4px}
 }
 
@@ -2017,17 +1850,33 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .activity-key th:last-child { width:35%; }
 .activity-key tbody th { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 @media (min-width:720px) and (min-aspect-ratio:6/5) {
-  .activity-key .activity-heading { min-height:28px; }
-  .activity-key .activity-heading select { min-height:26px; }
+  .activity-key .activity-heading { min-height:28px; justify-content:flex-start; gap:8px; }
+  .activity-key { container:legend / inline-size; }
+  #legend-pages { top:0; bottom:auto; }
+  /* A stale reading replaces the time labels without resizing the plot. */
+  .project-activity .activity-notice { min-height:0; position:relative; }
+  .project-activity #activity-status { line-height:14px; }
+  .project-activity:has(#request-plot:not([hidden])) #activity-status {
+    position:absolute; bottom:0; right:0;
+  }
+  .project-activity:has(#activity-status:not([hidden])) .activity-x { visibility:hidden; }
+  .activity-key .activity-heading select { min-width:0; min-height:26px; }
   #legend-pages button { min-height:28px; }
   .activity-key table { line-height:1.25; }
+  .activity-key:has(#legend-pages:not([hidden])) .activity-heading { padding-right:138px; }
+}
+@container legend (max-width:385px) {
+  .activity-key .activity-heading h2 { display:none; }
+}
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (min-height:561px) and (max-height:900px) {
+  #project-activity { block-size:116px; padding-block:5px; }
 }
 /* Reserve the diagnostic action's height even when no action is needed. */
 @media (min-width:720px) and (min-height:681px) and (min-aspect-ratio:6/5) {
   .attention-strip { block-size:35px; }
 }
 @media (min-width:720px) and (min-height:681px) and (max-height:760px) and (min-aspect-ratio:6/5) {
-  .display .project-activity { block-size:132px!important; }
+  .display .overview { block-size:88px; }
 }
 @media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
   .display .capacity-title { grid-template-rows:19px 28px; }
@@ -2041,7 +1890,6 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
    separately instead of clipping the job manifest under the diagnostics. */
 @media (min-width:720px) and (min-height:681px) and (max-height:760px) and (min-aspect-ratio:6/5) {
   body:not(.display) .overview { block-size:86px; }
-  body:not(.display) .project-activity { block-size:132px!important; }
   body:not(.display) .instrument, body:not(.display) .aux-meter { min-height:64px; padding-block:4px; }
 }
 @media (min-width:720px) and (max-height:560px) and (min-aspect-ratio:6/5) {
@@ -2049,7 +1897,6 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
   body:not(.display) .capacity { padding-block:0; }
   body:not(.display) .capacity #policy, body:not(.display) .capacity #bottleneck { display:none; }
   body:not(.display) .instrument, body:not(.display) .aux-meter { min-height:46px; padding-block:2px; gap:2px; }
-  body:not(.display) .project-activity { block-size:96px!important; padding-block:4px; }
   body:not(.display) .task-header { padding-block:2px; gap:2px; }
   body:not(.display) .work .task-views .task-tab { min-height:32px; padding-block:2px; }
   body:not(.display) .task-heading { min-height:16px; }
@@ -2403,12 +2250,14 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   .display #work-space .task-row:has(.cargo-stamp) .task-main small { font-size:14px; }
   .display #work-space .task-row:has(.cargo-stamp) time { font-size:26px; }
   .display #work-space .job:has(.cargo-stamp) .task-detail {
-    grid-column:2/-1;
+    display:flex;
+    grid-area:2 / 2 / 3 / -1;
     height:auto;
     padding:6px;
     background:#0f1b1e;
     border-left:2px solid var(--mint);
   }
+  .display #work-space .job:has(.cargo-stamp) .task-detail code { max-width:42%; }
   .display #work-space .job:has(.cargo-stamp) .task-detail :is(code,span) { font-size:13px; }
   .display #work-space .queued:has(.cargo-stamp) :is(.task-main,.task-usage) { grid-row:1/3; }
 }
@@ -2576,7 +2425,7 @@ body:not(.display) #filter { min-height:30px; }
     grid-template-columns:var(--badge) minmax(0,1fr) 23px;
     gap:3px;
   }
-  body:not(.display) .archive .project-emblem svg { width:17px; height:17px; }
+  body:not(.display) .archive .project-emblem svg { width:22px; height:22px; }
   body:not(.display) .archive .tile-state { font-size:10px; }
   .archive .history-row { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:1fr 1fr; gap:0 4px; }
   .archive .history-row > div { grid-area:1/1/3/2; }
@@ -2658,7 +2507,7 @@ body #filter, body #activity-period, body #fx-mode {
     padding:4px;
   }
   .display[data-art=ready] .archive .project-art-shell { width:32px; height:32px; }
-  .archive .project-art-shell .project-emblem svg { width:20px; height:20px; }
+  .archive .project-art-shell .project-emblem svg { width:24px; height:24px; }
   #projects .project-tile[data-demand=idle]:not(:has(.tile-record)) .tile-copy { grid-column:2/-1; }
   .command-deck .aux-meter { min-height:52px; }
   .command-deck .aux-meter>span { font-size:11px; }
