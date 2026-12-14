@@ -1615,8 +1615,8 @@ async function refresh() {
       signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) throw Error();
-    const previous = offline || resync ? null : data;
     const incoming = await r.json();
+    const previous = offline || resync ? null : data;
     if (!previous?.alive || previous.instance !== incoming.instance) petEvent = null;
     if (display) trackContinuing(incoming, previous);
     syncStopwatches(incoming, previous);
@@ -1830,6 +1830,10 @@ function connect() {
   if (!events && window.EventSource) {
     events = new EventSource("/api/events");
     events.addEventListener("queue", fromStream);
+    // Reopening the stream does not guarantee a queue event for missed changes.
+    events.addEventListener("error", () => {
+      events.addEventListener("open", fromStream, {once:true});
+    });
   }
   fromStream();
 }
