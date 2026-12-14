@@ -1426,6 +1426,8 @@ footer {
   margin: 0;
   max-height: none;
 }
+#hold-log { float:right; margin-left:8px; font-size:14px; min-width:94px; }
+#hold-log[aria-pressed=true] { background:#44361e; color:var(--warm); }
 #log-search { display:none; }
 .reader #log-search:not([hidden]):has(+ #dialog-message:empty) {
   grid-row:3;

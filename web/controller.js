@@ -68,11 +68,20 @@
     updateEndButton();
   };
 
+  const hold = byId("hold-log");
+  function freeze(enabled) {
+    hold.ariaPressed = String(enabled);
+    hold.textContent = enabled ? "Retomar" : "Fixar saída";
+  }
+  hold.onclick = () => {
+    if (hold.ariaPressed === "true") end.click();
+    else freeze(true);
+  };
   function atEnd() {
     return log.scrollHeight - log.scrollTop - log.clientHeight <= 3;
   }
   function followOutput() {
-    if (!reading || reading.output === undefined || query.value) return;
+    if (!reading || reading.output === undefined || query.value || hold.ariaPressed === "true") return;
     if (log.hidden || log.textContent !== reading.output) {
       log.textContent = reading.output;
       log.hidden = false;
@@ -96,6 +105,8 @@
     updateEndButton();
   };
   end.onclick = () => {
+    freeze(false);
+    if (reading?.complete) hold.hidden = true;
     query.value="";
     resetFind();
     log.scrollTop = log.scrollHeight;
@@ -239,6 +250,7 @@
         view.queued = false;
         log.hidden = true;
       }
+      hold.hidden = !view.isLog || (!live && hold.ariaPressed !== 'true');
       search.hidden=!view.isLog;
       view.output = content;
       if (log.hidden || atEnd()) followOutput();
@@ -258,6 +270,8 @@
     if (dialog.open || !reading) return;
     const view = reading;
     reading = null;
+    hold.hidden = true;
+    freeze(false);
     byId("reader-duration").hidden = true;
     delete byId("reader-clock").dataset.started;
     tickStopwatches();
