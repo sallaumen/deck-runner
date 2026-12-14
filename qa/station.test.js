@@ -480,7 +480,15 @@ test(
       await query.press("Enter");
       assert.equal(await body.locator("mark").innerText(),"Linha 10");
       await query.press("Enter");
-      assert.equal(await page.locator("#log-hit").innerText(),"Linha 101");
+      const hit = page.locator("#log-hit");
+      assert.equal(await hit.innerText(),"2/11\nLinha 101");
+      await query.press("Shift+Enter");
+      assert.equal(await hit.innerText(),"1/11\nLinha 11");
+      await page.locator("#log-prev").click();
+      assert.equal(await hit.innerText(),"11/11\nLinha 110");
+      await page.locator("#log-next").click();
+      assert.equal(await hit.innerText(),"1/11\nLinha 11");
+      assert.equal(await body.textContent(),outputText);
       await query.fill("[0]");
       await query.press("Enter");
       assert.equal(await page.locator("#log-hit").innerText(),"Sem resultado");
