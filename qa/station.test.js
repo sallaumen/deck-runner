@@ -502,12 +502,22 @@ test(
       await body.getByText("Linha 149", { exact: false }).waitFor();
       assert.deepEqual(await boxes(readerParts), readerBefore);
       assert.ok(await body.evaluate((e) => e.scrollTop > 0));
+      const size=page.locator("#log-size");
+      await size.click();
+      assert.equal(await body.evaluate(e=>getComputedStyle(e).fontSize),"18px");
+      assert.ok(await body.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop<=3));
       const query=page.locator("#log-query");
       await query.fill("linha 10");
       await query.press("Enter");
       assert.equal(await body.locator("mark").innerText(),"Linha 10");
       await query.press("Enter");
       const hit = page.locator("#log-hit");
+      await size.click();
+      assert.equal(await body.evaluate(e=>getComputedStyle(e).fontSize),"14px");
+      assert.ok(await body.locator("mark").evaluate(e=>{
+        const box=e.parentElement.getBoundingClientRect(), mark=e.getBoundingClientRect();
+        return mark.top>=box.top && mark.bottom<=box.bottom;
+      }));
       assert.equal(await hit.innerText(),"2/11\nLinha 101");
       await query.press("Shift+Enter");
       assert.equal(await hit.innerText(),"1/11\nLinha 11");

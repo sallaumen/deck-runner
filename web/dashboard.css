@@ -1436,7 +1436,9 @@ footer {
 #log-query { width:0; min-width:0; flex:1; background:#0b1d20; color:var(--text); padding:5px 8px; border:1px solid #64756e; }
 #log-search :is(input,button) { font-size:14px; height:38px; min-height:0; }
 #log-search button { min-width:44px; font-size:20px; padding:0; }
-#log-hit { color:var(--muted); font-size:12px; white-space:pre-line; text-align:right; font-variant-numeric:tabular-nums; }
+#station-dialog:has(#log-size[aria-pressed=true]) #dialog-log { font-size:18px; }
+#log-size[aria-pressed=true] { background:var(--mint); color:var(--bg); }
+#log-hit { max-width:5em; color:var(--muted); font-size:12px; white-space:pre-line; text-align:right; font-variant-numeric:tabular-nums; }
 #log-hit::first-line { color:var(--text); font-weight:700; }
 #dialog-log mark { background:#ffcc74; color:#14201f; }
 .reader #dialog-message {
