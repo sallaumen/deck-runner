@@ -1781,6 +1781,8 @@ function readDay(index, reveal) {
   weekList.querySelector('[aria-current]')?.removeAttribute('aria-current');
   day.setAttribute('aria-current','true');
   byId('weekly-date').textContent = cell.title + ' · UTC';
+  byId('day-before').setAttribute('aria-disabled',String(index===0));
+  byId('day-after').setAttribute('aria-disabled',String(index===83));
   if (reveal) day.scrollIntoView({block:'center'});
 }
 weeklyOpen.parentElement.addEventListener('click', event => {
@@ -1789,11 +1791,16 @@ weeklyOpen.parentElement.addEventListener('click', event => {
   const cell = event.target.closest('.weekly-cell');
   readDay(cell ? Number(cell.dataset.day) : 83, true);
 });
+function stepDay(delta) {
+  const selected=weekList.querySelector('[aria-current]');
+  if (selected) readDay(Number(selected.dataset.day)+delta,true);
+}
+byId('day-before').onclick=()=>stepDay(-1);
+byId('day-after').onclick=()=>stepDay(1);
 weekList.addEventListener('keydown', event => {
   if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
   event.preventDefault();
-  const selected = weekList.querySelector('[aria-current]');
-  if (selected) readDay(Number(selected.dataset.day) + (event.key === 'ArrowRight' ? 1 : -1),true);
+  stepDay(event.key==='ArrowRight'?1:-1);
 });
 weekList.addEventListener('click', event => {
   const day = event.target.closest('[data-day]');
@@ -1885,12 +1892,18 @@ async function refreshWeekly() {
     if (!response.ok) throw Error();
     const {start, first, days} = await response.json();
     const date = new Date(start + 'T12:00:00Z');
-    const cells = [], counts = [], dates = [];
+    const cells = [], counts = [], dates = [], weekdays=[];
+    const weekday=new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'});
     const formatter = new Intl.DateTimeFormat('pt-BR', {weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
     const shortDate = new Intl.DateTimeFormat('pt-BR', {day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'UTC'});
     let total = 0, active = 0;
     for (let i = 0; i < 84; i++) {
       const day = date.toISOString().slice(0,10);
+      if (i<7) {
+        const label=document.createElement('span');
+        label.textContent=weekday.format(date).replace('.','');
+        weekdays.push(label);
+      }
       const count = first && day >= first ? (days[day] || 0) : null;
       counts.push(count);
       dates.push(shortDate.format(date));
@@ -1910,6 +1923,7 @@ async function refreshWeekly() {
       if (counts[i] > 0) cell.style.setProperty('--volume', (counts[i]/peak*100)+'%');
     });
     const selected = weekList.querySelector('[aria-current]')?.title;
+    byId('weekdays').replaceChildren(...weekdays);
     byId('weekly-days').replaceChildren(...cells);
     renderWeeklyDetails(counts, dates, total, active);
     if (weeklyDialog.open) {

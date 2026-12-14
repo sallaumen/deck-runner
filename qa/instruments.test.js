@@ -49,7 +49,13 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await page.waitForFunction(()=>!document.getElementById('weekly-open').disabled);
     await page.locator('.weekly-cell').first().tap();
     assert.match(await page.locator('#weekly-date').innerText(),/Sem histórico/);
+    assert.equal(await page.locator('#day-before').getAttribute('aria-disabled'),'true');
+    assert.equal(await page.locator('#weekdays span').count(),7);
     await page.locator('.daily-counts .today').tap();
+    assert.equal(await page.locator('#day-after').getAttribute('aria-disabled'),'true');
+    await page.locator('#day-before').tap();
+    assert.match(await page.locator('#weekly-date').innerText(),/5 envios/);
+    await page.locator('#day-after').tap();
     assert.match(await page.locator('#weekly-date').innerText(),/100 envios/);
     await page.locator('.weekly-table').press('ArrowLeft');
     assert.match(await page.locator('#weekly-date').innerText(),/5 envios/);
