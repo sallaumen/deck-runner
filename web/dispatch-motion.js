@@ -93,7 +93,9 @@
         ram.className="stamp-ram";
         const symbol=ghost.querySelector(".packet-project svg");
         if (symbol) plate.append(symbol.cloneNode(true));
-        plate.append(ram,seal);
+        const strike=document.createElement("span");
+        strike.className="stamp-strike";
+        plate.append(ram,seal,strike);
         ghost.append(plate);
         plate.animate([{transform:'scale(.2)',opacity:0},{transform:'none',opacity:1,offset:.24},
           {transform:'none',opacity:1,offset:.7},{transform:'scale(.2)',opacity:0}],
@@ -106,8 +108,14 @@
           {transform:"none",opacity:1,offset:.53},
           {transform:"translateY(-16px)",opacity:0}
         ],{duration:400,delay:delay+350,fill:"both",id:"dispatch-press"});
-        seal.animate([{transform:"scale(.86)",opacity:0},{transform:"none",opacity:1}],
-          {duration:80,delay:delay+510,fill:"both",id:"dispatch-seal"});
+        const contact = delay+510;
+        strike.animate([
+          {transform:"scaleX(.55)",opacity:0},
+          {transform:"scaleX(1)",opacity:1,offset:.26},
+          {transform:"scaleX(1.4) translateY(5px)",opacity:0}
+        ],{duration:210,delay:contact,fill:"both",id:"dispatch-impact"});
+        seal.animate([{transform:"scale(.65)",opacity:0},{transform:"scale(1.14)",opacity:1,offset:.55},{transform:"none",opacity:1}],
+          {duration:150,delay:contact,fill:"both",id:"dispatch-seal"});
       }
       // Lift clear of the rollers, traverse, then lower onto the receiving bed.
       const lift = Math.round(a.height * .22);
