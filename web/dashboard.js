@@ -425,6 +425,8 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
   const motors = live ? acceleratorSnapshot.active : [];
+  const video=motors.filter(m=>m.engine==='vaapi').length;
+  byId('vcn-detail').textContent=live ? video+' '+(video===1?'tarefa':'tarefas')+' VAAPI' : 'Aceleradores';
   const waiting = motors.filter(j=>j.state==='waiting').length;
   const phases = {running:'Acelerando',waiting:'Aguardando',uploading:'Enviando',returning:'Retornando'};
   const task = motors.find(j=>j.state==='running') || motors.find(j=>j.state==='waiting') || motors[0];
@@ -491,9 +493,19 @@ function renderInstruments(status, active, queued, stale) {
   const temp=stale?null:(status.gpu_temperature_c??extra.gpu_temperature_c);
   const battery=stale?null:extra.battery;
   byId("thermal-value").textContent=Number.isFinite(temp)?Math.round(temp)+"°":"—";
-  byId("battery-value").textContent=Number.isFinite(battery?.percent)?battery.percent+"%"+(battery.external_power?" ⚡":""):"—";
-  for(const [id,val] of [["vcn-meter",vcn],["thermal-meter",Number.isFinite(temp)?Math.min(100,temp):null],["battery-meter",battery?.percent]])byId(id).style.setProperty("--aux-fill",Number.isFinite(val)?val+"%":"0%");
-  byId("vcn-readout").setAttribute("aria-label",vcn==null?"Motor de vídeo sem leitura":"Motor de vídeo "+pctValue(vcn));
+  byId("thermal-detail").textContent=validNumber(extra.gpu_clock_mhz)?extra.gpu_clock_mhz+" MHz":"";
+  byId("battery-value").textContent=pctValue(percent(battery?.percent));
+  const state={charging:"Carregando",discharging:"Em uso",full:"Carga completa"}[battery?.status];
+  byId("battery-detail").textContent=state||(battery?.external_power?"Fonte externa":"");
+  byId("battery-value").parentElement.toggleAttribute("data-plugged",!!battery?.external_power);
+  for(const [id,val] of [["vcn",vcn],["thermal",temp],["battery",battery?.percent]]){
+    const meter=byId(id+"-meter");
+    const fill=Number.isFinite(val)?Math.max(0,Math.min(100,val)):0;
+    meter.style.setProperty("--aux-fill",fill+"%");
+    meter.parentElement.toggleAttribute("data-missing",!Number.isFinite(val));
+  }
+  byId("vcn-readout").setAttribute("aria-label","Abrir aceleradores · "+
+    (vcn==null?"Motor de vídeo sem leitura":"Motor de vídeo "+pctValue(vcn)));
   setInstrument("ram", gibValue(ram), ramUse, ramUse == null ? "Total indisponível" : Math.round(ramUse) + "% em uso");
   byId("disk-instrument").dataset.blocked = String(diskBlocked);
   setInstrument("disk", gibValue(disk), diskUse, null, diskBlocked ? "critical" : undefined);
