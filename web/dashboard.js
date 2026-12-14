@@ -446,6 +446,7 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
 
   const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : pressure ? 'pressure' : backlog ? 'waiting' : active.length||motor ? 'working' : 'idle';
   document.body.dataset.scene=state;
+  document.body.toggleAttribute("data-hot",!stale && !!pressure);
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
   const bay=document.querySelector('.bay');
   bay.dataset.operational=String(!stale && active.length+accelerated>0);
