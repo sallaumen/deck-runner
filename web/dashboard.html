@@ -452,14 +452,14 @@
           aria-hidden="true"
         ></svg>
         <div id="storage-groups"></div>
-        <table class="storage-projects" aria-label="Espaço ocupado por projeto">
+        <table class="storage-projects" aria-label="Espaço ocupado por projeto. Toque no título para ordenar. A régua compara com o maior valor da coluna.">
           <thead>
             <tr>
-              <th>Projeto</th>
-              <th>Cópias</th>
-              <th>Cache</th>
-              <th>Git e logs¹</th>
-              <th>Total</th>
+              <th><button type="button" data-disk-sort="0">Projeto</button></th>
+              <th><button type="button" data-disk-sort="1">Cópias</button></th>
+              <th><button type="button" data-disk-sort="2">Cache</button></th>
+              <th><button type="button" data-disk-sort="3">Git e logs¹</button></th>
+              <th><button type="button" data-disk-sort="4">Total</button></th>
             </tr>
           </thead>
           <tbody id="storage-projects"></tbody>
