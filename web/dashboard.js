@@ -363,6 +363,7 @@ function renderPet(title,detail,tone,solo,scope=''){
   if (event && urgent) tone = event.state === 'interrupted' ? 'warning' : 'critical';
   const log=event||solo;
   const guidance = {
+    "Estação sob alta carga":innerHeight<=680 ? "Carga alta" : title,
     "Todas as vagas ocupadas":"Estou sem vagas",
     "Fila pausada":"Fila em pausa",
     "Fila sem execução":"Aguardando admissão",
@@ -480,6 +481,12 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
   const bay=document.querySelector('.bay');
   bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  // Pressure is independent of work slots. Only the leading measured sensor
+  // controls the furnace, with no extrapolation below the warning threshold.
+  const heat = !stale && pressure && !diskBlocked && !status.paused
+    ? Math.min(1,.25+.075*(resourceLoad-90)) : 0;
+  if (bay.style.getPropertyValue("--heat")!==String(heat))
+    bay.style.setProperty("--heat",String(heat));
   const lamps=bay.querySelectorAll(".bay-load-lamps i");
   const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
   lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
