@@ -35,19 +35,50 @@ function chooseTab(which,manual=false){
   if(selectedReceipt){const selected=(latest?.[which]||[]).some(r=>(r.id||`${which}-${r.workload}`)===selectedReceipt);if(!selected){selectedReceipt=null;renderDetail();}}
 }
 function rows(id,items,now,recent){
-  const body=$(id),focused=document.activeElement?.dataset?.receipt;
-  body.replaceChildren();
-  if(!items.length){const tr=elt('tr'),td=elt('td',recent?'Nenhum recibo neste período.':'Nenhuma tarefa acelerada registrada.','muted');td.colSpan=5;tr.className='empty-row';tr.append(td);body.append(tr);return;}
-  for(const r of items){
-    const tr=elt('tr'), task=elt('td'),button=elt('button',workload(r),'receipt-link');
-    button.type='button';button.dataset.receipt=r.id||`${id}-${r.workload}`;button.title=r.workload;button.setAttribute('aria-label','Ver etapas de '+workload(r));button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded',String(button.dataset.receipt===selectedReceipt));task.append(button);
-    const state=elt('td',activeState(r),r.state);state.dataset.label='Estado';
-    const engine=elt('td',names[r.engine]||r.engine);engine.dataset.label='Motor';
-    const elapsed=elt('td',sec((r.finished||now)-r.created));elapsed.dataset.label='Tempo';
-    const size=elt('td',recent?`${bytes(r.input_bytes)} / ${bytes(r.output_bytes)}`:bytes(r.input_bytes));size.dataset.label='Dados';
-    tr.append(engine,task,state,elapsed,size);body.append(tr);
-    if(focused===button.dataset.receipt)button.focus({preventScroll:true});
+  const body=$(id), focused=document.activeElement;
+  const old=new Map([...body.rows].map(row=>[row.dataset.key,row]));
+  if (!items.length) {
+    if (body.querySelector(".empty-row")) return;
+    const tr=elt("tr",undefined,"empty-row");
+    const td=elt("td",recent?"Nenhum recibo neste período.":"Nenhuma tarefa acelerada registrada.","muted");
+    td.colSpan=5;
+    tr.append(td);
+    body.replaceChildren(tr);
+    return;
   }
+  const set=(node,text)=>{if(node.textContent!==text) node.textContent=text;};
+  items.forEach((r,index)=>{
+    const key=r.id || id+"-"+index;
+    let row=old.get(key);
+    if (!row) {
+      row=elt("tr");
+      row.dataset.key=key;
+      for (const label of ["Motor","","Estado","Tempo","Dados"]) {
+        const cell=elt("td");
+        if (label) cell.dataset.label=label;
+        row.append(cell);
+      }
+      const button=elt("button",undefined,"receipt-link");
+      button.type="button";
+      button.setAttribute("aria-haspopup","dialog");
+      row.cells[1].append(button);
+    }
+    old.delete(key);
+    const [engine,task,state,elapsed,size]=row.cells;
+    const button=task.firstElementChild;
+    button.dataset.receipt=r.id||id+"-"+r.workload;
+    button.title=r.workload;
+    button.setAttribute("aria-label","Ver etapas de "+workload(r));
+    set(button,workload(r));
+    set(engine,names[r.engine]||r.engine);
+    state.className=r.state;
+    set(state,activeState(r));
+    set(elapsed,sec((r.finished||now)-r.created));
+    set(size,recent?bytes(r.input_bytes)+" / "+bytes(r.output_bytes):bytes(r.input_bytes));
+    if (row!==body.rows[index]) body.insertBefore(row,body.rows[index]||null);
+  });
+  for(const row of old.values()) row.remove();
+  if (body.contains(focused) && focused!==document.activeElement) focused.focus({preventScroll:true});
 }
 function phaseDuration(start,end,now,ongoing){return Number.isFinite(start)&&Number.isFinite(end??(ongoing?now:null))?Math.max(0,(end??now)-start):null;}
 function renderDetail(){
