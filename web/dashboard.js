@@ -997,6 +997,33 @@ let workView = "running",
   workChosen = false;
 const panelsFit = matchMedia("(min-width: 720px) and (min-aspect-ratio: 6/5)");
 
+const expandTasks = byId("expand-tasks");
+let floorKey;
+function setFloor(expanded) {
+  document.body.classList.toggle("expanded-tasks", expanded);
+  expandTasks.setAttribute("aria-pressed", String(expanded));
+  expandTasks.title = expanded ? "Restaurar gráfico" : "Ver mais tarefas";
+}
+function loadFloor(instance) {
+  if (!display) return;
+  const key = "deck-runner:expanded:" + instance;
+  if (floorKey === key) return;
+  floorKey = key;
+  let saved = false;
+  try { saved = localStorage.getItem(key) === "true"; } catch {}
+  setFloor(saved);
+}
+expandTasks.onclick = () => {
+  const anchor = byId(workView).querySelector(".task-row")?.dataset.job;
+  window.dispatchMotion?.stop();
+  const expanded = expandTasks.getAttribute("aria-pressed") !== "true";
+  setFloor(expanded);
+  if (floorKey) {
+    try { localStorage.setItem(floorKey, String(expanded)); } catch {}
+  }
+  if (data) render(anchor ? {id:anchor} : null);
+};
+
 function showChange(view) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     byId(view).animate([{ opacity: 0.68 }, { opacity: 1 }], { duration: 130 });
@@ -1356,6 +1383,7 @@ byId("work-space").addEventListener("focusout", () => markFocusedPack());
 
 function render(follow, liveUpdate = false) {
   loadAppearance();
+  loadFloor(data.instance);
   const active = data.jobs
     .filter((j) => j.state === "running")
     .sort((a, b) => a.started - b.started);

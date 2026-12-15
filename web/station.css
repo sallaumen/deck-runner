@@ -1178,6 +1178,20 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .work .task-header{display:grid;grid-template-rows:auto auto;gap:4px;padding:5px 8px 6px;min-height:0;align-items:stretch;background:linear-gradient(120deg,#23384a,#152232 70%)}
 .task-heading{display:flex;align-items:center;justify-content:space-between;min-height:20px;gap:8px}
 .task-heading h2{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.10em;color:#a8c3d5;line-height:1}
+#expand-tasks { display:none; }
+@media(min-width:720px) and (min-aspect-ratio:6/5) {
+  .display .task-heading h2 > span, .display.expanded-tasks #project-activity { display:none; }
+  .display #expand-tasks {
+    display:flex; align-items:center; gap:6px; position:relative;
+    font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit;
+    border:0; box-shadow:none; padding:0; min-height:0; background:none;
+  }
+  #expand-tasks::after { content:""; position:absolute; inset:-4px 0; }
+  #expand-tasks svg { width:14px; height:14px; color:var(--warm); }
+  .display #expand-tasks[aria-pressed=true] { color:var(--warm); }
+  #expand-tasks[aria-pressed=true] path:first-child,
+  #expand-tasks[aria-pressed=false] path:last-child { display:none; }
+}
 .task-heading .pager button{min-height:20px;min-width:25px}
 .work .task-views{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:stretch}
 .work .task-views .task-tab{display:grid;grid-template-rows:1fr 19px;gap:4px;align-items:center;min-width:0;min-height:47px;padding:5px 8px 6px;border:1px solid #3a5369;border-radius:5px 9px 3px 3px;color:#c3d5e3;background:linear-gradient(140deg,#203547,#132030);overflow:hidden;text-align:left}

@@ -195,7 +195,9 @@
       <div class="layout">
         <section class="board work" aria-label="Tarefas">
           <div class="board-head task-header">
-            <div class="task-heading"><h2>Minhas tarefas</h2><button type="button" id="clear-project" class="filter-context" hidden title="Limpar filtro de projeto"><span id="filter-label"></span><span aria-hidden="true">×</span></button><div class="pager" hidden id="work-pages" aria-label="Páginas de tarefas"></div></div>
+            <div class="task-heading"><h2><span>Minhas tarefas</span><button type="button" id="expand-tasks" aria-controls="work-space project-activity" aria-pressed="false" aria-label="Ampliar lista de tarefas">
+              Minhas tarefas<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2H7 M9 14H14V9 M2 2L7 7 M14 14L9 9"/><path d="M2 7H7V2 M14 9H9V14 M2 2L7 7 M14 14L9 9"/></svg>
+            </button></h2><button type="button" id="clear-project" class="filter-context" hidden title="Limpar filtro de projeto"><span id="filter-label"></span><span aria-hidden="true">×</span></button><div class="pager" hidden id="work-pages" aria-label="Páginas de tarefas"></div></div>
             <div class="views task-views" role="group" aria-label="Lista de tarefas">
               <button data-view="running" aria-controls="running" aria-pressed="true" class="task-tab">
                 <span class="task-tab-label"><span>Em execução <small class="lane-note">vaga por projeto</small></span><b id="runningCount">—</b></span>
