@@ -90,6 +90,44 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const shelf = page.locator('.shelf-log');
     assert.equal(await shelf.count(),Math.min(5,receipts.length));
     assert.equal(await shelf.last().getAttribute('href'),await page.locator('#trend a').last().getAttribute('href'));
+    const extra = {...receipts[0],id:'old',finished:Math.min(...receipts.map(j=>j.finished))-86400,
+      meta:{...receipts[0].meta,label:'<b>Integração</b> ' + 'arquivos'.repeat(20)}};
+    shown = {...shown,jobs:[extra,...receipts]};
+    await observe();
+    assert.equal(await shelf.count(),5);
+    assert.equal(await shelf.first().locator('.delivery span').textContent(),extra.meta.label+' · '+extra.meta.project);
+    const checkDelivery = async link => {
+      assert.equal(await page.locator('.delivery:visible').count(),1);
+      const receipt = link.locator('.delivery');
+      assert.ok(await receipt.isVisible());
+      const title = await link.getAttribute('aria-label');
+      for (const field of await receipt.locator('time,strong,span').allTextContents())
+        for (const word of field.split(' · ')) assert.ok(title.includes(word));
+      assert.ok(await receipt.evaluate(el=>{
+        const bay = el.closest('.idle-dock').getBoundingClientRect();
+        const row = el.closest('.dock-shelf').getBoundingClientRect();
+        const bounds = el.getBoundingClientRect();
+        return bounds.top>=row.bottom && bounds.bottom<=bay.bottom && bounds.right<=bay.right &&
+          row.top>=bay.top && row.right<=bay.right;
+      }));
+    };
+    for (const width of [320,800,1280]) {
+      await page.setViewportSize({width,height:width===320 ? 812 : width*5/8});
+      await page.mouse.move(0,0);
+      await checkDelivery(shelf.last());
+      await shelf.first().hover();
+      await checkDelivery(shelf.first());
+      await shelf.nth(1).focus();
+      await checkDelivery(shelf.nth(1));
+      await page.mouse.move(0,0);
+      await shelf.nth(1).press('Enter');
+      await page.locator('#dialog-log').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('.shelf-log:focus').waitFor();
+      await checkDelivery(shelf.nth(1));
+      await page.locator('[data-view=running]').focus();
+      await checkDelivery(shelf.last());
+    }
     await shelf.last().tap();
     await page.locator('#dialog-log').waitFor();
     await page.keyboard.press('Escape');
