@@ -1,8 +1,9 @@
-function connectPad(backAction) {
+function connectPad(backAction, stepTask) {
   function move(key) {
     const vertical = key === "ArrowUp" || key === "ArrowDown";
     const sign = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
     const active = document.activeElement;
+    if (!vertical && active.matches(".job-title") && stepTask?.(sign)) return;
     if (!vertical && active.matches(".weekly-table")) {
       active.dispatchEvent(new KeyboardEvent("keydown",{key}));
       return;

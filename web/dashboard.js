@@ -1398,8 +1398,22 @@ function projectTile(name, demand, fact, ribbon) {
     </span><span class="tile-signal">${signal}</span>${meter}</button>`;
 }
 
-// An explicit page change always wins. Only live reads and layout changes
-// carry a focused task link across page boundaries. Never move a cancel action.
+// Follow the complete filtered order, including jobs beyond the visible packs.
+let beltJobs = [];
+function stepTask(direction) {
+  const task = focusedTask();
+  if (!task) return false;
+  const index = beltJobs.findIndex(job => job.id === task.id);
+  const next = beltJobs[index + direction];
+  if (index < 0 || !next) return false;
+  const row = [...byId(workView).children].find(item => item.dataset.job === next.id);
+  if (row) row.querySelector(".job-title").focus({preventScroll:panelsFit.matches});
+  else if (!render({id:next.id})) return false;
+  document.activeElement.setAttribute("data-pad-focus","");
+  return true;
+}
+
+// A manual page change ends tracking. Never move a cancel action.
 function focusedTask() {
   const link = document.activeElement;
   const row = link.closest("#work-space .task-row");
@@ -1559,7 +1573,8 @@ function render(follow, liveUpdate = false) {
       default: return true;
     }
   });
-  const activeRows = workPage(workView === "running" ? current : waiting, capacity, workView);
+  beltJobs = workView === "running" ? current : waiting;
+  const activeRows = workPage(beltJobs, capacity, workView);
   const onPage = new Set(activeRows.map(job => job.id));
   for (const pack of document.querySelectorAll(".task-rail [data-package]"))
     pack.classList.toggle("on-page", onPage.has(pack.dataset.package));
