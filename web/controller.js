@@ -432,5 +432,5 @@
       if (open.getAttribute("aria-busy") !== "true") open.close();
     } else askLeave();
   };
-  connectPad(backAction);
+  connectPad(backAction, stepTask);
 })();

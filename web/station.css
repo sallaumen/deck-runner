@@ -708,6 +708,9 @@ dialog button,
 .trend {
   background: #101c2866;
 }
+#pad-help .pad-tasks,
+body:has(.job-title:focus) #pad-help .pad-pages { display:none; }
+body:has(.job-title:focus) #pad-help .pad-tasks { display:inline; }
 #pad-help kbd {
   display: inline-grid;
   place-items: center;
@@ -724,7 +727,7 @@ dialog button,
   color:#f7e6c5;
   border-color:#8b7956;
 }
-#pad-help kbd:last-child {
+#pad-help > kbd:last-child {
   color: #ffc59e;
   border-color: #806455;
 }
