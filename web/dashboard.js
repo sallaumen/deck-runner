@@ -578,14 +578,18 @@ function updateHeadline(active, queued) {
   const context = byId("run-context");
   byId("summary").querySelector(".runner-emblem").hidden = !busy;
   if (busy) {
-    summary.replaceChildren();
-    for (const name of names.slice(0, 2)) {
-      const label = document.createElement("span");
-      label.textContent = name;
-      label.style.boxShadow = "inset 0 -2px " + (projectColor(name) || "var(--mint)");
-      if (summary.firstChild) summary.append(" / ");
-      summary.append(label);
+    // Resize and telemetry updates can redraw the same pair several times.
+    // Keep both labels attached while their widths and local colors settle.
+    const pair = names.slice(0, 2);
+    if (summary.childElementCount !== pair.length) {
+      summary.replaceChildren(document.createElement("span"));
+      if (pair.length === 2) summary.append(" / ", document.createElement("span"));
     }
+    pair.forEach((name, i) => {
+      const label = summary.children[i];
+      if (label.textContent !== name) label.textContent = name;
+      label.style.boxShadow = "inset 0 -2px " + (projectColor(name) || "var(--mint)");
+    });
     summary.title = names.join(", ");
     extra.hidden = names.length <= 2;
     if (!extra.hidden) {

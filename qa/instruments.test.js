@@ -47,6 +47,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
     assert.equal(await page.locator('.shelf-log').count(),0);
     // Inspect the transition timeline directly, without depending on polling speed.
+    // Let the initial telemetry and resize renders finish before injecting
+    // successive values into the same CPU instrument.
+    await page.waitForFunction(() => hardware && !hardwarePending && !acceleratorPending);
+    await page.evaluate(() => document.fonts.ready);
     const cpu = page.locator('#cpu-instrument .meter-fill');
     const reading = value => cpu.evaluate((fill, value) => {
       const scale = () => new DOMMatrix(getComputedStyle(fill).transform).a;
@@ -297,9 +301,14 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await observe();
     for(const width of [800,1280]) {
       await page.setViewportSize({width,height:width*5/8});
-      const heading=page.locator('#summary-name span');
-      assert.deepEqual(await heading.allTextContents(),longNames.slice(0,2));
-      assert.ok(await heading.evaluateAll(items=>items.every(e=>e.clientWidth>=70)));
+      const labels = await page.evaluate(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const items = [...document.querySelectorAll('#summary-name span')];
+        render();
+        return items.map(el => ({name:el.textContent, width:el.clientWidth, attached:el.isConnected}));
+      });
+      assert.deepEqual(labels.map(item => item.name), longNames.slice(0, 2));
+      assert.ok(labels.every(item => item.attached && item.width >= 70), JSON.stringify(labels));
       assert.equal(await page.locator('#summary-more').innerText(),'+1');
     }
     const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
