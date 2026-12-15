@@ -578,14 +578,18 @@ function updateHeadline(active, queued) {
   const context = byId("run-context");
   byId("summary").querySelector(".runner-emblem").hidden = !busy;
   if (busy) {
-    summary.replaceChildren();
-    for (const name of names.slice(0, 2)) {
-      const label = document.createElement("span");
-      label.textContent = name;
-      label.style.boxShadow = "inset 0 -2px " + (projectColor(name) || "var(--mint)");
-      if (summary.firstChild) summary.append(" / ");
-      summary.append(label);
+    // Resize and telemetry updates can redraw the same pair several times.
+    // Keep both labels attached while their widths and local colors settle.
+    const pair = names.slice(0, 2);
+    if (summary.childElementCount !== pair.length) {
+      summary.replaceChildren(document.createElement("span"));
+      if (pair.length === 2) summary.append(" / ", document.createElement("span"));
     }
+    pair.forEach((name, i) => {
+      const label = summary.children[i];
+      if (label.textContent !== name) label.textContent = name;
+      label.style.boxShadow = "inset 0 -2px " + (projectColor(name) || "var(--mint)");
+    });
     summary.title = names.join(", ");
     extra.hidden = names.length <= 2;
     if (!extra.hidden) {
@@ -1263,6 +1267,50 @@ function taskRow(job, fact, single) {
   </div>`;
 }
 
+function projectRecord(ribbon) {
+  const results = ribbon.map(job => labels[job.state] || job.state);
+  const marks = ribbon.map((job, i) =>
+    `<i class="${esc(job.state)}" title="${esc(results[i] + " · " + resultTime(job.finished))}"></i>`
+  ).join("");
+  return `<span class="tile-record" role="img" aria-label="Resultados, do mais antigo ao mais recente: ${esc(results.join(", "))}">${marks}</span>`;
+}
+
+function projectTile(name, demand, fact, ribbon) {
+  const {running, queued} = demand;
+  const stale = offline || !data.alive;
+  const last = ribbon.at(-1);
+  const busy = running || queued;
+  const blocker = fact && !["waiting","reason"].includes(fact.code) ? fact : null;
+  const outcome = stale ? "unknown" : busy ? "active" : last?.state || "none";
+  const key = [running, queued, outcome, last?.id || ""].join(":");
+  const state = queued ? "waiting" : running ? "running" : "idle";
+  let status = "Sem sinal", signal = "", meter = "";
+  const detail = [name];
+  if (stale) {
+    detail.push(status);
+  } else if (busy) {
+    const limit = data.project_slots;
+    const caption = blocker?.short || (running ? "Em execução" : "Na fila");
+    status = running + "/" + limit + " · " + caption;
+    detail.push(running + " em execução de " + limit + " vagas", queued + " na fila");
+    if (fact) detail.push(fact.detail);
+    meter = `<span class="tile-meter" data-used="${running}" data-limit="${limit}" aria-hidden="true"><span class="meter-fill"></span></span>`;
+  } else {
+    status = last ? ({passed:"Último passou", failed:"Último falhou"}[last.state] || labels[last.state] || "Concluído") : "Sem histórico";
+    if (last) signal = projectRecord(ribbon);
+  }
+  const backlog = !stale && queued ? `<span class="tile-queue">▣ ${queued}</span>` : "";
+  if (last) detail.push((labels[last.state] || last.state) + " · " + resultTime(last.finished));
+  return `<button type="button" class="project project-select project-tile"
+    data-project-select="${esc(name)}" data-activity-key="${esc(key)}" data-demand="${state}"
+    aria-pressed="${byId('filter').value === name}" title="${esc(detail.join(" · "))}"
+    ${!stale && busy ? 'aria-label="' + esc(detail.join(" · ")) + '"' : ""}>
+    ${projectEmblem(name)}
+    <span class="tile-copy"><span class="tile-label"><strong>${esc(name)}</strong>${backlog}</span>
+      <span class="tile-state" data-outcome="${esc(outcome)}" data-cause="${esc(blocker?.code || "")}">${esc(status)}</span>
+    </span><span class="tile-signal">${signal}</span>${meter}</button>`;
+}
+
 // An explicit page change always wins. Only live reads and layout changes
 // carry a focused task link across page boundaries. Never move a cancel action.
 function focusedTask() {
@@ -1277,7 +1325,7 @@ function markFocusedPack(id) {
 byId("work-space").addEventListener("focusin", () => markFocusedPack(focusedTask()?.id));
 byId("work-space").addEventListener("focusout", () => markFocusedPack());
 
-function render(follow) {
+function render(follow, liveUpdate = false) {
   loadAppearance();
   const active = data.jobs
     .filter((j) => j.state === "running")
@@ -1471,35 +1519,29 @@ function render(follow) {
       const ribbon=ribbons.get(name);
       if (ribbon.length<5) ribbon.unshift(job);
     }
-    const previousTiles=new Map([...byId('projects').querySelectorAll('.project-tile')].map(t=>[t.dataset.projectSelect,t.dataset.activityKey]));
-    writeRows(
-      "projects",
-      sideRows
-        .map((n) => {
-          const { running: count, queued: pending } = demand.get(n);
-          const ribbon=ribbons.get(n)||[], last=ribbon.at(-1),stale=offline||!data.alive;
-          const firstWaiting=queued.find(j=>j.meta.project===n),fact=firstWaiting?qFacts.get(firstWaiting.id):null;
-          const blocker=fact&&!["waiting","reason"].includes(fact.code)?fact:null;
-          const outcome=stale?'unknown':count||pending?'active':last?.state||'none';
-          const state=stale?'Sem sinal':count?count+(count===1?' ativo':' ativos')+(blocker?' · '+blocker.short:''):pending?(blocker?blocker.short:'Aguardando'):last?(last.state==='passed'?'Último passou':last.state==='failed'?'Último falhou':labels[last.state]||'Concluído'):'Sem histórico';
-          const detail=n+' · '+count+' executando · '+pending+' na fila'+(fact?' · '+fact.detail:'')+(last?' · '+(labels[last.state]||last.state)+' · '+resultTime(last.finished):'');
-          const signal=count||pending ? '<span class="tile-queue '+(pending?'has-queue':'')+'">'+(pending?'▣ '+pending:'')+'</span><span class="tile-meter" aria-label="'+count+' de '+data.project_slots+' vagas">'+bars(Math.min(count,data.project_slots),Math.min(data.project_slots,12))+'</span>' :
-            stale||!last ? '' :
-            '<span class="tile-record" role="img" aria-label="Resultados, do mais antigo ao mais recente: '+
-            esc(ribbon.map(j=>labels[j.state]||j.state).join(', '))+'">'+
-            ribbon.map(j=>'<i class="'+esc(j.state)+'" title="'+esc((labels[j.state]||j.state)+' · '+resultTime(j.finished))+'"></i>').join('')+'</span>';
-          return (
-            '<button type="button" class="project project-select project-tile" data-project-select="'+esc(n)+'" data-activity-key="'+esc([count,pending,outcome,last?.id||''].join(':'))+'" data-demand="'+(pending?'waiting':count?'running':'idle')+'" aria-pressed="'+String(filter.value===n)+'" title="'+esc(detail)+'">' +
-            projectEmblem(n) + '<span class="tile-copy"><strong>'+esc(n)+'</strong><span class="tile-state" data-outcome="'+esc(outcome)+'" data-cause="'+esc(blocker?.code||'')+'">'+esc(state)+'</span></span><span class="tile-signal">'+signal+'</span></button>'
-
-          );
-        })
-        .join("") || empty("Nenhum projeto cadastrado."),
-    );
-    for(const tile of byId('projects').querySelectorAll('.project-tile')){
-      tile.style.setProperty('--project-ink',projectColor(tile.dataset.projectSelect)||'#81dfc3');
-      const previous=previousTiles.get(tile.dataset.projectSelect);
-      if(dispatchScene&&previous!==undefined&&previous!==tile.dataset.activityKey)tile.classList.add('project-transition');
+    const firstWait = new Map();
+    for (const job of queued) {
+      if (!firstWait.has(job.meta.project)) firstWait.set(job.meta.project, qFacts.get(job.id));
+    }
+    const tiles = () => byId("projects").querySelectorAll(".project-tile");
+    const previous = new Map([...tiles()].map(tile => [tile.dataset.projectSelect, tile]));
+    writeRows("projects", sideRows.map(name =>
+      projectTile(name, demand.get(name), firstWait.get(name), ribbons.get(name) || [])
+    ).join("") || empty("Nenhum projeto cadastrado."));
+    for (const tile of tiles()) {
+      const name = tile.dataset.projectSelect;
+      const old = previous.get(name);
+      if (dispatchScene && old && old.dataset.activityKey !== tile.dataset.activityKey)
+        tile.classList.add("project-transition");
+      tile.style.setProperty("--project-ink", projectColor(name) || "#81dfc3");
+      const meter = tile.querySelector(".tile-meter");
+      if (!meter || old === tile) continue;
+      const { used, limit } = meter.dataset;
+      meter.style.setProperty("--level", used / limit);
+      meter.style.setProperty("--slots", limit);
+      const prior = old?.querySelector(".tile-meter");
+      if (liveUpdate && prior && prior.dataset.limit === limit)
+        meter.style.setProperty("--previous", prior.dataset.used / limit);
     }
   } else {
     writeRows(
@@ -1591,7 +1633,8 @@ async function refresh() {
     data = incoming;
     lastRead = Date.now() / 1000;
     offline = false;
-    render(previous?.alive && incoming.alive && previous.instance === incoming.instance ? focusedTask() : null);
+    const liveUpdate = previous?.alive && incoming.alive && previous.instance === incoming.instance && !document.hidden;
+    render(liveUpdate ? focusedTask() : null, liveUpdate);
     window.dispatchMotion?.play(dispatchScene);dispatchScene=null;
     void refreshHardware();
     void refreshAccelerators();

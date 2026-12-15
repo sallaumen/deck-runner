@@ -1220,19 +1220,36 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
 .station-identity label { min-width:0; }
 .tile-copy{display:grid;gap:3px;min-width:0;overflow:hidden}
 .tile-copy strong{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}
-.tile-state{font:10px/1.1 var(--mono);color:#a3b9ca;white-space:nowrap}
+.tile-state{font:10px/1.1 var(--mono);color:#a3b9ca;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .project-tile[data-demand=running] .tile-state,.project-tile[data-demand=waiting] .tile-state{color:#a5e7ce}
 .tile-record { display:flex; align-items:center; gap:1px; width:100%; justify-content:flex-end; }
 .tile-record i { width:6px; min-width:2px; height:7px; background:#ffca77; }
 .tile-record .passed { background:#91e6be; height:5px; }
 .tile-record .failed { background:#ff907d; height:12px; }
 .tile-record i:last-child { border-bottom:2px solid #fcf1d4; }
-.tile-signal{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:center;justify-items:end;min-width:0}
-.tile-queue{font:700 10px/1 var(--mono);color:#ffc781;visibility:hidden;height:10px}
-.tile-queue.has-queue{visibility:visible}
-.tile-meter{display:flex;gap:2px;width:40px;max-width:100%;justify-content:flex-end}
-.tile-meter i{flex:1;min-width:1px;height:6px;border-radius:1px;background:#34495a}
-.tile-meter i.used{background:var(--project-ink);box-shadow:0 0 4px color-mix(in srgb,var(--project-ink) 40%,transparent)}
+.tile-label { display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0; }
+.tile-signal { display:grid; justify-items:end; min-width:0; }
+.tile-queue { font:700 10px/1 var(--mono); color:#ffc781; white-space:nowrap; }
+.project-tile:has(.tile-meter) { position:relative; }
+.project-tile:has(.tile-meter) .tile-copy {
+  grid-column:2/-1;
+  grid-template-columns:minmax(0,1fr);
+}
+.tile-signal:empty { display:none; }
+.tile-meter {
+  --signal:var(--project-ink);
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  height:4px;
+  background:#414e4c;
+  overflow:hidden;
+  mask:linear-gradient(to right,black calc(100% - 1px),transparent 0) left / calc(100% / var(--slots)) 100%;
+}
+@starting-style {
+  .tile-meter .meter-fill { transform:scaleX(clamp(0, var(--previous, var(--level)), 1)); }
+}
 .project-tile[data-demand=idle]{--project-glow:0;opacity:.9}
 @media(min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5){
   .work .task-header{padding:2px 5px 4px;gap:2px}.task-heading{min-height:16px}.task-heading h2{font-size:9px}.task-heading .pager button{min-height:16px;min-width:20px}
@@ -1243,7 +1260,7 @@ body[data-scene=congested] .yard-track .cargo-crate {box-shadow:2px 2px #081421,
   .archive:has(#projects:not([hidden])) #archive-space{--row-height:39px}
   #projects:not([hidden]){grid-auto-rows:35px;gap:4px;padding:4px}
   .archive #projects .project-tile{height:35px;min-height:35px;grid-template-columns:23px minmax(0,1fr) 24px;gap:3px;padding:3px 3px}
-.tile-copy{gap:2px}.tile-copy strong{font-size:10px}.tile-state{font-size:8px}.tile-signal{gap:4px}.tile-queue{font-size:8px;height:8px}.tile-meter{width:24px;gap:1px}.tile-meter i{height:4px}
+.tile-copy{gap:2px}.tile-copy strong{font-size:10px}.tile-state{font-size:8px}.tile-queue{font-size:9px}.tile-meter{height:3px}
 }
 @media(max-width:719px),(max-aspect-ratio:6/5){#projects:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.attention-copy{display:grid;gap:2px}}
 @media(prefers-reduced-motion:reduce){.attention-strip[data-tone=idle] .attention-lamp{animation:none}}
@@ -1328,7 +1345,6 @@ body.display{background-color:var(--station-chassis);background-image:radial-gra
 .display .tile-state{font:10px/1.15 system-ui,sans-serif;color:#aebfcc}
 .display .tile-state[data-outcome=passed]{color:#9fdbb9}
 .display .tile-state[data-outcome=failed],.display .tile-state[data-outcome=timeout],.display .tile-state[data-outcome=disk_limit],.display .tile-state[data-outcome=output_limit]{color:#f4b2a6}
-.display .tile-meter i.used{box-shadow:none}
 .display .archive .trend{background:#18232d;border-top-color:#3a4c58;padding:5px 8px}
 .project-activity{padding-top:9px;padding-bottom:7px}
 .display .activity-figure figcaption:before{display:none}
@@ -1476,8 +1492,6 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .display[data-art=ready] .archive #projects .project-tile[data-demand=waiting]{border-right:2px solid #ba965e;background:linear-gradient(130deg,#35382f,#253033)}
 .display[data-art=ready] .archive #projects .project-tile:hover,.display[data-art=ready] .archive #projects .project-tile[aria-pressed=true]{background:linear-gradient(130deg,color-mix(in srgb,var(--project-ink) 15%,#263539),#1e2a30)}
 .display[data-art=ready] .tile-copy strong{color:#f0eee5}
-.display[data-art=ready] .tile-meter i{background:#3a494a}
-.display[data-art=ready] .tile-meter i.used{background:var(--project-ink)}
 .display[data-art=ready] .archive .trend{background:#202b2e;border-top-color:#55564e}
 .display[data-art=ready] .attention-strip{background:#25343a;border-top-color:#5f665f}
 .display[data-art=ready] .attention-strip[data-tone=warning]{background:#3a3226;border-top-color:#a18457}
@@ -1546,8 +1560,6 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .display[data-art=ready] .project-art-shell{width:48px;height:48px;border-radius:4px;background:radial-gradient(ellipse at 50% 48%,#30403c 0,#1c292e 62%,#111b21 100%);border-color:#535b53;box-shadow:inset 0 1px 4px #090f12,0 1px 0 #60706855}
 .display[data-art=ready] .project-tile:hover .project-art-shell,.display[data-art=ready] .project-tile[aria-pressed=true] .project-art-shell{border-color:color-mix(in srgb,var(--project-ink) 70%,#4c605f)}
 .display[data-art=ready] .project-tile:active .project-art-shell{transform:translateY(1px)}
-.display[data-art=ready] .tile-meter i{border-radius:1px;background:#414e4c}
-.display[data-art=ready] .tile-meter i.used{box-shadow:0 0 4px color-mix(in srgb,var(--project-ink) 38%,transparent)}
 /* No wallpaper inside the manifest. The idle operator sits on a small
  * machine platform, leaving the background calm and actual tasks on top. */
 /* Motion modes: only a live running rail moves. Queued and blocked rails
@@ -2427,6 +2439,16 @@ body[data-art] :is(button,a,select,input,summary):focus-visible { outline:2px so
 body:not(.display) .activity-key table { font-family:var(--sans); font-variant-numeric:tabular-nums; }
 body:not(.display) #filter { min-height:30px; }
 
+@media (min-width:720px) and (max-height:680px) and (min-aspect-ratio:6/5) {
+  body:not(.display) .archive #projects:not([hidden]) {
+    padding-block:0;
+    grid-auto-rows:min(100%,35px);
+  }
+  body:not(.display) .archive #projects .project-tile {
+    min-height:0;
+    height:100%;
+  }
+}
 @media (max-width:1024px) {
   body:not(.display) .archive #projects .project-tile {
     --badge:26px;
@@ -2508,6 +2530,7 @@ body #filter, body #activity-period, body #fx-mode {
 @media(min-height:561px) {
   body #activity-period, .activity-key thead [data-order], body #flow-toggle { min-height:26px; }
 }
+@media(max-width:359px) { #projects:not([hidden]) { grid-template-columns:1fr; } }
 @media(max-width:719px) {
   body #activity-period, body:not(.display) #filter, body #fx-mode { min-height:38px; }
   .display[data-art=ready] .archive #projects .project-tile {

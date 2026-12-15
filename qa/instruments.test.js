@@ -47,6 +47,10 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#flow-queued").innerText(), "0");
     assert.equal(await page.locator('.shelf-log').count(),0);
     // Inspect the transition timeline directly, without depending on polling speed.
+    // Let the initial telemetry and resize renders finish before injecting
+    // successive values into the same CPU instrument.
+    await page.waitForFunction(() => hardware && !hardwarePending && !acceleratorPending);
+    await page.evaluate(() => document.fonts.ready);
     const cpu = page.locator('#cpu-instrument .meter-fill');
     const reading = value => cpu.evaluate((fill, value) => {
       const scale = () => new DOMMatrix(getComputedStyle(fill).transform).a;
@@ -297,14 +301,47 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     await observe();
     for(const width of [800,1280]) {
       await page.setViewportSize({width,height:width*5/8});
-      const heading=page.locator('#summary-name span');
-      assert.deepEqual(await heading.allTextContents(),longNames.slice(0,2));
-      assert.ok(await heading.evaluateAll(items=>items.every(e=>e.clientWidth>=70)));
+      const labels = await page.evaluate(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const items = [...document.querySelectorAll('#summary-name span')];
+        render();
+        return items.map(el => ({name:el.textContent, width:el.clientWidth, attached:el.isConnected}));
+      });
+      assert.deepEqual(labels.map(item => item.name), longNames.slice(0, 2));
+      assert.ok(labels.every(item => item.attached && item.width >= 70), JSON.stringify(labels));
       assert.equal(await page.locator('#summary-more').innerText(),'+1');
     }
     const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
     const waiting = Array.from({length:76}, (_,i)=>({...job,id:"queued-"+i,state:"queued",started:null,created:now-40-i}));
-    shown = {...shown, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
+    // Twelve active tasks are only three quarters of a sixteen-slot project.
+    const meter = page.locator('.tile-meter .meter-fill').first();
+    const occupied = async (n, limit = 16) => {
+      shown = {...shown, slots:32, project_slots:limit, jobs:[...active.slice(0,n),...waiting]};
+      await observe();
+      return meter.evaluate(fill => {
+        const scale = () => new DOMMatrix(getComputedStyle(fill).transform).a;
+        const motion = fill.getAnimations()[0];
+        if (!motion) return [scale()];
+        motion.pause();
+        const result = [0, .12, 1].map(fraction => {
+          motion.currentTime = fraction * motion.effect.getTiming().duration;
+          return scale();
+        });
+        motion.finish();
+        return result;
+      });
+    };
+    const beforeMeter = shown;
+    assert.deepEqual(await occupied(12), [.75]);
+    assert.match(await page.locator('.tile-state').first().textContent(), /^12\/16/);
+    assert.equal(await page.locator('.tile-queue').first().textContent(), "▣ 76");
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const down = await occupied(4);
+    assert.ok(down[0] === .75 && down[1] < .75 && down[1] > .25 && down[2] === .25);
+    assert.deepEqual(await occupied(4), [.25]);
+    assert.deepEqual(await occupied(4, 32), [.125], "Changed denominator");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    shown = {...beforeMeter, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
     await observe();
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");
