@@ -54,6 +54,7 @@
   const inspect = byId("inspect-activity");
   const dialog = byId("interval-dialog");
   const previous = byId("interval-prev"), next = byId("interval-next");
+  horizontalSwipe(byId("interval-rows"),delta=>(delta<0 ? previous : next).click());
   function traceButton(row) {
     return `<button data-project="${esc(row.name)}" aria-pressed="${row.name === highlight}" aria-label="Destacar ${esc(row.name)} no gráfico" ${!row.count&&!row.runtime?'disabled':''}><svg viewBox="0 0 16 8" width="16" height="8" aria-hidden="true"><path d="M0 4H16" stroke="${color(row)}" stroke-width="2"/>${marker(row, 8, 4)}</svg>${esc(row.name)}</button>`;
   }

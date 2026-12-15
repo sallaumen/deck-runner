@@ -2170,6 +2170,7 @@ body.display[data-art=ready] #work-space .task-row:focus-within {
 }
 #weekly-comparison div:nth-child(2) i { --mint:#94aab6; }
 #weekly-comparison p { margin-top:4px; }
+.weekly-table, #interval-rows { touch-action:pan-y pinch-zoom; }
 #weekly-dialog .weekly-table { overflow:auto; min-height:0; }
 #weekly-dialog table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
 #weekly-dialog th, #weekly-dialog td { padding:6px 4px; text-align:left; border-bottom:1px solid var(--edge); }
