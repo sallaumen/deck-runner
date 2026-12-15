@@ -716,8 +716,13 @@ footer {
   font-size: 14px;
   margin: 6px 0 16px;
 }
+#limit-load:not([hidden]) {
+  display:block; margin-top:10px; color:var(--mint);
+  font-size:15px; font-weight:600;
+}
+#limit-load[data-over=true]:not([hidden]) { color:var(--warm); }
 .limit-info {
-  margin-top: 16px;
+  margin-top: 6px;
 }
 .limit-info b {
   color: var(--text);
