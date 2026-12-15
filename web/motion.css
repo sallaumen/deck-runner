@@ -523,6 +523,7 @@
 #journal { width:min(38rem,calc(100% - 2rem)); border-top:3px solid var(--warm); }
 #journal-title { margin:0; color:var(--warm); }
 .journal-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+#journal-project { height:44px; width:100%; margin-top:10px; min-height:44px; }
 #journal-alerts { white-space:nowrap; min-height:44px; }
 #journal-alerts span { margin-left:5px; color:var(--red); }
 #journal-alerts[aria-pressed=true] { background:var(--red); color:#211710; }
@@ -532,7 +533,7 @@
   padding:0;
   margin:14px 0;
   list-style:none;
-  max-height:min(50dvh,28rem);
+  max-height:min(50dvh,28rem, max(110px,100dvh - 240px));
   overflow:auto;
   overscroll-behavior:contain;
 }
