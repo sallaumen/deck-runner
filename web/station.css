@@ -2183,6 +2183,12 @@ body.display[data-art=ready] #work-space .task-row:focus-within {
   font-variant-numeric:tabular-nums;
   background:linear-gradient(to top,#396656 var(--height),#253439 var(--height));
 }
+.daily-counts .best-run { position:relative; }
+.daily-counts .best-run::after {
+  content:""; position:absolute; inset:auto -1px 3px; height:2px;
+  background:var(--mint); pointer-events:none;
+}
+.daily-counts .best-run[aria-current]::after { background:#315543; }
 .daily-counts .today { outline:1px solid var(--warm); outline-offset:-1px; }
 @media(max-width:560px) {
   #weekly-dialog { padding:10px; }
