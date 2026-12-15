@@ -19,6 +19,8 @@ Os valores de cor e tipografia estão em `web/dashboard.css`. Valide mudanças e
 
 Na tela do Deck, o espaço medido da lista e a altura das linhas determinam a paginação. Em 1280 × 800, cabem quatro tarefas por página com projeto, agente, tempo, memória e uma coluna para saída e comando. Em 800 × 500, cabem duas, com a saída acessível pelo log. Uma tarefa sozinha pode mostrar o pacote ampliado. Quando há várias, cada linha usa o mesmo símbolo do projeto que aparece na esteira. Os emblemas na lista de projetos medem 36 e 24 px, respectivamente. Os controles reservam espaço para as ações individuais.
 
+Na tela do Deck em paisagem, toque em **Minhas tarefas** para recolher o gráfico e ampliar as duas listas. Cabem seis tarefas em 1280 × 800 e quatro em 800 × 500. O mesmo botão restaura o gráfico. A preferência fica neste navegador para cada executor. No telefone o gráfico continua disponível abaixo da lista.
+
 O seletor de período e a paginação da legenda compartilham a mesma linha. A leitura desatualizada substitui os horários do eixo enquanto o aviso estiver visível, preservando o tamanho da lista.
 
 ## Instrumentos e fluxo
