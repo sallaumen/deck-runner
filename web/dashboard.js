@@ -1337,7 +1337,7 @@ function deliveryLink(job) {
 function receivingBay(recent) {
   const deliveries = display ? recent.filter(j=>Number.isFinite(j.finished)).slice(-5) : [];
   const content = deliveries.length
-    ? `<b>Últimas entregas</b><div class="dock-shelf">${deliveries.map(deliveryLink).join("")}</div>`
+    ? `<b>Últimas entregas</b><div class="dock-shelf" data-size="${deliveries.length}">${deliveries.map(deliveryLink).join("")}</div>`
     : "<b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small>";
   return `<div class="idle-dock"><div class="idle-copy">${content}</div></div>`;
 }
