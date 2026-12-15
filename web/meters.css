@@ -12,10 +12,10 @@
 [data-missing] .meter-fill { display:none; }
 
 @media (prefers-reduced-motion:no-preference) {
-  :root[data-effects=arcade] body:not(:has(dialog[open])) .meter-fill {
+  :root[data-effects=arcade] body:not(:has(dialog[open])) :is(.meter-fill,.history .bar) {
     transition:transform 460ms cubic-bezier(.22,.86,.32,1.22);
   }
-  :root[data-effects=quiet] body:not(:has(dialog[open])) .meter-fill {
+  :root[data-effects=quiet] body:not(:has(dialog[open])) :is(.meter-fill,.history .bar) {
     transition:transform 180ms ease-out;
   }
 }
