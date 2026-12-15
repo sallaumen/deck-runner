@@ -346,7 +346,15 @@ function renderPet(title,detail,tone,solo){
   const event = available && petEvent && Date.now() < petEvent.until ? petEvent : null;
   if (event && urgent) tone = event.state === 'interrupted' ? 'warning' : 'critical';
   const log=event||solo;
-  const speechTitle=event?.title||(solo?'Estou de olho!':'')||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
+  const guidance = {
+    "Todas as vagas ocupadas":"Estou sem vagas",
+    "Fila pausada":"Fila em pausa",
+    "Fila sem execução":"Aguardando admissão",
+    "Armazenamento insuficiente":"Preciso de espaço",
+    "Conexão interrompida":"Sem sinal",
+    "Admissão aguardando":"Aguardando admissão"
+  };
+  const speechTitle=event?.title||(solo?'Estou de olho!':'')||guidance[title]||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||(solo?solo.meta.project+' · '+solo.meta.label:detail||title);
   const signature=speechTitle+'|'+speechDetail.replace(/\d+(?:[.,]\d+)?%/g,'%')+'|'+tone;
   pet.dataset.expression=offline||!data?.alive?'offline':event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
@@ -354,10 +362,14 @@ function renderPet(title,detail,tone,solo){
   byId('pet-title').textContent=speechTitle;byId('pet-detail').textContent=speechDetail;byId('pet-detail').title=speechDetail;
   const action=byId('pet-action');
   if (log) action.dataset.logId=log.id; else delete action.dataset.logId;
-  action.title=log?'Abrir log · '+speechDetail:speechDetail;
-  action.setAttribute('aria-label',(log?'Abrir log: ':'Operador: ')+speechTitle+' · '+speechDetail);
+  const target = log ? 'Log' : attentionAction.hidden ? '' : attentionAction.textContent;
+  const speech = pet.querySelector('.pet-speech');
+  if (target) speech.dataset.target = target + ' ›';
+  else delete speech.dataset.target;
+  const verb = log ? 'Abrir log' : target || 'Em execução';
+  action.title = verb + ' · ' + speechDetail;
+  action.setAttribute('aria-label',(log?'Abrir log: ':verb+' · ')+speechTitle+' · '+speechDetail);
   if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const speech=pet.querySelector('.pet-speech');
     speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
     speech.animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{id:'pet-speech',duration:330,easing:'ease-out'});
     const pose=pet.dataset.expression,head=pet.querySelector('.pet-portrait');
@@ -409,7 +421,9 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
   else{title='Executor de testes livre';detail=free+' vagas nominais para novos testes';tone='idle';action='projects';label='Ver projetos';}
   const strip=byId('station-attention');strip.dataset.tone=tone;
   byId('attention-title').textContent=title;const copy=byId('attention-detail');copy.textContent=detail;copy.title=reason||detail;
-  if (action === "queue" && workView === "waiting") {
+  const filter = byId("filter").value;
+  const outside = filter && !queued.some(job => job.meta.project === filter);
+  if (action === "queue" && (workView === "waiting" || outside)) {
     action = "reasons";
     label = "Motivos";
   }
