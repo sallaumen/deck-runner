@@ -1923,6 +1923,15 @@ setInterval(() => {
 let weeklyRead = 0, weeklyPending = false;
 const weeklyOpen = byId('weekly-open'), weeklyDialog = byId('weekly-dialog');
 const weekList = weeklyDialog.querySelector('.weekly-table');
+const activeDays = byId("day-active");
+function adjacentDay(index, delta) {
+  const days = byId("weekly-days").children;
+  const skip = Math.abs(delta) === 1 && activeDays.getAttribute("aria-pressed") === "true";
+  for (let i=index+delta; days[i]; i+=delta) {
+    if (!skip || Number(days[i].dataset.level)>0) return i;
+  }
+  return null;
+}
 function readDay(index, reveal) {
   const cell = byId('weekly-days').children[index];
   if (!cell) return;
@@ -1937,8 +1946,8 @@ function readDay(index, reveal) {
     (delta>0?'+':'')+delta+' vs. semana anterior' : '';
   byId('weekly-date').textContent = cell.title + ' · UTC';
   byId('day-change').textContent = trend;
-  byId('day-before').setAttribute('aria-disabled',String(index===0));
-  byId('day-after').setAttribute('aria-disabled',String(index===83));
+  byId('day-before').setAttribute('aria-disabled',String(adjacentDay(index,-1) === null));
+  byId('day-after').setAttribute('aria-disabled',String(adjacentDay(index,1) === null));
   if (reveal) day.scrollIntoView({block:'center'});
 }
 weeklyOpen.parentElement.addEventListener('click', event => {
@@ -1949,8 +1958,14 @@ weeklyOpen.parentElement.addEventListener('click', event => {
 });
 function stepDay(delta) {
   const selected=weekList.querySelector('[aria-current]');
-  if (selected) readDay(Number(selected.dataset.day)+delta,true);
+  if (!selected) return;
+  const next = adjacentDay(Number(selected.dataset.day),delta);
+  if (next !== null) readDay(next,true);
 }
+activeDays.onclick = () => {
+  activeDays.setAttribute("aria-pressed", String(activeDays.getAttribute("aria-pressed") !== "true"));
+  readDay(Number(weekList.querySelector("[aria-current]").dataset.day),false);
+};
 byId('day-today').onclick=()=>readDay(83,true);
 byId('day-before').onclick=()=>stepDay(-1);
 byId('day-after').onclick=()=>stepDay(1);
