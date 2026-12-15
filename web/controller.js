@@ -40,8 +40,19 @@
   function find(step) {
     if (!query.value && !scanning()) return query.focus();
     const text = log.textContent;
-    if (!offsets.length) {
-      const pattern=scanning() ? new RegExp(diagnostic, "gimu") : new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
+    const address = /^:(\d+)$/.exec(query.value);
+    const literal = /^::\d+$/.test(query.value) ? query.value.slice(1) : query.value;
+    if (address && !offsets.length) {
+      offsets=[0];
+      for (let i=0;i<text.length-1;i++) if (text[i]==="\n") offsets.push(i+1);
+      current = Number(address[1])-1;
+      if (current<0 || current>=offsets.length) {
+        hit.textContent="Linhas\n1–"+offsets.length;
+        offsets=[];
+        return;
+      }
+    } else if (!offsets.length) {
+      const pattern=scanning() ? new RegExp(diagnostic, "gimu") : new RegExp(literal.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
       // The reader buffers new output for the lifetime of a query.
       for (const match of text.matchAll(pattern)) offsets.push(match.index);
       if (!offsets.length) { hit.textContent = "Sem resultado"; return; }
@@ -51,12 +62,13 @@
     }
     const index = offsets[current];
     const mark = document.createElement("mark");
-    const newline = scanning() ? text.indexOf("\n", index) : -1;
-    const end = scanning() ? (newline < 0 ? text.length : newline) : index + query.value.length;
+    const newline = scanning() || address ? text.indexOf("\n", index) : -1;
+    const end = scanning() || address ? (newline < 0 ? text.length : newline) : index + literal.length;
     mark.textContent = text.slice(index, end);
     const before = text.slice(0, index);
     log.replaceChildren(before, mark, text.slice(index + mark.textContent.length));
     mark.scrollIntoView({block:"center"});
+    if (address) query.value = ":"+(current+1);
     hit.textContent = (current + 1) + "/" + offsets.length + "\nLinha " + before.split("\n").length;
   }
   search.onsubmit = event => {
