@@ -16,6 +16,14 @@ test("project pin survives reload but does not follow a different executor",()=>
   await open();
   assert.equal(await first.getAttribute("data-project-select"),name);
   assert.equal(await p.locator("#filter").inputValue(),"");
+  for (const width of [800,1280]) {
+    await p.setViewportSize({width,height:width*5/8});
+    const offset=await first.evaluate(tile=>{
+      const line=tile.querySelector(".tile-label");
+      return line.querySelector("strong").getBoundingClientRect().left-line.getBoundingClientRect().left;
+    });
+    assert.ok(offset>=9 && offset<=16,"The bookmark must stay beside the name");
+  }
   state.instance="another-executor";
   await p.evaluate(()=>refresh());
   assert.equal(await first.getAttribute("data-project-select"),original);
