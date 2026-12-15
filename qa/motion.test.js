@@ -369,6 +369,29 @@ test(
       assert.equal(travel[0], travel[1]);
       assert.equal(await carriage.locator('.receiving-clamp').count(),1);
       assert.ok(await page.locator('.feed-gear').evaluate(e=>getComputedStyle(e).transform!=='none'));
+      // Sample the actual rendered matrices. The waiting chain must not
+      // shove the next parcel underneath the clamp, even for a fast job.
+      const path = await page.evaluate(() => {
+        const parts = ["#waiting-packs .loaded", ".queue-chain", ".feed-gear"].map(selector =>
+          document.querySelector(selector));
+        const animations = parts.map(el => el.getAnimations().find(a => a.id === "dispatch-index"));
+        const {delay, duration} = animations[0].effect.getTiming();
+        const samples = [0, 150, delay + duration * .5, delay + duration * .72, delay + duration].map(t => {
+          for (const animation of animations) animation.currentTime = t;
+          const [parcel, chain, gear] = parts.map(el => new DOMMatrix(getComputedStyle(el).transform));
+          return {x:parcel.e, chain:chain.e, angle:Math.atan2(gear.b, gear.a)};
+        });
+        return {samples, radius:parts[2].offsetWidth / 2};
+      });
+      const [start, lift, glide, brake, rest] = path.samples;
+      assert.ok(start.x > 0 && lift.x === start.x);
+      assert.ok(glide.x > 0 && glide.x < start.x);
+      assert.ok(brake.x < 0 && brake.x >= -2 && rest.x === 0);
+      for (const point of path.samples) {
+        assert.equal(point.x, point.chain);
+        const rotation = (point.x - start.x) / path.radius;
+        assert.ok(Math.cos(point.angle - rotation) > .99999, JSON.stringify(path));
+      }
       const crossing = await carriage.boundingBox();
       await update([job(100, "passed", 24), tail]);
       assert.equal(await carriage.count(), 1);

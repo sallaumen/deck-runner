@@ -1165,7 +1165,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stop();
   const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
   const order=JSON.stringify(jobs.map(j=>j.id));
-  const animate=!!target.dataset.signature&&target.dataset.order!==order&&target.dataset.scope===scope&&!!dispatchScene&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!stale;
+  const changed = target.dataset.signature && target.dataset.order !== order && target.dataset.scope === scope;
   target.dataset.scope=scope;target.dataset.order=order;target.dataset.moving=String(running&&jobs.length>0&&!stale);target.dataset.signature=signature;target.replaceChildren();
   target.dataset.empty=String(!jobs.length);target.dataset.stale=String(stale);
   for(let i=0;i<displayed;i++){
@@ -1187,34 +1187,8 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   }
   if(jobs.length>limit&&!stale){const more=document.createElement('span');more.className='rail-more';more.textContent='+'+(jobs.length-limit);more.title=(jobs.length-limit)+' tarefas adicionais';target.append(more);}
   const tab=target.closest('button');tab.title=running?'Estações de processamento · '+jobs.length+' tarefas':'Ordem de chegada · FIFO dentro de cada projeto; admissão pode alternar projetos';
-  if (!animate) return;
-  const timing = {id:'dispatch-index',duration:430,easing:'cubic-bezier(.35,0,.25,1)'};
-  for (const cell of target.querySelectorAll('[data-package]')) {
-    const old = previous.get(cell.dataset.package);
-    if (old) {
-      const dx = old.left - cell.getBoundingClientRect().left;
-      if (Math.abs(dx) <= 1) continue;
-      const frames = [{transform:'translateX('+dx+'px)'},{transform:'none'}];
-      cell.animate(frames,timing);
-      // Only the section under the shifted cargo advances. A blocked head stays put.
-      if (!running && dx > 0 && !target.querySelector('.queue-chain')) {
-        const chain = document.createElement('span');
-        chain.className = 'queue-chain';
-        chain.style.left = cell.offsetLeft+'px';
-        target.append(chain);
-        const gear = document.createElement('i');
-        gear.className = 'feed-gear';
-        gear.style.left = cell.offsetLeft+'px';
-        target.append(gear);
-        // At the top of the wheel the tangential speed must match the belt.
-        gear.animate([{transform:'none'},{transform:'rotate('+(-2*dx/gear.offsetWidth)+'rad)'}],timing);
-        const step = chain.animate(frames,timing);
-        step.onfinish = step.oncancel = () => { chain.remove(); gear.remove(); };
-      }
-    } else if (!dispatchScene.transfers.has(cell.dataset.package)) {
-      cell.animate([{opacity:0,transform:'translateX(18px)'},{opacity:1,transform:'none'}],timing);
-    }
-  }
+  if (changed && dispatchScene && !stale)
+    window.dispatchMotion.indexRail(target, previous, running, dispatchScene);
 }
 
 byId('clear-project').addEventListener('click',()=>{const filter=byId('filter');filter.value='';filter.dispatchEvent(new Event('change'));document.querySelector('[data-view="'+workView+'"]').focus();});

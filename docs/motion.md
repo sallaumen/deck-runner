@@ -26,3 +26,5 @@ Ao abrir um log, você pode continuar lendo e usando o controle enquanto outros 
 ## Réguas dos instrumentos
 
 Na estação e nos aceleradores, o número mostra a leitura mais recente imediatamente. Em Arcade, a barra se acomoda com um pequeno retorno em 460 ms. Em Discreto, a transição dura 180 ms, sem retorno. Sem efeitos, com movimento reduzido ou durante a leitura de um diálogo, a mudança é imediata. A primeira amostra e a recuperação de uma leitura ausente aparecem diretamente no valor medido.
+
+Na esteira de espera, a corrente começa a avançar depois que a garra ergue o pacote. O deslocamento das caixas determina a rotação da engrenagem. A frenagem tem um retorno de até dois pixels. A caixa que chega ao trilho de execução se acomoda em 240 ms. Esses movimentos são exclusivos do modo Arcade e respeitam a preferência de movimento reduzido.
