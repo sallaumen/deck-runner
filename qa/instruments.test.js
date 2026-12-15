@@ -304,7 +304,35 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     }
     const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
     const waiting = Array.from({length:76}, (_,i)=>({...job,id:"queued-"+i,state:"queued",started:null,created:now-40-i}));
-    shown = {...shown, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
+    // Twelve active tasks are only three quarters of a sixteen-slot project.
+    const meter = page.locator('.tile-meter .meter-fill').first();
+    const occupied = async (n, limit = 16) => {
+      shown = {...shown, slots:32, project_slots:limit, jobs:[...active.slice(0,n),...waiting]};
+      await observe();
+      return meter.evaluate(fill => {
+        const scale = () => new DOMMatrix(getComputedStyle(fill).transform).a;
+        const motion = fill.getAnimations()[0];
+        if (!motion) return [scale()];
+        motion.pause();
+        const result = [0, .12, 1].map(fraction => {
+          motion.currentTime = fraction * motion.effect.getTiming().duration;
+          return scale();
+        });
+        motion.finish();
+        return result;
+      });
+    };
+    const beforeMeter = shown;
+    assert.deepEqual(await occupied(12), [.75]);
+    assert.match(await page.locator('.tile-state').first().textContent(), /^12\/16/);
+    assert.equal(await page.locator('.tile-queue').first().textContent(), "▣ 76");
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const down = await occupied(4);
+    assert.ok(down[0] === .75 && down[1] < .75 && down[1] > .25 && down[2] === .25);
+    assert.deepEqual(await occupied(4), [.25]);
+    assert.deepEqual(await occupied(4, 32), [.125], "Changed denominator");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    shown = {...beforeMeter, jobs:[...active,...waiting], slots:32, cpu_percent:96, gpu_percent:83, available_memory:512*1024**2, reason:"Limite do Deck atingido (32 em execução, limite de 32)."};
     await observe();
     await page.waitForFunction(() => document.body.dataset.load === "saturated");
     assert.equal(await page.locator("#flow-queued").innerText(), "76");

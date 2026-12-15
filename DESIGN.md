@@ -82,3 +82,5 @@ alterar a seleção. Há atalhos para as extremidades e saltos de dez páginas.
 Se a fila encolher, o destino acompanha a última página disponível.
 
 Ao tocar num pacote, a estação mostra a página da tarefa e destaca a linha e o pacote em âmbar. O título da esteira troca de aba sem selecionar um pacote. Enquanto um link da tarefa tem foco, a página acompanha as mudanças de posição e a passagem da fila para execução. Voltar do log aberto pela linha reencontra a tarefa ativa pelo identificador. Mudar de página manualmente encerra esse acompanhamento.
+
+Em Projetos, a fração mostra as execuções atuais sobre o limite do projeto. A régua inferior reserva uma divisão por vaga, até 32. A contagem ao lado do nome indica a fila. A régua respeita a intensidade dos efeitos e só interpola leituras do mesmo projeto com o mesmo limite. Se o operador reduzir o limite abaixo da ocupação, a fração mantém a contagem real e a régua fica cheia.

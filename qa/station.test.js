@@ -668,6 +668,14 @@ test(
         await page.goto(url.origin + "/" + mode);
         await page.locator("#usage").getByText("32 / 32").waitFor();
         assert.equal(await page.locator("#cpu").innerText(), "—");
+        for (const width of [375, 320]) {
+          await page.setViewportSize({width, height:812});
+          await page.waitForFunction(n => document.querySelectorAll("#projects .project-tile").length === n,
+            width === 375 ? 8 : 4);
+          assert.ok(await page.locator("#projects").evaluate(list =>
+            list.lastElementChild.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 1),
+            "All projects on this page should be visible at " + width);
+        }
         for (const [w, h] of [
           [1280, 800],
           [1152, 720],
