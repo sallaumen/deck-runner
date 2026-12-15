@@ -2327,6 +2327,7 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
 #icon-grid .project-art-shell::after { display:none; }
 #appearance-dialog .dialog-actions { margin-top:12px; flex-wrap:wrap; }
 #pin-project[aria-pressed=true] { border-color:var(--warm); color:var(--warm); }
+#projects [data-pinned=true] .tile-label strong { margin-right:auto; }
 #projects [data-pinned=true] .tile-label::before {
   content:""; flex:none; width:9px; height:12px; background:var(--warm);
   clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);
