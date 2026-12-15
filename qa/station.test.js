@@ -839,7 +839,8 @@ test(
         ["projects", "archive-pages", ".project", 35],
         ["history", "archive-pages", ".history-row", 35],
       ]) {
-        await page.locator('[data-view="' + view + '"]').click();
+        const tab = page.locator('[data-view="' + view + '"]');
+        await (id === "work-pages" ? tab.locator(".task-tab-label") : tab).click();
         const next = page.locator("#" + id + " button").last(),
           seen = new Set();
         for (let p = 0; p < count; p++) {

@@ -311,7 +311,7 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const jump = page.locator('#work-pages .page-counter');
     assert.ok((await jump.boundingBox()).width>=44);
     assert.ok((await jump.boundingBox()).height>=22);
-    await page.locator('[data-view=waiting]').tap();
+    await page.locator('[data-view=waiting] .task-tab-label').tap();
     await page.locator("#attention-action").tap();
     assert.equal(await page.locator("#wait-groups strong").innerText(),"76");
     assert.match(await page.locator("#wait-groups").innerText(),/Limite Deck/);
@@ -435,7 +435,36 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     assert.equal(await page.locator("#waiting-packs .rail-more").innerText(), "+" + (76 - parcels));
     assert.equal(await page.locator("body").getAttribute("data-scene"),"congested");
     assert.equal(await page.locator("#flow-running").innerText(), "32");
-    await page.locator('[data-view="waiting"]').click();
+    // A tap targets the parcel even on the other rail. The same job can
+    // cross both a page boundary and the gantry while its log is open.
+    const focused = () => page.evaluate(() => document.activeElement.closest('[data-job]')?.dataset.job);
+    const queuePacks = page.locator('#waiting-packs [data-package]');
+    const picked = queuePacks.nth(4);
+    const id = await picked.getAttribute('data-package');
+    await picked.tap();
+    assert.equal(await focused(), id);
+    assert.equal(await page.locator('.task-rail .tracked').getAttribute('data-package'),id);
+    const saved = shown;
+    const ordered = [...waiting].reverse();
+    shown = {...shown, jobs:[...active,...ordered.slice(1)]};
+    await observe();
+    assert.equal(await focused(),id);
+    assert.match(await jump.innerText(),/^1\//);
+    await page.keyboard.press("Enter");
+    await page.locator('#station-dialog[open]').waitFor();
+    shown = {...shown, jobs:[...active.slice(1),{...ordered[4],state:"running",started:now},...ordered.slice(5)]};
+    await observe();
+    assert.equal(await page.locator('#station-dialog[open]').count(),1);
+    await page.locator('#dialog-back').tap();
+    await page.locator('#running .job-title:focus').waitFor();
+    assert.equal(await focused(),id);
+    await swipe(90);
+    assert.notEqual(await focused(),id);
+    await observe();
+    assert.notEqual(await focused(),id);
+    shown=saved;
+    await observe();
+    await page.locator('[data-view="waiting"] .task-tab-label').tap();
     await page.locator('#waiting .job-title').first().click();
     await page.locator('#dialog-log').waitFor();
     assert.match(await page.locator('#dialog-log').textContent(),/Chegada #1 .*projeto #1.*Todas as vagas/s);

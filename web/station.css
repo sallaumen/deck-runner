@@ -1747,16 +1747,25 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
   border:1px solid color-mix(in srgb,var(--pack-ink) 64%,#27342e);
   border-radius:1px;
 }
-.task-tab[aria-pressed=true] .task-rail .rail-pack.loaded:is(.on-page,:hover) {
+.task-tab[aria-pressed=true] .task-rail .rail-pack.loaded.on-page {
   background:var(--pack-ink);
   border-color:#fbe6b5;
   box-shadow:inset 0 -2px #16262766;
 }
-.task-tab[aria-pressed=true] .rail-pack.loaded:is(.on-page,:hover) :is(.packet-project,.packet-code,.packet-rank) {
+.task-tab[aria-pressed=true] .rail-pack.loaded.on-page :is(.packet-project,.packet-code,.packet-rank) {
   color:#09171b;
 }
-.task-tab[aria-pressed=true] .rail-pack.loaded:hover { outline:1px solid white; outline-offset:-1px; }
-#work-space .task-row:focus-within { background:#203b3d; }
+@media (hover:hover) {
+  .task-tab .rail-pack.loaded:hover { outline:1px solid white; outline-offset:-1px; }
+}
+.task-tab .task-rail .rail-pack.loaded.tracked {
+  outline:2px solid var(--warm);
+  outline-offset:0;
+}
+body.display[data-art=ready] #work-space .task-row:focus-within {
+  background:#203b3d;
+  box-shadow:inset 4px 0 var(--warm);
+}
 /* The pet's message is an information surface, not a tooltip. Important
  * messages use bigger type and a deliberate warm panel with WCAG-friendly contrast. */
 .display[data-art=ready] .pet-console{width:49%;gap:8px;right:9px}
