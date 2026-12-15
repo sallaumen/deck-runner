@@ -11,8 +11,23 @@
   let reading = null;
 
   const search=byId("log-search"), query=byId("log-query"), hit=byId("log-hit");
+  const issues = byId("log-issues");
+  // Recognize diagnostic lines, never infer a job outcome from log text.
+  const diagnostic = /^[ \t]*(?:ERROR|FAIL(?:ED)?|FATAL|Traceback \(most recent call last\)|AssertionError|\*\* \([^)\n]+Error\))(?=[: \t]|$).*$/imu;
+  const scanning = () => issues.ariaPressed === "true";
   let offsets = [], current = -1;
+  issues.onclick = () => {
+    const enabled = !scanning();
+    query.value = "";
+    resetFind();
+    if (enabled) {
+      issues.ariaPressed = "true";
+      find(1);
+    }
+    updateEndButton();
+  };
   function resetFind(){
+    issues.ariaPressed = "false";
     offsets = [];
     current = -1;
     hit.textContent="";
@@ -23,10 +38,10 @@
     updateEndButton();
   });
   function find(step) {
-    if (!query.value) return query.focus();
+    if (!query.value && !scanning()) return query.focus();
     const text = log.textContent;
     if (!offsets.length) {
-      const pattern=new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
+      const pattern=scanning() ? new RegExp(diagnostic, "gimu") : new RegExp(query.value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu");
       // The reader buffers new output for the lifetime of a query.
       for (const match of text.matchAll(pattern)) offsets.push(match.index);
       if (!offsets.length) { hit.textContent = "Sem resultado"; return; }
@@ -36,7 +51,9 @@
     }
     const index = offsets[current];
     const mark = document.createElement("mark");
-    mark.textContent = text.slice(index, index + query.value.length);
+    const newline = scanning() ? text.indexOf("\n", index) : -1;
+    const end = scanning() ? (newline < 0 ? text.length : newline) : index + query.value.length;
+    mark.textContent = text.slice(index, end);
     const before = text.slice(0, index);
     log.replaceChildren(before, mark, text.slice(index + mark.textContent.length));
     mark.scrollIntoView({block:"center"});
@@ -81,9 +98,10 @@
     return log.scrollHeight - log.scrollTop - log.clientHeight <= 3;
   }
   function followOutput() {
-    if (!reading || reading.output === undefined || query.value || hold.ariaPressed === "true") return;
+    if (!reading || reading.output === undefined || query.value || scanning() || hold.ariaPressed === "true") return;
     if (log.hidden || log.textContent !== reading.output) {
       log.textContent = reading.output;
+      issues.hidden = !diagnostic.test(reading.output);
       log.hidden = false;
       log.scrollTop = log.scrollHeight;
     }
@@ -328,6 +346,7 @@
     heading.setAttribute("data-scroll", "");
     heading.scrollTop = 0;
     byId("suite-summary").hidden = true;
+    issues.hidden=true;
     search.hidden=true;
     query.value="";
     resetFind();

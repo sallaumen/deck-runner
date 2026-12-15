@@ -1442,6 +1442,12 @@ footer {
 #log-size[aria-pressed=true] { background:var(--mint); color:var(--bg); }
 #log-hit { max-width:5em; color:var(--muted); font-size:12px; white-space:pre-line; text-align:right; font-variant-numeric:tabular-nums; }
 #log-hit::first-line { color:var(--text); font-weight:700; }
+#log-issues { color:var(--red); border-color:currentColor; }
+#log-issues[aria-pressed=true] { color:#121d21; background:var(--red); }
+@media(max-width:430px) {
+  #log-search:has(#log-issues:not([hidden])) { gap:3px; }
+  #log-search:has(#log-issues:not([hidden])) button { min-width:36px; }
+}
 #dialog-log mark { background:#ffcc74; color:#14201f; }
 .reader #dialog-message {
   grid-row: 3;
