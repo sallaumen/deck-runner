@@ -2157,7 +2157,17 @@ body.display[data-art=ready] #work-space .task-row:focus-within {
 #weekly-comparison { font:600 14px/1.5 var(--sans); font-variant-numeric:tabular-nums; }
 #weekly-comparison div { display:grid; grid-template-columns:auto 1fr 9em; align-items:center; gap:10px; }
 #weekly-comparison b { text-align:right; }
-#weekly-comparison i { height:9px; background:linear-gradient(to right,var(--mint) var(--share),#293a40 var(--share)); }
+#weekly-comparison i { height:9px; background:#293a40; overflow:hidden; }
+#weekly-comparison i span:not([hidden]) {
+  display:block; height:100%; background:var(--mint);
+  transform-origin:left; transform:scaleX(var(--share));
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-effects=arcade] #weekly-comparison i span {
+    transition:transform 320ms cubic-bezier(.22,.86,.32,1.14);
+  }
+  :root[data-effects=quiet] #weekly-comparison i span { transition:transform 150ms ease-out; }
+}
 #weekly-comparison div:nth-child(2) i { --mint:#94aab6; }
 #weekly-comparison p { margin-top:4px; }
 #weekly-dialog .weekly-table { overflow:auto; min-height:0; }
