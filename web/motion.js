@@ -448,17 +448,36 @@
 
   const journal=byId("journal"), list=byId("fx-recent-list");
   const alerts = byId("journal-alerts");
+  const journalProject = byId("journal-project");
+  function syncProjects() {
+    const selected = journalProject.value;
+    const names = new Set([...list.children].map(row => row.dataset.project));
+    // A busy project can displace the last entry for the selected project.
+    if (selected && journal.open) names.add(selected);
+    journalProject.replaceChildren(new Option("Todos os projetos", ""),
+      ...[...names].sort().map(name => new Option(name, name)));
+    if (names.has(selected)) journalProject.value = selected;
+  }
+  journalProject.onchange = () => {
+    filterJournal();
+    list.scrollTop = 0;
+  };
   function filterJournal() {
     const onlyAlerts = alerts.getAttribute("aria-pressed") === "true";
-    let count = 0;
+    let count = 0, visible = 0;
     for (const row of list.children) {
+      if (journalProject.value && row.dataset.project !== journalProject.value) {
+        row.hidden = true;
+        continue;
+      }
       const alert = ["failed","timeout","interrupted","disk_limit","output_limit"].includes(row.firstChild.dataset.state);
       if (alert) count++;
       row.hidden = onlyAlerts && !alert;
+      if (!row.hidden) visible++;
     }
     alerts.querySelector("span").textContent = count;
     const empty = byId("fx-no-events");
-    empty.hidden = !!(onlyAlerts ? count : list.childElementCount);
+    empty.hidden = visible > 0;
     empty.textContent = onlyAlerts ? "Nenhum alerta nos últimos movimentos." : "Ainda não há tarefas registradas.";
   }
   alerts.onclick = () => {
@@ -475,6 +494,7 @@
         when=document.createElement("time"), status=document.createElement("b"),
         title=document.createElement("span");
       row.dataset.at=stamp(job);
+      row.dataset.project=job.meta.project;
       link.href="/logs/"+encodeURIComponent(job.id);
       link.dataset.state=job.state;
       when.textContent=clock(stamp(job));
@@ -491,7 +511,11 @@
       const next=[...list.children].find(item=>Number(item.dataset.at)<=stamp(job));
       list.insertBefore(row,next||null);
     }
-    while (list.children.length>12) list.lastChild.remove();
+    while (list.children.length>12) {
+      if (list.lastChild.contains(document.activeElement)) journalProject.focus();
+      list.lastChild.remove();
+    }
+    if (journal.open) syncProjects();
     filterJournal();
     if (journal.open && journal.contains(document.activeElement))
       document.activeElement.closest("li")?.scrollIntoView({block:"nearest"});
@@ -507,6 +531,8 @@
       link.pathname==="/logs/"+encodeURIComponent(j.id) && link.dataset.state===j.state)));
   });
   byId("journal-open").onclick=byId("fx-recent").onclick=()=>{
+    journalProject.value = "";
+    syncProjects();
     alerts.setAttribute("aria-pressed","false");
     filterJournal();
     journal.showModal();

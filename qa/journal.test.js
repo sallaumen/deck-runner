@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {station} from "./bench.js";
+
+test("journal narrows alerts by project without changing the board",()=>station(async (p,state,open)=>{
+  await open();
+  await p.locator("#journal-open").tap();
+  await p.locator("#journal[open] #fx-recent-list a").first().waitFor();
+  const projects=p.locator("#journal-project");
+  assert.equal(await projects.count(),1);
+  const failed=state.jobs.find(j=>j.state==="failed");
+  const rows=p.locator("#fx-recent-list li:visible");
+  await projects.selectOption(failed.meta.project);
+  await p.locator("#journal-alerts").tap();
+  assert.equal(await rows.count(),1);
+  assert.equal(await rows.locator("a").getAttribute("href"),"/logs/"+failed.id);
+  await rows.locator("a").tap();
+  await p.locator("#dialog-back").tap();
+  assert.equal(await projects.inputValue(),failed.meta.project);
+  await projects.selectOption(state.jobs.find(j=>j.meta.project!==failed.meta.project).meta.project);
+  assert.equal(await rows.count(),0);
+  assert.equal(await p.locator("#journal-alerts span").textContent(),"0");
+  assert.ok(await p.locator("#fx-no-events").isVisible());
+  await p.locator("#journal-back").tap();
+  await p.setViewportSize({width:375,height:812});
+  assert.equal(await p.locator("#filter").inputValue(),"");
+  await p.locator("#journal-open").tap();
+  await p.locator("#journal[open] #fx-recent-list a").first().waitFor();
+  assert.equal(await rows.count(),state.jobs.length);
+}));
