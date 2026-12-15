@@ -313,6 +313,44 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     }
     const active = Array.from({length:32}, (_,i)=>({...job,id:"active-"+i,started:now-70-i,created:now-100-i}));
     const waiting = Array.from({length:76}, (_,i)=>({...job,id:"queued-"+i,state:"queued",started:null,created:now-40-i}));
+    // Four similar jobs in non-sequential lanes. A departure changes the
+    // page, but must never renumber the workers or their log headers.
+    {
+      const snapshot = shown;
+      const jobs = [3,0,5,1].map((lane,i)=>({
+        ...active[i],started:now-50+i,meta:{...active[i].meta,lane}
+      }));
+      const tags = page.locator('#running-packs .numbered');
+      const badges = page.locator('#running .task-lane');
+      await page.route('**/logs/*',route=>route.fulfill({body:'ok'}));
+      for (const width of [800,1280]) {
+        await page.setViewportSize({width,height:width*5/8});
+        shown = {...snapshot,jobs,slots:8,project_slots:6};
+        await observe();
+        await page.locator('[data-view=running] .task-tab-label').tap();
+        assert.deepEqual(await tags.allTextContents(),['04','01','06','02']);
+        assert.deepEqual(await badges.allTextContents(),width===800 ? ['04','01'] : ['04','01','06','02']);
+        assert.equal(await tags.locator('svg').count(),width===800 ? 0 : 4);
+        assert.ok(await tags.evaluateAll(nodes=>nodes.every(el=>{
+          const pack = el.parentElement.getBoundingClientRect(), box = el.getBoundingClientRect();
+          return box.bottom<=pack.bottom && box.left>=pack.left && el.scrollWidth<=el.clientWidth;
+        })));
+        await page.locator('#running .job-title').first().tap();
+        assert.match(await page.locator('#dialog-context').innerText(),/Vaga 04/);
+        await page.locator('#dialog-back').tap();
+        shown = {...shown,jobs:jobs.slice(1)};
+        await observe();
+        assert.deepEqual(await tags.allTextContents(),['01','06','02']);
+        assert.equal(await badges.first().textContent(),'01');
+        shown = {...shown,alive:false};
+        await observe();
+        assert.equal(await tags.count(),0);
+        assert.equal(await badges.count(),0);
+      }
+      await page.unroute('**/logs/*');
+      shown = snapshot;
+      await observe();
+    }
     // Twelve active tasks are only three quarters of a sixteen-slot project.
     const meter = page.locator('.tile-meter .meter-fill').first();
     const occupied = async (n, limit = 16) => {

@@ -882,6 +882,14 @@ function packetKind(job){
   if(/^(docs|doc|typedoc|sphinx-build)$/.test(task))return {id:'docs',code:'DOC',label:'Documentação'};
   return {id:'generic',code:'TASK',label:'Tarefa'};
 }
+// The executor assigns zero-based lanes per project. A list index changes
+// with filtering and completion, and is never a substitute for a missing lane.
+function projectLane(job) {
+  const lane = job?.meta?.lane;
+  return job?.state === "running" && Number.isInteger(lane) && lane >= 0 && lane < 32
+    ? String(lane + 1).padStart(2, "0") : "";
+}
+
 function diskMargin({disk_free, disk_admit}) {
   if (!Number.isFinite(disk_free) || disk_free < 0 || !Number.isFinite(disk_admit) || disk_admit < 0) return null;
   return disk_free - disk_admit;
@@ -1159,7 +1167,16 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const reserve = jobs.length > full ? (jobs.length > 99 ? 32 : 23) : 10;
   const limit = Math.max(3, Math.min(8, Math.floor((width - reserve) / unit)));
   const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
-  const scope=byId('filter').value,signature=JSON.stringify([scope,stale,slots,limit,compact,jobs.slice(0,limit).map(j=>[j.id,j.meta.project,projectColor(j.meta.project),projectIcon(j.meta.project),packetKind(j).id,facts.get(j.id)?.detail,facts.get(j.id)?.rank,facts.get(j.id)?.within]),jobs.length]);
+  const scope = byId("filter").value;
+  const cells = jobs.slice(0, limit).map(job => ({
+    job, project:job.meta.project, kind:packetKind(job), fact:facts.get(job.id), lane:projectLane(job)
+  }));
+  const signature = JSON.stringify([scope, stale, slots, limit, compact, jobs.length,
+    cells.map(({job, project, kind, fact, lane}) => [
+      job.id, project, projectColor(project), projectIcon(project), kind.id, kind.label,
+      job.meta.label, lane, fact?.detail, fact?.rank, fact?.within
+    ])
+  ]);
   if(target.dataset.signature===signature)return;
   // Replacing a receiving cell also invalidates its transfer destination.
   if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stop();
@@ -1169,19 +1186,31 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   target.dataset.scope=scope;target.dataset.order=order;target.dataset.moving=String(running&&jobs.length>0&&!stale);target.dataset.signature=signature;target.replaceChildren();
   target.dataset.empty=String(!jobs.length);target.dataset.stale=String(stale);
   for(let i=0;i<displayed;i++){
-    const job=jobs[i],pack=document.createElement('span');pack.className=job&&!stale?'rail-pack loaded':'rail-pack vacant';
-    if(job&&!stale){
-      const kind=packetKind(job),fact=facts.get(job.id);
-      pack.dataset.package=job.id;pack.dataset.kind=kind.id;pack.dataset.cause=fact?.code||'running';
-      pack.style.setProperty('--pack-ink',projectColor(job.meta.project)||'#81dfc3');
-      pack.title=[job.meta.project,kind.label,job.meta.label,fact?'Chegada #'+fact.rank+' · projeto #'+fact.within+' · '+fact.detail:'Em execução'].join(' · ');
-      const project=document.createElement('span');project.className='packet-project';project.dataset.icon=projectIcon(job.meta.project);
-      project.innerHTML=glyph(projectGlyphs[project.dataset.icon]);
-      const label=document.createElement('span');label.className='packet-code';
-      if (compact) label.innerHTML=taskSymbol(kind);
-      else label.textContent=kind.code;
-      pack.append(project,label);
-      if(fact){const rank=document.createElement('span');rank.className='packet-rank';rank.textContent=String(fact.rank);pack.append(rank);}
+    const cell = cells[i], pack = document.createElement("span");
+    pack.className = cell && !stale ? "rail-pack loaded" : "rail-pack vacant";
+    if (cell && !stale) {
+      const { job, project, kind, fact, lane } = cell;
+      pack.dataset.package = job.id;
+      pack.dataset.kind = kind.id;
+      pack.dataset.cause = fact?.code || "running";
+      pack.style.setProperty("--pack-ink", projectColor(project) || "#81dfc3");
+      const status = fact ? `Chegada #${fact.rank} · projeto #${fact.within} · ${fact.detail}`
+        : lane ? "Vaga " + lane : "Em execução";
+      pack.title = [project, kind.label, job.meta.label, status].join(" · ");
+      const mark = document.createElement("span");
+      mark.className = "packet-project";
+      mark.dataset.icon = projectIcon(project);
+      mark.innerHTML = glyph(projectGlyphs[mark.dataset.icon]);
+      const label = document.createElement("span");
+      label.className = fact ? "packet-rank" : "packet-code";
+      if (fact) label.textContent = String(fact.rank);
+      else if (lane) {
+        label.classList.add("numbered");
+        if (!compact) label.innerHTML = taskSymbol(kind);
+        label.append(lane);
+      } else if (compact) label.innerHTML = taskSymbol(kind);
+      else label.textContent = kind.code;
+      pack.append(mark, label);
     }
     target.append(pack);
   }
@@ -1221,7 +1250,10 @@ function taskRow(job, fact, single) {
   const { project, owner, label } = job.meta;
   const running = job.state === "running";
   const kind = packetKind(job);
-  const title = display ? `<a class="job-title" href="/logs/${esc(job.id)}">${esc(label)}</a>` : esc(label);
+  const lane = !offline && data.alive ? projectLane(job) : "";
+  const numbered = lane ? `<span class="task-lane" title="Vaga ${lane}" role="img" aria-label="Vaga ${lane}">${lane}</span>` : "";
+  const accessible = lane ? ` aria-label="${esc(label)} · ${esc(project)} · Vaga ${lane}"` : "";
+  const title = display ? `<a class="job-title" href="/logs/${esc(job.id)}"${accessible}>${esc(label)}</a>` : esc(label);
   const stamp = single && display && data.alive && !offline ? cargoStamp(project) : "";
   const mark = display && !single
     ? glyph(projectGlyphs[projectIcon(project)], projectColor(project) || "#81dfc3") : "";
@@ -1232,7 +1264,7 @@ function taskRow(job, fact, single) {
   const state = running ? "job" : "queued";
   const retained = display && continuing.has(job.id) ? " continues" : "";
   return `<div class="task-row ${state}${retained}" data-job="${esc(job.id)}">${stamp}
-    <div class="task-main">${mark}<strong title="${esc(label)}">${title}</strong>
+    <div class="task-main">${mark}<strong title="${esc(label)}">${numbered}${title}</strong>
       <small title="${esc(project)} · ${esc(owner)}">${mark ? "" : projectDot(project)}${badge} ${rank}<b>${esc(project)}</b> · ${esc(owner)}</small>
     </div>
     <div class="task-usage">${taskTime(job, running)}${usage}</div>

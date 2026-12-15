@@ -36,7 +36,7 @@
       const node=cells.get(move.id);
       if (!node) return [];
       const rect=underway.get(move.id) || node.getBoundingClientRect();
-      return rect?.width && rect.height ? [{...move,rect,ghost:node.cloneNode(true)}] : [];
+      return rect?.width && rect.height ? [{...move,rect,ghost:move.kind === "finish" ? node.cloneNode(true) : null}] : [];
     }).slice(0,3);
     return {moves,transfers:new Set(moves.filter(m=>m.kind==="admit").map(m=>m.id))};
   }
@@ -115,10 +115,11 @@
       if(!target)continue;
       const b=target.getBoundingClientRect(),a=move.rect;
       if(!b.width||!b.height)continue;
-      const ghost=move.ghost,dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
+      // The clamp picks up a numbered running package, not its old queue rank.
+      const ghost = move.kind === "admit" ? target.cloneNode(true) : move.ghost;
+      const dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
       ghost.classList.add("dispatch-ghost");ghost.dataset.cargo=move.id;ghost.dataset.transfer=move.kind;ghost.dataset.result=move.state;
       delete ghost.dataset.package;ghost.removeAttribute("title");ghost.setAttribute("aria-hidden","true");
-      for(const rank of ghost.querySelectorAll(".packet-rank"))rank.remove();
       Object.assign(ghost.style,{left:a.left+"px",top:a.top+"px",width:a.width+"px",height:a.height+"px"});
       moving.append(ghost);
       const admit = move.kind === "admit";
