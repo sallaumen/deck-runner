@@ -1785,13 +1785,12 @@ function signalChanges(previous) {
     labels[latest.state] ||
     latest.state;
   const note = byId("live-note");
-  note.textContent =
-    state +
-    " · " +
-    latest.meta.project +
-    " · " +
-    clock(latest.finished || latest.started || latest.created) +
-    (previous && changed.length > 1 ? "  +" + (changed.length - 1) : "");
+  const project = document.createElement("span");
+  project.textContent = latest.meta.project;
+  const time = document.createElement("time");
+  time.textContent = clock(latest.finished || latest.started || latest.created);
+  const more = previous && changed.length > 1 ? " +" + (changed.length - 1) : "";
+  note.replaceChildren(state + " · ", project, time, more);
   note.title = latest.meta.label;
   note.dataset.state = latest.state;
   if (!previous) { petEvent = null; return; }

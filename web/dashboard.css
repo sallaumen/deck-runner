@@ -1723,7 +1723,16 @@ footer {
     min-height: 25px;
   }
 }
+#live-note:not(:empty) {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  font-variant-numeric:tabular-nums;
+}
+#live-note span { overflow:hidden; text-overflow:ellipsis; }
+#live-note time { flex:none; padding-left:5px; border-left:1px solid var(--edge); }
 #live-note:not(:empty)::before {
+  flex:none;
   content: "";
   display: inline-block;
   width: 6px;
