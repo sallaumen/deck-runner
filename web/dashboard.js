@@ -2044,19 +2044,21 @@ function compareDays(counts, dates, length) {
 function showComparison({periods, signed}, length) {
   const [recent, prior] = periods;
   const scale = Math.max(1,recent.total,prior.total);
-  const rows = periods.map(period=>{
-    const row = document.createElement('div');
-    const bar = document.createElement('i'), amount = document.createElement('b');
-    bar.style.setProperty('--share',100*period.total/scale+'%');
+  const chart = byId("weekly-comparison");
+  if (!chart.children.length) chart.innerHTML =
+    "<div><span></span><i><span></span></i><b></b></div>".repeat(2)+"<p></p>";
+  periods.forEach((period,index)=>{
+    const [date, track, amount] = chart.children[index].children;
+    date.textContent=period.dates;
+    const bar=track.firstElementChild;
+    bar.hidden=period.total===null;
+    bar.style.setProperty("--share",period.total/scale);
     amount.textContent = period.total===null ? 'Sem série completa' :
       period.total+(period.total===1?' envio':' envios');
-    row.append(period.dates,bar,amount);
-    return row;
   });
-  const note = document.createElement('p');
+  const note = chart.lastElementChild;
   note.textContent = signed===null ? 'Histórico insuficiente para comparar dois períodos completos.' :
     signed+' no período mais recente · '+recent.active+' de '+length+' dias ativos · pico de '+recent.peak+' em um dia';
-  byId('weekly-comparison').replaceChildren(...rows,note);
 }
 function renderWeeklyDetails(counts, dates, total, active) {
   const closed = counts.slice(0,-1);
