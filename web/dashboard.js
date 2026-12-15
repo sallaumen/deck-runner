@@ -299,22 +299,38 @@ function setInstrument(id, value, usage, detail, tone) {
 // Ambient direction is derived from work, not from animation or fabricated utilization.
 
 byId("wait-back").onclick = () => byId("wait-dialog").close();
+const openReasons = new Set();
+byId("wait-groups").onclick = event => {
+  const button=event.target.closest("[data-wait]");
+  if (!button) return;
+  const code=button.dataset.wait;
+  if (openReasons.has(code)) openReasons.delete(code);
+  else openReasons.add(code);
+  renderWaitGroups();
+};
+byId("wait-dialog").addEventListener("close",()=>openReasons.clear());
 function renderWaitGroups() {
+  const jobs = new Map(data.jobs.map(job=>[job.id,job]));
   const groups = new Map();
   for (const [id,fact] of currentQueueFacts) {
-    const group = groups.get(fact.code) || { ...fact, id, count:0 };
+    const group = groups.get(fact.code) || { ...fact, count:0, members:[] };
     group.count++;
+    group.members.push({job:jobs.get(id),rank:fact.rank});
     groups.set(fact.code, group);
   }
   const total = currentQueueFacts.size;
   byId("wait-total").textContent = offline || !data.alive ? "Sem sinal · última fila conhecida" :
     total ? total + " na fila · todos os projetos" : "A fila está vazia.";
   const html = [...groups.values()].sort((a,b)=>b.count-a.count).map(group => {
-    const first = data.jobs.find(j=>j.id===group.id);
-    const link = first && group.code!=="offline" ?
-      `<a href="/logs/${encodeURIComponent(first.id)}">#${group.rank} · ${esc(first.meta.project)} · ${esc(first.meta.label)} ›</a>` : "";
+    const expanded = openReasons.has(group.code);
+    const members = group.code==="offline" ? [] : group.members;
+    const link = members.slice(0,expanded ? members.length : 1).map(({job,rank})=>
+      `<a href="/logs/${encodeURIComponent(job.id)}">#${rank} · ${esc(job.meta.project)} · ${esc(job.meta.label)} ›</a>`
+    ).join("");
+    const toggle = members.length<2 ? "" :
+      `<button data-wait="${esc(group.code)}" aria-expanded="${expanded}">${expanded?"Recolher":"Ver todas · "+group.count}</button>`;
     return `<section><strong>${group.count}</strong><div><b>${esc(group.short)}</b>
-      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg>${link}</div></section>`;
+      <p>${esc(group.detail)}</p><svg aria-hidden="true" width="100%" height="4"><rect width="${100*group.count/total}%" height="4" fill="currentColor"/></svg>${toggle}${link}</div></section>`;
   }).join("");
   writeRows("wait-groups",html);
 }
@@ -1010,12 +1026,12 @@ function writeRows(id, html) {
   if (box.lastMarkup === html) return;
   const focus = document.activeElement;
   const restore =
-    box.contains(focus) && (focus.getAttribute("href") || focus.dataset.cancel || focus.dataset.projectSelect);
+    box.contains(focus) && (focus.getAttribute("href") || focus.dataset.cancel || focus.dataset.wait || focus.dataset.projectSelect);
   box.innerHTML = html;
   box.lastMarkup = html;
   if (restore) {
     const next = [...box.querySelectorAll("a,button")].find(
-      (el) => (el.getAttribute("href") || el.dataset.cancel || el.dataset.projectSelect) === restore,
+      (el) => (el.getAttribute("href") || el.dataset.cancel || el.dataset.wait || el.dataset.projectSelect) === restore,
     );
     (next || document.querySelector('[data-view="' + id + '"]'))?.focus({
       preventScroll: true,
