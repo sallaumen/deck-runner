@@ -1854,6 +1854,19 @@ body.display[data-art=ready] #work-space .task-row:focus-within {
   .display .attention-copy b{font-size:11px}
   .display .attention-copy span{font-size:10px}
 }
+/* The last receipt gets its own two-line label in the idle bay. */
+.display .bay-caption:has(#bay-job:not([hidden])) { height:auto; }
+.display #bay-job:not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:1px;
+  line-height:1.12;
+}
+.display #bay-owner { max-width:100%; }
+@media(min-width:720px) and (min-aspect-ratio:6/5) {
+  .display .headline:has(#bay-job:not([hidden])) .bay-readout { height:auto; }
+  .display .headline:has(#bay-job:not([hidden])) #summary { font-size:clamp(19px,2.35vw,32px); }
+}
 /* The log excerpt shares the row with the label. One large parcel can still
    use the entire cradle, including its dedicated output line. */
 @media(min-width:720px) and (min-aspect-ratio:6/5) and (min-height:681px){
