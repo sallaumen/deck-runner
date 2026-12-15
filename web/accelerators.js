@@ -137,7 +137,19 @@ detail.onclose=()=>{
   (source || $('tab-'+currentTab)).focus();
 };
 function renderSensors(hardware){meter('cpu',hardware.cpu_percent);meter('gpu',hardware.gpu_percent);meter('vcn',hardware.vcn_percent);const runner=hardware.runner; $('queue').textContent=runner?`${runner.running} executando · ${runner.queued} aguardando`:'Fila indisponível';$('gpu-extra').textContent=[Number.isFinite(hardware.gpu_temperature_c)?`${hardware.gpu_temperature_c} °C`:null,Number.isFinite(hardware.gpu_clock_mhz)?`${hardware.gpu_clock_mhz} MHz`:null,Number.isFinite(hardware.amd_slow_ppt_w)?`${hardware.amd_slow_ppt_w} W PPT`:null].filter(Boolean).join(' · ')||'Sensores indisponíveis';}
+let engineScope="", unfiltered=null;
 function render(data){
+  unfiltered=data;
+  if (!data.engines.some(e=>e.engine===engineScope)) engineScope="";
+  renderEngines(data);
+  renderReceipts();
+}
+function renderReceipts(){
+  for(const card of $("engines").children)
+    card.querySelector("button").setAttribute("aria-pressed",String(card.dataset.engine===engineScope));
+  const match=r=>r.engine===engineScope;
+  const data=engineScope ? {...unfiltered,active:unfiltered.active.filter(match),
+    recent:unfiltered.recent.filter(match)} : unfiltered;
   latest=data;
   if (detail.open && currentTab==='active' && selectedReceipt &&
       !data.active.some(r=>r.id===selectedReceipt) && data.recent.some(r=>r.id===selectedReceipt))
@@ -148,7 +160,6 @@ function render(data){
   rows('active',data.active,data.observed_at,false);
   rows('recent',data.recent,data.observed_at,true);
   renderDetail();
-  renderEngines(data);
 }
 
 let engineWindow;
@@ -176,7 +187,15 @@ function renderEngines({engines, start, bucket_seconds:width}) {
       const chart = elt('div',undefined,'history');
       chart.setAttribute('role','img');
       for (const value of values) chart.append(elt('div',undefined,'bar'));
-      fresh.append(elt('h2',names[engine.engine]||engine.engine),stats,chart,
+      const heading=elt("h2");
+      const select=elt("button",names[engine.engine]||engine.engine);
+      select.title="Filtrar recibos deste motor";
+      select.onclick=()=>{
+        engineScope=engineScope===engine.engine ? "" : engine.engine;
+        renderReceipts();
+      };
+      heading.append(select);
+      fresh.append(heading,stats,chart,
         elt('p',undefined,'muted'),elt('p',undefined,'muted'));
       if (card) card.replaceWith(fresh);
       else panel.append(fresh);
@@ -333,6 +352,7 @@ $('hours').addEventListener('change',()=>{
   $('recent').replaceChildren();
   $('recent-count').textContent='—';
   if (latest) latest.recent=[];
+  if (unfiltered) unfiltered.recent=[];
   selectedReceipt=null;
   renderDetail();
   $('connection').textContent='Consultando recibos…';

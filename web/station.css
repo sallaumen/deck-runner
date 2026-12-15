@@ -1465,9 +1465,16 @@ body[data-art=ready] header{background:#102326;border-bottom:1px solid #b18a53}
 .display[data-art=ready][data-scene=offline] .bay-world { filter:grayscale(1) brightness(.6); }
 .display[data-art=ready][data-scene=paused] .bay-world { filter:sepia(.65) brightness(.75); }
 .display[data-scene=working] .bay-world { filter:saturate(1.12); }
-.display[data-art=ready][data-hot] .bay-world::before {
-  background:radial-gradient(ellipse at 51% 105%,#ffb44bd9,#ed5e2866 40%,transparent 66%);
-  opacity:1;
+.display[data-art=ready] .bay-world::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at 43% 103%,#ffda79 0%,#ff8c35a8 25%,transparent 57%),
+    linear-gradient(to top,#d849255c,transparent 38%);
+  opacity:var(--heat,0);
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:is([data-effects=arcade],[data-effects=quiet]) .display[data-art=ready][data-hot]:not([data-scene=paused],[data-scene=blocked]) .bay-world::after {
+    transition:opacity 360ms cubic-bezier(.2,.65,.3,1);
+  }
 }
 .display[data-art=ready]:is([data-hot],[data-scene=blocked]) .overview {
   border-color:#de8a49;
@@ -2170,6 +2177,7 @@ body.display[data-art=ready] #work-space .task-row:focus-within {
 }
 #weekly-comparison div:nth-child(2) i { --mint:#94aab6; }
 #weekly-comparison p { margin-top:4px; }
+.weekly-table, #interval-rows { touch-action:pan-y pinch-zoom; }
 #weekly-dialog .weekly-table { overflow:auto; min-height:0; }
 #weekly-dialog table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
 #weekly-dialog th, #weekly-dialog td { padding:6px 4px; text-align:left; border-bottom:1px solid var(--edge); }
@@ -2183,6 +2191,12 @@ body.display[data-art=ready] #work-space .task-row:focus-within {
   font-variant-numeric:tabular-nums;
   background:linear-gradient(to top,#396656 var(--height),#253439 var(--height));
 }
+.daily-counts .best-run { position:relative; }
+.daily-counts .best-run::after {
+  content:""; position:absolute; inset:auto -1px 3px; height:2px;
+  background:var(--mint); pointer-events:none;
+}
+.daily-counts .best-run[aria-current]::after { background:#315543; }
 .daily-counts .today { outline:1px solid var(--warm); outline-offset:-1px; }
 @media(max-width:560px) {
   #weekly-dialog { padding:10px; }

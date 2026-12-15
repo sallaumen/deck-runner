@@ -363,6 +363,7 @@ function renderPet(title,detail,tone,solo,scope=''){
   if (event && urgent) tone = event.state === 'interrupted' ? 'warning' : 'critical';
   const log=event||solo;
   const guidance = {
+    "Estação sob alta carga":innerHeight<=680 ? "Carga alta" : title,
     "Todas as vagas ocupadas":"Estou sem vagas",
     "Fila pausada":"Fila em pausa",
     "Fila sem execução":"Aguardando admissão",
@@ -480,6 +481,12 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
   const bay=document.querySelector('.bay');
   bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  // Pressure is independent of work slots. Only the leading measured sensor
+  // controls the furnace, with no extrapolation below the warning threshold.
+  const heat = !stale && pressure && !diskBlocked && !status.paused
+    ? Math.min(1,.25+.075*(resourceLoad-90)) : 0;
+  if (bay.style.getPropertyValue("--heat")!==String(heat))
+    bay.style.setProperty("--heat",String(heat));
   const lamps=bay.querySelectorAll(".bay-load-lamps i");
   const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
   lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
@@ -1134,6 +1141,24 @@ jump.querySelector(".page-steps").onclick = event => {
 };
 byId("page-back").onclick = () => jump.close();
 
+function horizontalSwipe(panel, step, enabled=()=>true) {
+  let start;
+  panel.addEventListener("touchstart", e => {
+    start = enabled() && e.touches.length === 1 && !e.target.closest("select,input,[data-cancel]")
+      ? e.touches[0] : null;
+  }, {passive:true});
+  panel.addEventListener("touchcancel", () => { start = null; });
+  panel.addEventListener("touchend", e => {
+    const finger = start;
+    start = null;
+    if (!finger || !enabled() || e.touches.length) return;
+    const end = e.changedTouches[0], dx = end.clientX - finger.clientX;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(end.clientY - finger.clientY)) return;
+    e.preventDefault();
+    step(dx < 0 ? 1 : -1);
+  }, {passive:false});
+}
+
 function pager(id, redraw) {
   const nav = byId(id);
   const label = nav.getAttribute("aria-label");
@@ -1153,23 +1178,7 @@ function pager(id, redraw) {
     showChange(key);
   }
   const panel = nav.closest(".board, .activity-key");
-  if (panel) {
-    let start;
-    panel.addEventListener("touchstart", e => {
-      start = !nav.hidden && e.touches.length === 1 && !e.target.closest("select,input,[data-cancel]")
-        ? e.touches[0] : null;
-    }, {passive:true});
-    panel.addEventListener("touchcancel", () => { start = null; });
-    panel.addEventListener("touchend", e => {
-      const finger = start;
-      start = null;
-      if (!finger || nav.hidden || e.touches.length) return;
-      const end = e.changedTouches[0], dx = end.clientX - finger.clientX;
-      if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(end.clientY - finger.clientY)) return;
-      e.preventDefault();
-      goTo(pages.get(key) + (dx < 0 ? 1 : -1));
-    }, {passive:false});
-  }
+  if (panel) horizontalSwipe(panel, delta=>goTo(pages.get(key)+delta), ()=>!nav.hidden);
   choose.onclick = () => {
     jump.dataset.pageKey = key;
     byId("page-title").textContent = pageTitles[key];
@@ -2133,6 +2142,7 @@ activeDays.onclick = () => {
   activeDays.setAttribute("aria-pressed", String(activeDays.getAttribute("aria-pressed") !== "true"));
   readDay(Number(weekList.querySelector("[aria-current]").dataset.day),false);
 };
+horizontalSwipe(weekList,stepDay);
 byId('day-today').onclick=()=>readDay(83,true);
 byId('day-before').onclick=()=>stepDay(-1);
 byId('day-after').onclick=()=>stepDay(1);
@@ -2186,6 +2196,14 @@ function showComparison({periods, signed}, length) {
 }
 function renderWeeklyDetails(counts, dates, total, active) {
   const closed = counts.slice(0,-1);
+  let length=0, longest=0, last=-1;
+  closed.forEach((count,index)=>{
+    length=count>0 ? length+1 : 0;
+    if (length>=longest && length>1) {
+      longest=length;
+      last=index;
+    }
+  });
   const highest = Math.max(0,...closed);
   const peakDay = closed.lastIndexOf(highest);
   const peakButton = byId("day-peak");
@@ -2193,7 +2211,8 @@ function renderWeeklyDetails(counts, dates, total, active) {
   peakButton.title = highest ? dates[peakDay]+" · "+highest+" envios" : "Sem envios em dias completos";
   peakButton.onclick = () => readDay(peakDay,true);
   const summary = (active===1?'1 dia ativo':active+' dias ativos') + ' · ' + total + (total===1?' envio':' envios');
-  byId('weekly-description').textContent = summary + ' · UTC. A comparação exclui hoje.';
+  const chain=longest ? " · Melhor série de dias completos · "+longest+" dias seguidos" : "";
+  byId('weekly-description').textContent = summary + chain + ' · UTC. A comparação exclui hoje.';
   const buttons = byId('weekly-period').querySelectorAll('button');
   const week = compareDays(counts, dates, 7);
   const compare = button => {
@@ -2222,6 +2241,10 @@ function renderWeeklyDetails(counts, dates, total, active) {
       day.dataset.day = index;
       day.textContent=count ?? '–';
       day.title=dates[index]+' · '+(count===null?'Sem histórico':count+' envios');
+      if(index<=last && index>last-longest) {
+        day.classList.add("best-run");
+        day.title+=" · Melhor série de dias completos";
+      }
       day.setAttribute('aria-label',day.title);
       if(count!==null) day.style.setProperty('--height',100*count/peak+'%');
       if(index===83) day.className='today';
