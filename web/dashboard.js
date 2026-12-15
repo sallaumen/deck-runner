@@ -837,7 +837,21 @@ function markIcon() {
     button.disabled = !choice.value;
     button.setAttribute("aria-pressed",String(button.value === (localInks.get(choice.value)||"")));
   }
+  const users = new Map();
+  for (const {name} of data.projects) {
+    if (name===choice.value) continue;
+    const key=projectIcon(name);
+    if (!users.has(key)) users.set(key,[]);
+    users.get(key).push(name);
+  }
+  const clash = (users.get(icon)||[]).filter(name=>projectColor(name)===projectColor(choice.value));
+  const note=byId("mark-conflict");
+  note.hidden=!clash.length;
+  note.textContent=clash.length ? "Mesmo símbolo e cor de "+clash.join(", ")+"." : "";
   for (const button of iconGrid.children) {
+    const taken=users.get(button.value);
+    button.dataset.taken=String(!!taken);
+    button.title=taken ? "Em uso por "+taken.join(", ") : iconLabels[button.value];
     button.disabled = !choice.value;
     button.setAttribute("aria-pressed", String(button.value === icon));
   }
