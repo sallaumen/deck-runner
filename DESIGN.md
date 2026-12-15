@@ -80,3 +80,5 @@ O contador entre as setas abre a seleção de página. No controle, use o
 direcional no seletor para mudar de página e A para confirmar. B volta sem
 alterar a seleção. Há atalhos para as extremidades e saltos de dez páginas.
 Se a fila encolher, o destino acompanha a última página disponível.
+
+Ao tocar num pacote, a estação mostra a página da tarefa e destaca a linha e o pacote em âmbar. O título da esteira troca de aba sem selecionar um pacote. Enquanto um link da tarefa tem foco, a página acompanha as mudanças de posição e a passagem da fila para execução. Voltar do log aberto pela linha reencontra a tarefa ativa pelo identificador. Mudar de página manualmente encerra esse acompanhamento.

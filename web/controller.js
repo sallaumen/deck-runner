@@ -276,6 +276,8 @@
     delete byId("reader-clock").dataset.started;
     tickStopwatches();
     view.cancel.abort();
+    if (view.taskInstance && view.taskInstance === data?.instance &&
+        render({ id: view.id, href: view.href })) return;
     const links = [...document.querySelectorAll("a[href]")];
     const target =
       (view.source?.getClientRects().length && view.source) ||
@@ -314,6 +316,7 @@
       href: url.href,
       source: waitDialog ? document.querySelector('[data-view=waiting]') : item,
       fromTrend: !!item.closest("#trend"),
+      taskInstance: item.closest("#work-space .task-row") && data.instance,
       isLog,
       cancel: new AbortController(),
     };

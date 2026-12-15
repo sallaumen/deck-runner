@@ -1130,16 +1130,8 @@ document.querySelectorAll("[data-view]").forEach((button) => {
     const view = button.dataset.view;
     const changed = button.getAttribute("aria-pressed") !== "true";
     const pack = event.target.closest(".rail-pack[data-package]");
-    if (pack && !changed) {
-      const index = [...pack.parentElement.querySelectorAll("[data-package]")].indexOf(pack);
-      pages.set(view, Math.floor(index / room("work-space")));
-    }
     activate(view, true);
-    if (data) render();
-    if (pack && !changed) {
-      const row = [...byId(view).children].find(item => item.dataset.job === pack.dataset.package);
-      row?.querySelector("a")?.focus({preventScroll:true});
-    }
+    if (data) render(pack && { id: pack.dataset.package });
     if (changed) showChange(view);
   };
 });
@@ -1271,7 +1263,21 @@ function taskRow(job, fact, single) {
   </div>`;
 }
 
-function render() {
+// An explicit page change always wins. Only live reads and layout changes
+// carry a focused task link across page boundaries. Never move a cancel action.
+function focusedTask() {
+  const link = document.activeElement;
+  const row = link.closest("#work-space .task-row");
+  if (row && link.href) return { id: row.dataset.job, href: link.href };
+}
+function markFocusedPack(id) {
+  for (const pack of document.querySelectorAll(".task-rail [data-package]"))
+    pack.classList.toggle("tracked", pack.dataset.package === id);
+}
+byId("work-space").addEventListener("focusin", () => markFocusedPack(focusedTask()?.id));
+byId("work-space").addEventListener("focusout", () => markFocusedPack());
+
+function render(follow) {
   loadAppearance();
   const active = data.jobs
     .filter((j) => j.state === "running")
@@ -1350,6 +1356,16 @@ function render() {
   );
   if (!workChosen && !byId("work-space").contains(document.activeElement))
     activate(!current.length && waiting.length ? "waiting" : "running");
+  const capacity = room("work-space");
+  if (follow) {
+    for (const [view, jobs] of [["running", current], ["waiting", waiting]]) {
+      const index = jobs.findIndex(job => job.id === follow.id);
+      if (index < 0) continue;
+      if (view !== workView) activate(view);
+      pages.set(view, Math.floor(index / capacity));
+      break;
+    }
+  }
   byId("used-count").textContent = String(active.length);
   byId("slot-count").textContent = " / " + data.slots;
   byId("runningCount").textContent = current.length;
@@ -1407,11 +1423,7 @@ function render() {
       default: return true;
     }
   });
-  const activeRows = workPage(
-    workView === "running" ? current : waiting,
-    room("work-space"),
-    workView,
-  );
+  const activeRows = workPage(workView === "running" ? current : waiting, capacity, workView);
   const onPage = new Set(activeRows.map(job => job.id));
   for (const pack of document.querySelectorAll(".task-rail [data-package]"))
     pack.classList.toggle("on-page", onPage.has(pack.dataset.package));
@@ -1533,6 +1545,15 @@ function render() {
     (data.instance === "preview"
       ? (data.appearance ? "Prévia ao vivo · somente leitura · " : "Simulação · somente leitura · ")
       : "Última leitura · ") + clock(lastRead);
+  if (follow) {
+    const row = [...byId(workView).children].find(item => item.dataset.job === follow.id);
+    const link = row && [...row.querySelectorAll("a")].find(a => !follow.href || a.href === follow.href);
+    if (link) {
+      if (link !== document.activeElement) link.focus({preventScroll: panelsFit.matches});
+      markFocusedPack(follow.id);
+      return true;
+    }
+  }
 }
 function showOffline() {
   if (byId("wait-dialog").open) {
@@ -1570,7 +1591,7 @@ async function refresh() {
     data = incoming;
     lastRead = Date.now() / 1000;
     offline = false;
-    render();
+    render(previous?.alive && incoming.alive && previous.instance === incoming.instance ? focusedTask() : null);
     window.dispatchMotion?.play(dispatchScene);dispatchScene=null;
     void refreshHardware();
     void refreshAccelerators();
@@ -1656,7 +1677,7 @@ let layoutFrame = 0;
 const observer = new ResizeObserver(() => {
   cancelAnimationFrame(layoutFrame);
   layoutFrame = requestAnimationFrame(() => {
-    if (data) render();
+    if (data) render(focusedTask());
   });
 });
 for (const id of ["work-space", "archive-space"]) observer.observe(byId(id));
