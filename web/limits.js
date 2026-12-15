@@ -17,6 +17,19 @@
     byId("limit-ram").textContent = connected
       ? gib(data.available_memory) + " GiB livres agora."
       : "Sem conexão com o Deck.";
+    const load = byId("limit-load");
+    const running = data.jobs.filter(j=>j.state==="running");
+    const free = draft.slots-running.length;
+    const projects = new Map();
+    for (const {meta} of running)
+      projects.set(meta.project,(projects.get(meta.project)||0)+1);
+    const over = [...projects.values()].filter(n=>n>draft.project_slots).length;
+    const margin = free<0 ? -free+" acima do limite" :
+      free===1 ? "1 vaga nominal" : free+" vagas nominais";
+    const warning = over ? " · "+over+(over===1?" projeto excede":" projetos excedem")+" a cota" : "";
+    load.hidden = !connected;
+    load.dataset.over = String(free<0 || over>0);
+    load.textContent = running.length+" em execução · "+margin+warning;
     for (const field of ["slots", "project_slots"])
       byId("draft-" + field).value = draft[field];
     for (const step of steps) {
