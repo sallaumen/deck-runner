@@ -97,7 +97,7 @@ function connectPad(backAction) {
     const dialog = document.querySelector("dialog[open]");
     if (dialog) {
       const query = dialog.querySelector("#log-query");
-      if (query?.value && query.getClientRects().length) {
+      if ((query?.value || dialog.querySelector('#log-issues[aria-pressed=true]')) && query?.getClientRects().length) {
         dialog.querySelector(forward ? "#log-next" : "#log-prev").click();
         return;
       }
