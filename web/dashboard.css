@@ -216,13 +216,14 @@ h1 {
   background: #304347;
   border-radius: 2px;
 }
-.slots .used svg {
+.slots i { overflow:hidden; }
+.slots i svg {
+  transform-origin:left;
   display: block;
   width: 100%;
   height: 100%;
   border-radius: inherit;
 }
-.slots .used,
 .meter .used {
   background: var(--mint);
 }

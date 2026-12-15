@@ -1451,6 +1451,29 @@ function markFocusedPack(id) {
 byId("work-space").addEventListener("focusin", () => markFocusedPack(focusedTask()?.id));
 byId("work-space").addEventListener("focusout", () => markFocusedPack());
 
+function shiftCapacity(slots, prior, count) {
+  const delta = count-prior.length;
+  if (!delta || document.documentElement.dataset.effects!=="arcade" ||
+      document.querySelector("dialog[open]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const released = delta<0;
+  const start=Math.min(count,prior.length);
+  for(let i=start;i<start+Math.abs(delta);i++) {
+    const cell=slots.children[i];
+    if (!cell) continue;
+    const fill = released ? prior[i] : cell.firstElementChild;
+    if (!fill) continue;
+    if (released) cell.append(fill);
+    const frames = released ?
+      [{transform:"scaleX(1)"},{transform:"scaleX(0)"}] :
+      [{transform:"scaleX(0)"},{transform:"scaleX(1)"}];
+    const motion=fill.animate(frames,{
+      id:"slot-clutch",duration:released?180:300,
+      easing:released?"cubic-bezier(.55,0,.8,.4)":"cubic-bezier(.22,.86,.32,1.18)"
+    });
+    if (released) motion.finished.then(()=>fill.remove(),()=>fill.remove());
+  }
+}
+
 function render(follow, liveUpdate = false) {
   loadAppearance();
   loadFloor(data.instance);
@@ -1560,6 +1583,8 @@ function render(follow, liveUpdate = false) {
           [...occupancy].map(([name, n]) => name + ": " + n).join(", ")
       : "Todas as vagas livres",
   );
+  const prior = liveUpdate && Number(slots.dataset.limit)===data.slots && active.length<=data.slots
+    ? [...slots.querySelectorAll(".used svg")] : null;
   writeRows(
     "slots",
     active
@@ -1577,6 +1602,8 @@ function render(follow, liveUpdate = false) {
       })
       .join("") + bars(0, Math.max(0, data.slots - active.length)),
   );
+  if (Number(slots.dataset.limit)!==data.slots) slots.dataset.limit=data.slots;
+  if (prior) shiftCapacity(slots,prior,active.length);
   renderInstruments(data, active, queued, offline || !data.alive);
   updateHeadline(active, queued);
   if (!offline && byId("message").textContent !== (data.reason || ""))
