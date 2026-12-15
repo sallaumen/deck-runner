@@ -19,9 +19,11 @@
     failed = false,
     message = "";
   const headers = document.querySelectorAll(".storage-projects [data-disk-sort]");
-  let order = 4;
+  let order = 4, descending = true;
   for (const button of headers) button.onclick = () => {
-    order = Number(button.dataset.diskSort);
+    const next = Number(button.dataset.diskSort);
+    descending = order===next ? !descending : next!==0;
+    order = next;
     delete dialog.dataset.rendered;
     renderDisk();
   };
@@ -77,17 +79,22 @@
       for (const button of headers) {
         const header = button.parentElement;
         if (Number(button.dataset.diskSort) === order)
-          header.setAttribute("aria-sort", order ? "descending" : "ascending");
+          header.setAttribute("aria-sort", descending ? "descending" : "ascending");
         else header.removeAttribute("aria-sort");
       }
       const rows = r.projects.map(p => [p.name || "Sem projeto identificado", p.worktrees, p.cache, p.repos + p.jobs, p.total]);
-      rows.sort((a,b) => (order && b[order]-a[order]) || a[0].localeCompare(b[0],"pt-BR"));
+      const direction = descending ? -1 : 1;
+      const peak = order ? rows.reduce((max,row)=>Math.max(max,row[order]),0) : 0;
+      rows.sort((a,b) => {
+        const byName = a[0].localeCompare(b[0],"pt-BR");
+        return order ? direction*(a[order]-b[order]) || byName : direction*byName;
+      });
       byId("storage-projects").innerHTML = rows
         .map(
           (p) =>
             "<tr><th>" +
             esc(p[0]) +
-            (order && rows[0][order] ? '<progress aria-hidden="true" max="'+rows[0][order]+'" value="'+p[order]+'"></progress>' : '') +
+            (peak ? '<progress aria-hidden="true" max="'+peak+'" value="'+p[order]+'"></progress>' : '') +
             "</th>" +
             p.slice(1)
               .map((n) => "<td>" + esc(diskBytes(n)) + "</td>")
