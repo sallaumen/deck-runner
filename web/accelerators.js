@@ -111,7 +111,67 @@ function render(data){
   if (detail.open && currentTab==='active' && selectedReceipt &&
       !data.active.some(r=>r.id===selectedReceipt) && data.recent.some(r=>r.id===selectedReceipt))
     chooseTab('recent');
-  $('active-count').textContent=data.active.length;$('recent-count').textContent=data.recent.length;if(!tabChosen)chooseTab(data.active.length?'active':'recent');rows('active',data.active,data.observed_at,false);rows('recent',data.recent,data.observed_at,true);renderDetail();const engines=$('engines');engines.replaceChildren();for(const e of data.engines){const card=elt('article'),h=elt('h2',names[e.engine]||e.engine),stats=elt('div',undefined,'stats');const completed=e.completed.passed||0;const failures=Object.entries(e.completed).filter(([s])=>s!=='passed').reduce((a,[,n])=>a+n,0);const active=Object.values(e.active).reduce((a,n)=>a+n,0);for(const [v,label] of [[active,'Ativos'],[completed,'Concluídos'],[failures,'Outros']]){const s=elt('div',undefined);s.append(elt('b',v),elt('span',label));stats.append(s);}const chart=elt('div',undefined,'history');chart.setAttribute('role','img');chart.setAttribute('aria-label','Histórico de segundos de execução por intervalo');const max=Math.max(1,...e.execution_seconds);for(const v of e.execution_seconds){const bar=elt('div',undefined,'bar');bar.style.height=`${v===0?0:Math.max(2,100*v/max)}%`;bar.title=sec(v);chart.append(bar);}card.append(h,stats,chart,elt('p',`Execução média ${sec(e.mean_execution_seconds)} · espera média ${sec(e.mean_queue_seconds)}`,'muted'),elt('p',`Entrada ${bytes(e.input_bytes)} · saída ${bytes(e.output_bytes)}`,'muted'));engines.append(card);}}
+  $('active-count').textContent=data.active.length;
+  $('recent-count').textContent=data.recent.length;
+  if(!tabChosen) chooseTab(data.active.length?'active':'recent');
+  rows('active',data.active,data.observed_at,false);
+  rows('recent',data.recent,data.observed_at,true);
+  renderDetail();
+  renderEngines(data);
+}
+
+let engineWindow;
+function renderEngines({engines, start, bucket_seconds:width}) {
+  const panel = $('engines');
+  // Each column represents a position in a rolling window. Never animate
+  // between unrelated windows or resume a transition across a missing read.
+  const continuous = engineWindow && engineWindow.width === width &&
+    start >= engineWindow.start && start - engineWindow.start < width;
+  engineWindow = {start, width};
+  if (!continuous) panel.replaceChildren();
+  engines.forEach((engine,index)=>{
+    const {execution_seconds:values} = engine;
+    let card = panel.children[index];
+    if (!card || card.dataset.engine !== engine.engine ||
+        card.querySelector('.history').childElementCount !== values.length) {
+      const fresh = elt('article');
+      fresh.dataset.engine = engine.engine;
+      const stats = elt('div',undefined,'stats');
+      for (const label of ['Ativos','Concluídos','Outros']) {
+        const item = elt('div');
+        item.append(elt('b'),elt('span',label));
+        stats.append(item);
+      }
+      const chart = elt('div',undefined,'history');
+      chart.setAttribute('role','img');
+      for (const value of values) chart.append(elt('div',undefined,'bar'));
+      fresh.append(elt('h2',names[engine.engine]||engine.engine),stats,chart,
+        elt('p',undefined,'muted'),elt('p',undefined,'muted'));
+      if (card) card.replaceWith(fresh);
+      else panel.append(fresh);
+      card = fresh;
+    }
+    const sum = counts => Object.values(counts).reduce((a,b)=>a+b,0);
+    const passed = engine.completed.passed || 0;
+    const totals = [sum(engine.active),passed,sum(engine.completed)-passed];
+    card.querySelectorAll('.stats b').forEach((node,i)=>{
+      if (node.textContent !== String(totals[i])) node.textContent = totals[i];
+    });
+    const chart = card.querySelector('.history');
+    const peak = Math.max(0,...values);
+    chart.toggleAttribute('data-empty',peak === 0);
+    chart.setAttribute('aria-label','Tempo por intervalo · pico de '+sec(peak));
+    values.forEach((value,i)=>{
+      const bar = chart.children[i];
+      bar.style.setProperty('--level',value / Math.max(1,peak));
+      bar.title = sec(value);
+    });
+    const [timing,volume] = card.querySelectorAll('p');
+    timing.textContent = `Execução média ${sec(engine.mean_execution_seconds)} · espera média ${sec(engine.mean_queue_seconds)}`;
+    volume.textContent = `Entrada ${bytes(engine.input_bytes)} · saída ${bytes(engine.output_bytes)}`;
+  });
+  while (panel.childElementCount > engines.length) panel.lastChild.remove();
+}
 // Peak and mean share an absolute scale. Unknown intervals stay invisible.
 const scan=$('scan');
 let selectedTime=null, timeline;
@@ -223,6 +283,7 @@ async function update() {
     const data=jobs.value;
     renderSensors({...data?.hardware,...sensors.value});
     if (data) render(data);
+    else engineWindow = null;
     const warning=$('receipt-warning');
     warning.hidden=!!data;
     warning.textContent=data?'':latest?'Sem atualização desde · '+new Date(latest.observed_at*1000).toLocaleTimeString('pt-BR'):'Recibos indisponíveis';
@@ -257,7 +318,10 @@ $('hardware-hours').addEventListener('change',()=>{
   $('sample-total').textContent='Consultando…';
   update();
 });
-document.addEventListener('visibilitychange',update);
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) engineWindow = null;
+  else update();
+});
 update();
 setInterval(update,4000);
 
