@@ -1246,6 +1246,29 @@ function taskDetail(job) {
     <code title="${command}">${command}</code></div>`;
 }
 
+function deliveryLink(job) {
+  const { project, label } = job.meta;
+  const outcome = labels[job.state] || job.state;
+  const when = resultTime(job.finished);
+  const description = esc([project, label, outcome, when].join(" · "));
+  const sign = job.state === "passed" ? "✓" : job.state === "failed" ? "×" : "!";
+  return `<a class="shelf-log ${esc(job.state)}" href="/logs/${encodeURIComponent(job.id)}"
+    aria-label="${description}" title="${description}">
+    ${cargoStamp(project)}<span class="shelf-sign" aria-hidden="true">${sign}</span>
+    <small class="delivery" aria-hidden="true"><time datetime="${new Date(job.finished * 1000).toISOString()}">${esc(when)}</time>
+      <strong>${esc(outcome)}</strong><span>${esc(label)} · ${esc(project)}</span>
+    </small>
+  </a>`;
+}
+
+function receivingBay(recent) {
+  const deliveries = display ? recent.filter(j=>Number.isFinite(j.finished)).slice(-5) : [];
+  const content = deliveries.length
+    ? `<b>Últimas entregas</b><div class="dock-shelf">${deliveries.map(deliveryLink).join("")}</div>`
+    : "<b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small>";
+  return `<div class="idle-dock"><div class="idle-copy">${content}</div></div>`;
+}
+
 function taskRow(job, fact, single) {
   const { project, owner, label } = job.meta;
   const running = job.state === "running";
@@ -1501,16 +1524,7 @@ function render(follow, liveUpdate = false) {
   );
   const empty = (text) => '<p class="empty">' + text + "</p>";
   const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
-  const tagged = trulyIdle && display ? recent.filter(j=>Number.isFinite(j.finished)).slice(-5) : [];
-  const rack = tagged.map(j=>{
-    const description = [j.meta.project, j.meta.label, labels[j.state] || j.state, resultTime(j.finished)].join(" · ");
-    const sign = j.state==="passed" ? "✓" : j.state==="failed" ? "×" : "!";
-    return '<a class="shelf-log '+esc(j.state)+'" href="/logs/'+encodeURIComponent(j.id)+'" aria-label="'+esc(description)+'" title="'+esc(description)+'">'+
-      cargoStamp(j.meta.project)+'<span aria-hidden="true">'+sign+'</span></a>';
-  }).join("");
-  const idleScene=trulyIdle&&!filter.value&&workView==='running' ?
-    rack ? '<div class="idle-dock"><div class="idle-copy"><b>Últimas entregas</b><div class="dock-shelf">'+rack+'</div></div></div>' :
-    '<div class="idle-dock"><div class="idle-copy"><b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small></div></div>' : '';
+  const idleScene = trulyIdle && !filter.value && workView === "running" ? receivingBay(recent) : "";
   writeRows(
     workView,
     activeRows.map(job => taskRow(job, qFacts.get(job.id), activeRows.length === 1)).join("") || idleScene ||

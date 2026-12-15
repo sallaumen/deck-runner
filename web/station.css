@@ -2326,22 +2326,70 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   background:linear-gradient(90deg,#0a191d 31%,transparent 72%),
     #0a191d url("/assets/receiving-bay.webp") right center/70% auto no-repeat;
 }
-.dock-shelf { display:flex; gap:4px; width:fit-content; border-bottom:3px solid #87683f; }
-.shelf-log { position:relative; display:grid; place-items:center; width:clamp(38px,4.75vw,66px); aspect-ratio:1; }
-.shelf-log .cargo-stamp { display:block; width:100%; height:100%; }
-.shelf-log span { position:absolute; bottom:1px; right:0; background:#122326; border:1px solid; padding-inline:2px; font:bold 14px/1 var(--mono); }
-.shelf-log:is(:hover,:focus-visible) { background:#394649; }
-.shelf-log span { color:var(--warm); }
-.shelf-log.passed span { color:var(--mint); }
-.shelf-log.failed span { color:var(--red); }
-@media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:730px) {
-  .idle-dock .idle-copy:has(.dock-shelf) { display:flex; align-items:center; gap:10px; }
-  .dock-shelf { gap:2px; }
-  .shelf-log { width:36px; }
-}
 .idle-copy { display:grid; gap:3px; text-shadow:0 1px 3px #040e12; }
 .idle-copy b { color:#ffe3ac; font:600 clamp(13px,1.55vw,21px)/1.1 "Chakra Petch",var(--sans); }
 .idle-copy small { color:#cfdfdb; font:500 clamp(10px,1vw,14px)/1.2 var(--sans); }
+.idle-copy:has(.dock-shelf) {
+  position:relative;
+  width:60%;
+  min-width:min-content;
+  padding-bottom:25px;
+}
+.dock-shelf { display:flex; gap:4px; width:fit-content; border-bottom:3px solid #87683f; }
+.shelf-log {
+  --outcome:var(--warm);
+  display:grid;
+  width:clamp(40px,4.75vw,66px);
+  aspect-ratio:1;
+  box-shadow:0 3px var(--marker,transparent);
+}
+.shelf-log.passed { --outcome:var(--mint); }
+.shelf-log.failed { --outcome:var(--red); }
+.shelf-log .cargo-stamp { grid-area:1/1; display:block; width:100%; height:100%; }
+.shelf-sign {
+  grid-area:1/1;
+  place-self:end;
+  color:var(--outcome);
+  background:#122326;
+  border:1px solid;
+  padding-inline:2px;
+  font:bold 14px/1 var(--mono);
+}
+/* One readout, in priority order: controller, pointer, latest receipt. */
+.shelf-log:focus,
+.dock-shelf:not(:focus-within) .shelf-log:hover,
+.dock-shelf:not(:focus-within) .shelf-log:last-child {
+  --marker:var(--outcome);
+  --readout:flex;
+}
+.dock-shelf:not(:focus-within) .shelf-log:hover ~ .shelf-log:last-child {
+  --marker:transparent;
+  --readout:none;
+}
+.idle-copy .delivery {
+  position:absolute;
+  inset:auto 0 0;
+  display:var(--readout,none);
+  align-items:baseline;
+  gap:7px;
+  pointer-events:none;
+  white-space:nowrap;
+  width:fit-content;
+  max-width:100%;
+  background:#0a191def;
+  font-size:clamp(12px,1.15vw,16px);
+}
+.delivery time { color:#bdcece; font-variant-numeric:tabular-nums; }
+.delivery strong { color:var(--outcome); }
+.delivery span { overflow:hidden; text-overflow:ellipsis; }
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:730px) {
+  .idle-copy:has(.dock-shelf) { display:flex; align-items:center; gap:10px; padding-bottom:20px; width:70%; }
+  .dock-shelf { gap:2px; }
+  .shelf-log { width:36px; }
+}
+@media (max-width:719px), (max-aspect-ratio:6/5) {
+  .idle-copy:has(.dock-shelf) { width:100%; max-width:100%; }
+}
 
 body[data-art=ready] {
   --plate:#172b2e;

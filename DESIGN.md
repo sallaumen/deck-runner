@@ -66,6 +66,8 @@ A fila mostra a ordem de chegada global. Ao entrar em execução, o pacote na ga
 
 Nos controles, o trilho estreito mostra só o símbolo do projeto. A doca vazia tem uma ilustração estática e só aparece quando o executor está disponível e sem tarefas. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.
 
+A doca exibe até cinco entregas com horário de término registrado. A marca sob a caixa identifica a entrega descrita na legenda. O foco do controle tem prioridade sobre o ponteiro. Sem seleção, vale a entrega mais recente. Um toque na caixa abre diretamente o log.
+
 ## Consultas no painel
 
 Toque no gráfico para abrir os envios e o tempo por projeto no intervalo tocado.
