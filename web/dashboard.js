@@ -836,18 +836,20 @@ inkGrid.onclick = event => {
 const iconLabels = {robot:"Robô", dice:"Dado", audio:"Áudio", cargo:"Carga", music:"Música",
   hive:"Colmeia", terminal:"Terminal", orbit:"Órbita", layers:"Camadas", grid:"Grade",
   bolt:"Raio", flag:"Bandeira", moon:"Lua", chip:"Chip", heart:"Coração"};
-let appearanceKey, localIcons = new Map();
+let appearanceKey, pinnedProject="", localIcons = new Map();
 
 function loadAppearance() {
   const key = "deck-runner:appearance:" + data.instance;
   if (appearanceKey === key) return;
   if (appearanceDialog.open) appearanceDialog.close();
   appearanceKey = key;
+  pinnedProject="";
   localIcons = new Map();
   localInks.clear();
   let name = "", type;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
+    if (typeof saved?.pinnedProject === "string") pinnedProject=saved.pinnedProject;
     if (typeof saved?.machine === "string") type = saved.machine;
     if (typeof saved?.name === "string") name = saved.name.slice(0,24);
     for (const [project, ink] of Object.entries(saved?.inks || {}))
@@ -886,6 +888,11 @@ function markIcon() {
     button.disabled = !choice.value;
     button.setAttribute("aria-pressed", String(button.value === icon));
   }
+  const pin=byId("pin-project");
+  pin.disabled=!choice.value;
+  const pinned=!!choice.value && choice.value===pinnedProject;
+  pin.setAttribute("aria-pressed",String(pinned));
+  pin.textContent=pinned ? "Desafixar" : "Fixar no topo";
   byId("restore-icon").disabled = !localIcons.has(choice.value);
 }
 appearanceButton.onclick = () => {
@@ -912,7 +919,7 @@ function saveAppearance(event) {
   const name = alias.value.trim();
   identify(name, machine.value);
   try {
-    localStorage.setItem(appearanceKey, JSON.stringify({name, machine:machine.value, icons:Object.fromEntries(localIcons), inks:Object.fromEntries(localInks)}));
+    localStorage.setItem(appearanceKey, JSON.stringify({name, pinnedProject, machine:machine.value, icons:Object.fromEntries(localIcons), inks:Object.fromEntries(localInks)}));
     byId("appearance-note").textContent = "Salvo neste navegador para este executor.";
   } catch {
     byId("appearance-note").textContent = "Armazenamento indisponível. Vale até recarregar.";
@@ -921,6 +928,11 @@ function saveAppearance(event) {
   if (event?.target !== alias) render();
 }
 choice.onchange = markIcon;
+byId("pin-project").onclick=()=>{
+  pinnedProject = pinnedProject===choice.value ? "" : choice.value;
+  pages.delete("projects");
+  saveAppearance();
+};
 alias.oninput = machine.onchange = saveAppearance;
 byId("restore-icon").onclick = () => { localIcons.delete(choice.value); saveAppearance(); };
 byId("appearance-back").onclick = () => appearanceDialog.close();
@@ -1447,7 +1459,7 @@ function projectTile(name, demand, fact, ribbon) {
   const backlog = !stale && queued ? `<span class="tile-queue">▣ ${queued}</span>` : "";
   if (last) detail.push((labels[last.state] || last.state) + " · " + resultTime(last.finished));
   return `<button type="button" class="project project-select project-tile"
-    data-project-select="${esc(name)}" data-activity-key="${esc(key)}" data-demand="${state}"
+    data-project-select="${esc(name)}" data-pinned="${name===pinnedProject}" data-activity-key="${esc(key)}" data-demand="${state}"
     aria-pressed="${byId('filter').value === name}" title="${esc(detail.join(" · "))}"
     ${!stale && busy ? 'aria-label="' + esc(detail.join(" · ")) + '"' : ""}>
     ${projectEmblem(name)}
@@ -1681,6 +1693,7 @@ function render(follow, liveUpdate = false) {
   }
   const roster = [...allNames].sort(
     (a, b) =>
+      Number(b===pinnedProject) - Number(a===pinnedProject) ||
       demand.get(b).running - demand.get(a).running ||
       demand.get(b).queued - demand.get(a).queued ||
       a.localeCompare(b, "pt-BR"),

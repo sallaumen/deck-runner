@@ -2325,7 +2325,16 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
 #icon-grid button[aria-pressed=true] { background:#30413d; border-color:var(--mint); color:var(--mint); }
 #icon-grid .project-art-shell { width:35px; height:35px; }
 #icon-grid .project-art-shell::after { display:none; }
-#appearance-dialog .dialog-actions { margin-top:12px; }
+#appearance-dialog .dialog-actions { margin-top:12px; flex-wrap:wrap; }
+#pin-project[aria-pressed=true] { border-color:var(--warm); color:var(--warm); }
+#projects [data-pinned=true] .tile-label strong { margin-right:auto; }
+#projects [data-pinned=true] .tile-label::before {
+  content:""; flex:none; width:9px; height:12px; background:var(--warm);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);
+}
+@media(max-width:480px) {
+  #appearance-dialog .dialog-actions button { font-size:13px; padding-inline:7px; }
+}
 @media(max-height:560px) {
   #appearance-dialog { padding:10px 16px; width:min(34rem,96vw); }
   #appearance-dialog :is(label,#appearance-note) { margin:4px 0; }

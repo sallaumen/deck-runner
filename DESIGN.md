@@ -95,3 +95,10 @@ Com o título da tarefa em foco, use esquerda e direita para percorrer as
 tarefas da aba na ordem da esteira. As setas seguem o filtro de projeto e
 atravessam páginas. A abre o log e B retorna à tarefa. Nos extremos da
 lista, o direcional volta a procurar o controle mais próximo na tela.
+
+Em **Identidade da estação**, selecione o projeto e toque em **Fixar no topo**.
+Uma marca âmbar identifica o projeto fixado. Fixar outro substitui a marca
+anterior. **Desafixar** restaura a ordem por atividade. A preferência fica
+neste navegador por executor e só altera a lista de projetos. As tarefas
+continuam na ordem do executor. Os pontos nos símbolos indicam outros
+projetos que já os usam. Você pode compartilhar um símbolo ou mudar a cor.
