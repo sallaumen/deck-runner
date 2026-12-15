@@ -1820,6 +1820,11 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 @media (hover:hover) {
   .task-tab .rail-pack.loaded:hover { outline:1px solid white; outline-offset:-1px; }
 }
+.display .task-tab .task-rail .rail-more {
+  align-self:stretch; display:grid; place-items:center;
+  color:var(--warm); border-bottom:2px solid currentColor;
+}
+.display .task-tab .task-rail .rail-more.tracked { background:#ffcf86; color:#112427; }
 .task-tab .task-rail .rail-pack.loaded.tracked {
   outline:2px solid var(--warm);
   outline-offset:0;

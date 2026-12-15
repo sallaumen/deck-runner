@@ -1199,9 +1199,9 @@ document.querySelectorAll("[data-view]").forEach((button) => {
   button.onclick = event => {
     const view = button.dataset.view;
     const changed = button.getAttribute("aria-pressed") !== "true";
-    const pack = event.target.closest(".rail-pack[data-package]");
+    const pack = event.target.closest(".rail-pack[data-package], .rail-more");
     activate(view, true);
-    if (data) render(pack && { id: pack.dataset.package });
+    if (data) render(pack && { id: pack.dataset.package || pack.dataset.next });
     if (changed) showChange(view);
   };
 });
@@ -1229,7 +1229,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const cells = jobs.slice(0, limit).map(job => ({
     job, project:job.meta.project, kind:packetKind(job), fact:facts.get(job.id), lane:projectLane(job)
   }));
-  const signature = JSON.stringify([scope, stale, slots, limit, compact, jobs.length,
+  const signature = JSON.stringify([scope, stale, slots, limit, compact, jobs.length, jobs[limit]?.id,
     cells.map(({job, project, kind, fact, lane}) => [
       job.id, project, projectColor(project), projectIcon(project), kind.id, kind.label,
       job.meta.label, lane, fact?.detail, fact?.rank, fact?.within
@@ -1272,7 +1272,14 @@ function renderTabPacks(id,jobs,slots,stale,facts){
     }
     target.append(pack);
   }
-  if(jobs.length>limit&&!stale){const more=document.createElement('span');more.className='rail-more';more.textContent='+'+(jobs.length-limit);more.title=(jobs.length-limit)+' tarefas adicionais';target.append(more);}
+  if (jobs.length>limit && !stale) {
+    const more=document.createElement("span");
+    more.className="rail-more";
+    more.dataset.next=jobs[limit].id;
+    more.textContent="+"+(jobs.length-limit);
+    more.title="Mostrar a próxima tarefa · "+jobs[limit].meta.label;
+    target.append(more);
+  }
   const tab=target.closest('button');tab.title=running?'Estações de processamento · '+jobs.length+' tarefas':'Ordem de chegada · FIFO dentro de cada projeto; admissão pode alternar projetos';
   if (changed && dispatchScene && !stale)
     window.dispatchMotion.indexRail(target, previous, running, dispatchScene);
@@ -1420,6 +1427,12 @@ function focusedTask() {
   if (row && link.href) return { id: row.dataset.job, href: link.href };
 }
 function markFocusedPack(id) {
+  for (const more of document.querySelectorAll(".rail-more")) {
+    const rail = more.parentElement;
+    const offRail = id && rail.id === workView+"-packs" &&
+      ![...rail.children].some(pack => pack.dataset.package === id);
+    more.classList.toggle("tracked",Boolean(offRail));
+  }
   for (const pack of document.querySelectorAll(".task-rail [data-package]"))
     pack.classList.toggle("tracked", pack.dataset.package === id);
 }
