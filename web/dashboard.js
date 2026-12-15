@@ -1361,6 +1361,10 @@ function taskRow(job, fact, single) {
   </div>`;
 }
 
+function measuredRun(job) {
+  return Number.isFinite(job.started) && Number.isFinite(job.finished) && job.finished>=job.started;
+}
+
 function projectRecord(ribbon) {
   const results = ribbon.map(job => labels[job.state] || job.state);
   const marks = ribbon.map((job, i) =>
@@ -1580,12 +1584,15 @@ function render(follow, liveUpdate = false) {
   const results = history.filter(j => {
     switch (outcome.value) {
       case "latest": return projectsToShow.delete(j.meta.project);
+      case "longest": return measuredRun(j);
       case "failed": return ["failed","timeout","disk_limit","output_limit"].includes(j.state);
       case "stopped": return ["cancelled","interrupted"].includes(j.state);
       case "passed": return j.state === "passed";
       default: return true;
     }
   });
+  if (outcome.value==="longest")
+    results.sort((a,b)=>(b.finished-b.started)-(a.finished-a.started));
   beltJobs = workView === "running" ? current : waiting;
   const activeRows = workPage(beltJobs, capacity, workView);
   const onPage = new Set(activeRows.map(job => job.id));
@@ -1671,7 +1678,7 @@ function render(follow, liveUpdate = false) {
             '</a><small title="' +
             esc(j.meta.owner) +
             '">' +
-            (Number.isFinite(j.started) && Number.isFinite(j.finished) && j.finished>=j.started ?
+            (measuredRun(j) ?
               '<strong class="ticket-runtime" title="Tempo de execução">'+stopwatch(Math.floor(j.finished-j.started))+'</strong>' : '') +
             '<span>'+projectDot(j.meta.project)+' '+
             esc(j.meta.project) +
