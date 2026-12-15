@@ -2396,13 +2396,13 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   min-width:min-content;
   padding-bottom:25px;
 }
-.dock-shelf { display:flex; gap:4px; width:fit-content; border-bottom:3px solid #87683f; }
+.dock-shelf { --step:4px; --size:clamp(40px,4.75vw,66px); display:flex; gap:var(--step); width:fit-content; border-bottom:3px solid #87683f; }
 .shelf-log {
   --outcome:var(--warm);
   display:grid;
-  width:clamp(40px,4.75vw,66px);
+  width:var(--size);
   aspect-ratio:1;
-  box-shadow:0 3px var(--marker,transparent);
+
 }
 .shelf-log.passed { --outcome:var(--mint); }
 .shelf-log.failed { --outcome:var(--red); }
@@ -2416,15 +2416,33 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
   padding-inline:2px;
   font:bold 14px/1 var(--mono);
 }
+/* The selector slides under the chosen receipt. The hit targets stay fixed. */
+.dock-shelf::after {
+  content:""; position:absolute; align-self:flex-end; margin-bottom:-3px;
+  height:3px; width:var(--size); background:#ffdb89; pointer-events:none;
+  transform:translateX(calc(var(--cursor,0) * (100% + var(--step))));
+}
+.dock-shelf[data-size="2"] { --cursor:1; }
+.dock-shelf[data-size="3"] { --cursor:2; }
+.dock-shelf[data-size="4"] { --cursor:3; }
+.dock-shelf[data-size="5"] { --cursor:4; }
+.dock-shelf:has(> :nth-child(1):focus), .dock-shelf:not(:focus-within):has(> :nth-child(1):hover) { --cursor:0; }
+.dock-shelf:has(> :nth-child(2):focus), .dock-shelf:not(:focus-within):has(> :nth-child(2):hover) { --cursor:1; }
+.dock-shelf:has(> :nth-child(3):focus), .dock-shelf:not(:focus-within):has(> :nth-child(3):hover) { --cursor:2; }
+.dock-shelf:has(> :nth-child(4):focus), .dock-shelf:not(:focus-within):has(> :nth-child(4):hover) { --cursor:3; }
+.dock-shelf:has(> :nth-child(5):focus), .dock-shelf:not(:focus-within):has(> :nth-child(5):hover) { --cursor:4; }
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-effects=arcade] .dock-shelf::after { transition:transform 235ms cubic-bezier(.22,.8,.32,1.08); }
+  :root[data-effects=arcade] .shelf-log .cargo-stamp { transition:transform 170ms ease-out; }
+  :root[data-effects=arcade] .shelf-log:focus .cargo-stamp { transform:translateY(-3px); }
+}
 /* One readout, in priority order: controller, pointer, latest receipt. */
 .shelf-log:focus,
 .dock-shelf:not(:focus-within) .shelf-log:hover,
 .dock-shelf:not(:focus-within) .shelf-log:last-child {
-  --marker:var(--outcome);
   --readout:flex;
 }
 .dock-shelf:not(:focus-within) .shelf-log:hover ~ .shelf-log:last-child {
-  --marker:transparent;
   --readout:none;
 }
 .idle-copy .delivery {
@@ -2445,8 +2463,7 @@ body[data-scene=blocked] header { border-bottom-color:#c16b61; }
 .delivery span { overflow:hidden; text-overflow:ellipsis; }
 @media (min-width:720px) and (min-aspect-ratio:6/5) and (max-height:730px) {
   .idle-copy:has(.dock-shelf) { display:flex; align-items:center; gap:10px; padding-bottom:20px; width:70%; }
-  .dock-shelf { gap:2px; }
-  .shelf-log { width:36px; }
+  .dock-shelf { --step:2px; --size:36px; }
 }
 @media (max-width:719px), (max-aspect-ratio:6/5) {
   .idle-copy:has(.dock-shelf) { width:100%; max-width:100%; }
