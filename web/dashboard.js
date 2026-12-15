@@ -1597,6 +1597,20 @@ function render(follow, liveUpdate = false) {
     archiveView,
   );
   const empty = (text) => '<p class="empty">' + text + "</p>";
+  const issue = byId("recent-issue");
+  const failure = display && panelsFit.matches && archiveView==="projects" && recent.findLast(job => ["failed","timeout","disk_limit","output_limit"].includes(job.state));
+  const space = byId("archive-space");
+  const spare = failure && space.clientHeight - Math.ceil(sideRows.length/projectColumns()) *
+    parseFloat(getComputedStyle(space).getPropertyValue("--row-height"));
+  issue.hidden = !failure || spare<44;
+  if (!issue.hidden && issue.dataset.job!==failure.id) {
+    issue.dataset.job=failure.id;
+    issue.href="/logs/"+encodeURIComponent(failure.id);
+    issue.querySelector("b").textContent=labels[failure.state] || failure.state;
+    issue.querySelector("span").textContent=failure.meta.project+" · "+failure.meta.label;
+    issue.querySelector("time").textContent=resultTime(failure.finished);
+    issue.title="Última falha ou limite nos resultados recentes · "+failure.meta.label;
+  }
   const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
   const idleScene = trulyIdle && !filter.value && workView === "running" ? receivingBay(recent) : "";
   writeRows(
