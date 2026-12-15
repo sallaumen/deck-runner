@@ -213,11 +213,19 @@ function updateDurableFlow(result, stale = false) {
   );
 }
 
+// Durable history is replaced as a whole on each activity fetch. Live
+// occupancy and signal loss can change between those fetches.
+let drawnFlow;
 function renderFlow(active, queued, stale) {
   const newest = Math.max(0, ...flowSamples.keys());
   const history = durableFlow;
   const interval = history ? history.bucket_seconds / 60 + " min" : "15 s";
   const graphStale = stale || (history && durableFlowStale);
+  if (history && drawnFlow?.history === history && drawnFlow.stale === stale &&
+      drawnFlow.graphStale === graphStale && drawnFlow.active === active.length &&
+      drawnFlow.queued === queued.length) return;
+  // Session samples are mutable and may have gaps even at the same occupancy.
+  drawnFlow = history ? {history,stale,graphStale,active:active.length,queued:queued.length} : null;
   for (const card of document.querySelectorAll(".flow-card")) {
     const key = card.dataset.series;
     const values = history ? history.queue[key] : [...flowSamples.values()].map(sample => sample[key]).filter(validNumber);
@@ -271,12 +279,21 @@ function usageTone(usage) {
   return usage == null ? "unknown" : usage >= 90 ? "critical" : usage >= 75 ? "warning" : "normal";
 }
 
+function instrumentText(id, text) {
+  const el = byId(id);
+  if (el.textContent !== text) el.textContent = text;
+}
+function instrumentLevel(el, level) {
+  const next = String(level);
+  if (el.style.getPropertyValue("--level") !== next) el.style.setProperty("--level", next);
+}
 function setInstrument(id, value, usage, detail, tone) {
-  byId(id).textContent = value;
+  instrumentText(id, value);
   const card = byId(id + "-instrument");
-  card.dataset.tone = tone || usageTone(usage);
-  card.style.setProperty("--level", (usage ?? 0) / 100);
-  if (detail != null) byId(id + "-detail").textContent = detail;
+  const next = tone || usageTone(usage);
+  if (card.dataset.tone !== next) card.dataset.tone = next;
+  instrumentLevel(card, (usage ?? 0) / 100);
+  if (detail != null) instrumentText(id + "-detail", detail);
 }
 
 // Ambient direction is derived from work, not from animation or fabricated utilization.
@@ -468,20 +485,20 @@ function renderInstruments(status, active, queued, stale) {
   setInstrument("cpu", pctValue(cpu), cpu, cpu == null ? "Sem leitura" :
     (status.cpu_count ? status.cpu_count + " CPUs lógicas" : "Uso do host"));
   setInstrument("gpu", pctValue(gpu), gpu, gpu == null ? "Sem leitura" : validNumber(status.gpu_vram_used) ? gib(status.gpu_vram_used) + " GiB VRAM" : "Uso do host");
-  byId("vcn-value").textContent=pctValue(vcn);
+  instrumentText("vcn-value", pctValue(vcn));
   byId("vcn-readout").dataset.tone=usageTone(vcn);
   const temp=stale?null:(status.gpu_temperature_c??extra.gpu_temperature_c);
   const battery=stale?null:extra.battery;
-  byId("thermal-value").textContent=Number.isFinite(temp)?Math.round(temp)+"°":"—";
-  byId("thermal-detail").textContent=validNumber(extra.gpu_clock_mhz)?extra.gpu_clock_mhz+" MHz":"";
-  byId("battery-value").textContent=pctValue(percent(battery?.percent));
+  instrumentText("thermal-value", Number.isFinite(temp)?Math.round(temp)+"°":"—");
+  instrumentText("thermal-detail", validNumber(extra.gpu_clock_mhz)?extra.gpu_clock_mhz+" MHz":"");
+  instrumentText("battery-value", pctValue(percent(battery?.percent)));
   const state={charging:"Carregando",discharging:"Em uso",full:"Carga completa"}[battery?.status];
-  byId("battery-detail").textContent=state||(battery?.external_power?"Fonte externa":"");
+  instrumentText("battery-detail", state||(battery?.external_power?"Fonte externa":""));
   byId("battery-value").parentElement.toggleAttribute("data-plugged",!!battery?.external_power);
   for (const [id, reading] of [["vcn", vcn], ["thermal", temp], ["battery", percent(battery?.percent)]]) {
     const meter = byId(id + "-meter");
     const known = Number.isFinite(reading);
-    meter.style.setProperty("--level", known ? reading / 100 : 0);
+    instrumentLevel(meter, known ? reading / 100 : 0);
     meter.parentElement.toggleAttribute("data-missing", !known);
   }
   byId("vcn-readout").setAttribute("aria-label","Abrir aceleradores · "+

@@ -2619,6 +2619,8 @@ body:not(.display) #filter { min-height:30px; }
 #interval-rows td { position:relative; width:28%; }
 #interval-rows td svg { transform:scaleX(-1); position:absolute; bottom:5px; right:4px; width:calc(100% - 16px); }
 #interval-rows button { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; text-align:left; background:none; border:0; box-shadow:none; padding:4px; outline-offset:-2px; }
+#interval-rows [data-flow-peak] { flex-wrap:wrap; gap:2px 8px; }
+#interval-rows [data-flow-peak] small { color:var(--warm); font-size:12px; }
 #interval-rows button svg { flex:none; }
 :is(#activity-totals,#interval-rows) tr:has(button:enabled) { cursor:pointer; }
 #interval-rows tr:is(:focus-within,:has([aria-pressed=true])) { background:#ffbf5226; color:#ffd58a; }

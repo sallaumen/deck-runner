@@ -60,7 +60,7 @@
   function inspectBucket(index, {start, bucket_seconds, queue}, rows, left, right) {
     const flowOnly = !rows;
     byId("interval-title").textContent = flowOnly ? "Fluxo da estação" : "Ritmo por projeto";
-    const headings = flowOnly ? ["Estação", "No fim", "Pico"] : ["Projeto", "Envios", "Tempo em execução"];
+    const headings = flowOnly ? ["Pico do período", "No fim", "Pico local"] : ["Projeto", "Envios", "Tempo em execução"];
     dialog.querySelectorAll("thead th").forEach((th,i) => th.textContent = headings[i]);
     // Match the two chart scales even when stepping across quiet intervals.
     function reading(row, value, ratio, dashed = false) {
@@ -77,13 +77,35 @@
       previous.setAttribute("aria-disabled", String(!index));
       next.setAttribute("aria-disabled", String(index === last));
       const body = byId("interval-rows");
+      const focused = document.activeElement.closest("#interval-rows tr")?.sectionRowIndex;
       if (flowOnly) {
-        body.innerHTML = ["queued","running"].map((key,n) =>
-          `<tr><th scope="row">${n ? "Executando" : "Na fila"}</th><td>${number.format(queue[key][i])}</td><td>${number.format(queue[key+"_peak"][i])}</td></tr>`
-        ).join("") + `<tr><th scope="row">Encerradas no intervalo</th><td colspan="2">${number.format(queue.finished[i])}</td></tr>`;
+        const series = [
+          ["Fila", queue.queued_peak, queue.queued],
+          ["Executando", queue.running_peak, queue.running],
+          ["Encerradas", queue.finished]
+        ];
+        body.innerHTML = series.map(([label, values, end]) => {
+          const peak = Math.max(...values);
+          const at = values.lastIndexOf(peak);
+          const jump = `<button data-flow-peak="${at}" ${peak ? "" : "disabled"}
+            aria-label="${label} · ${peak ? "Ir ao pico de " + peak : "Sem atividade"}">
+            ${label}<small>${peak ? peak + " ↗" : "—"}</small></button>`;
+          const reading = end
+            ? `<td>${number.format(end[i])}</td><td>${number.format(values[i])}</td>`
+            : `<td colspan="2">${number.format(values[i])}</td>`;
+          return `<tr><th scope="row">${jump}</th>${reading}</tr>`;
+        }).join("");
+        for (const row of body.rows) {
+          const button = row.querySelector("button");
+          if (button.disabled) continue;
+          row.onclick = () => {
+            button.focus({preventScroll:true});
+            show(Number(button.dataset.flowPeak));
+          };
+        }
+        if (focused !== undefined) body.rows[focused].querySelector("button").focus();
         return;
       }
-      const focused = document.activeElement.closest("#interval-rows tr")?.sectionRowIndex;
       body.innerHTML = rows.map(row =>
         `<tr><th scope="row">${traceButton(row)}</th>
           ${reading(row, number.format(row.requests[index]), row.requests[index] / left)}
@@ -199,7 +221,7 @@
     }
   }
   function pickTrace(event) {
-    const button = event.target.closest("tr")?.querySelector("button:enabled");
+    const button = event.target.closest("tr")?.querySelector("button[data-project]:enabled");
     if (!button) return;
     const name = button.dataset.project;
     if (plot.hidden) showFlow(false);
