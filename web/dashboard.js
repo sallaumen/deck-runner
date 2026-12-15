@@ -2173,6 +2173,14 @@ function showComparison({periods, signed}, length) {
 }
 function renderWeeklyDetails(counts, dates, total, active) {
   const closed = counts.slice(0,-1);
+  let length=0, longest=0, last=-1;
+  closed.forEach((count,index)=>{
+    length=count>0 ? length+1 : 0;
+    if (length>=longest && length>1) {
+      longest=length;
+      last=index;
+    }
+  });
   const highest = Math.max(0,...closed);
   const peakDay = closed.lastIndexOf(highest);
   const peakButton = byId("day-peak");
@@ -2180,7 +2188,8 @@ function renderWeeklyDetails(counts, dates, total, active) {
   peakButton.title = highest ? dates[peakDay]+" · "+highest+" envios" : "Sem envios em dias completos";
   peakButton.onclick = () => readDay(peakDay,true);
   const summary = (active===1?'1 dia ativo':active+' dias ativos') + ' · ' + total + (total===1?' envio':' envios');
-  byId('weekly-description').textContent = summary + ' · UTC. A comparação exclui hoje.';
+  const chain=longest ? " · Melhor série de dias completos · "+longest+" dias seguidos" : "";
+  byId('weekly-description').textContent = summary + chain + ' · UTC. A comparação exclui hoje.';
   const buttons = byId('weekly-period').querySelectorAll('button');
   const week = compareDays(counts, dates, 7);
   const compare = button => {
@@ -2209,6 +2218,10 @@ function renderWeeklyDetails(counts, dates, total, active) {
       day.dataset.day = index;
       day.textContent=count ?? '–';
       day.title=dates[index]+' · '+(count===null?'Sem histórico':count+' envios');
+      if(index<=last && index>last-longest) {
+        day.classList.add("best-run");
+        day.title+=" · Melhor série de dias completos";
+      }
       day.setAttribute('aria-label',day.title);
       if(count!==null) day.style.setProperty('--height',100*count/peak+'%');
       if(index===83) day.className='today';
