@@ -57,6 +57,52 @@
       delete target.dataset.dispatchTouched;
     }
   }
+  const stagger = 85, crossing = 720;
+
+  // The queue may advance once the last clamp has lifted its parcel clear.
+  function indexRail(rail, previous, running, scene) {
+    if (!permitted()) return;
+    const lastLift = scene.moves.findLastIndex(move => move.kind === "admit");
+    const delay = running || lastLift < 0 ? 0 : lastLift * stagger + Math.round(crossing * .30);
+    const timing = {id:"dispatch-index", duration:480, delay, fill:"backwards"};
+    for (const cell of rail.querySelectorAll("[data-package]")) {
+      const id = cell.dataset.package;
+      const old = previous.get(id);
+      if (!old) {
+        if (!scene.transfers.has(id)) {
+          cell.animate([
+            {opacity:0, transform:"translate(14px,-2px)", easing:"ease-out"},
+            {opacity:1, transform:"translate(-1px,1px)", offset:.65, easing:"ease-in-out"},
+            {opacity:1, transform:"none"}
+          ], timing);
+        }
+        continue;
+      }
+      const dx = old.left - cell.getBoundingClientRect().left;
+      if (Math.abs(dx) <= 1) continue;
+
+      // One path for the parcel, chain and pinion. Limit recoil even when
+      // several stations clear together, so adjacent parcels stay separate.
+      const recoil = Math.sign(dx) * Math.min(2, Math.abs(dx) * .05);
+      const path = transform => [
+        {transform:transform(dx), easing:"cubic-bezier(.35,0,.24,1)"},
+        {transform:transform(-recoil), offset:.72, easing:"ease-in-out"},
+        {transform:transform(0)}
+      ];
+      const frames = path(x => `translateX(${x}px)`);
+      cell.animate(frames, timing);
+      if (running || dx < 0 || rail.querySelector(".queue-chain")) continue;
+      const chain = document.createElement("span"), gear = document.createElement("i");
+      chain.className = "queue-chain";
+      gear.className = "feed-gear";
+      chain.style.left = gear.style.left = cell.offsetLeft + "px";
+      rail.append(chain, gear);
+      const radius = gear.offsetWidth / 2;
+      if (radius) gear.animate(path(x => `rotate(${(x - dx) / radius}rad)`), {...timing, fill:"both"});
+      const step = chain.animate(frames, timing);
+      step.onfinish = step.oncancel = () => { chain.remove(); gear.remove(); };
+    }
+  }
   function play(scene){
     if(!scene?.moves.length||!permitted())return;
     const moving = document.getElementById("dispatch-effects");
@@ -78,7 +124,7 @@
       const admit = move.kind === "admit";
       // A simultaneous batch has room for only one enlarged seal.
       const stamp = !admit && !stamped && document.body.dataset.pixelArt === 'ready';
-      const delay = index * 85, duration = admit ? 720 : stamp ? 1420 : 950;
+      const delay = index * stagger, duration = admit ? crossing : stamp ? 1420 : 950;
       if (admit) {
         const clamp = document.createElement('i');
         clamp.className = 'receiving-clamp';
@@ -141,14 +187,17 @@
       animation.finished.then(()=>ghost.remove(),()=>ghost.remove());
       target.dataset.dispatchTouched="true";
       const settle=target.animate(admit?
-        [{opacity:0},{opacity:1,transform:"translateY(1px)",offset:.08},{opacity:1,transform:"none"}]:
+        [{opacity:0,transform:"none"},
+         {opacity:1,transform:"translateY(1px) scaleY(.94)",offset:.14},
+         {opacity:1,transform:"translateY(-1px)",offset:.52},
+         {opacity:1,transform:"none"}]:
         [{transform:"scaleY(1)"},{transform:"scaleY(1.8)",offset:.5},{transform:"scaleY(1)"}],
-        {id:"dispatch-settle",duration:admit?190:380,delay:delay+duration-(admit?12:160),easing:"ease-out",fill:admit?"backwards":"none"});
+        {id:"dispatch-settle",duration:admit?240:380,delay:delay+duration-(admit?12:160),easing:"ease-out",fill:admit?"backwards":"none"});
       settle.finished.then(()=>delete target.dataset.dispatchTouched,()=>delete target.dataset.dispatchTouched);
     }
   }
   if(typeof module==="object"&&module.exports){module.exports={plan};return;}
-  window.dispatchMotion={plan,prepare,play,stop};
+  window.dispatchMotion={plan,prepare,indexRail,play,stop};
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
   document.addEventListener("station-resync",stop);
   const guard = new MutationObserver(()=>{if(!permitted())stop();});
