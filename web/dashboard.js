@@ -338,7 +338,7 @@ function noticeOrder(a,b) {
     (b.finished||b.started||b.created)-(a.finished||a.started||a.created);
 }
 let petEvent=null,petLastMessage='',dispatchScene=null;
-function renderPet(title,detail,tone,solo){
+function renderPet(title,detail,tone,solo,scope=''){
   const pet=byId('pet-console');
   // The sensor strip still shows high load. Admission blockers take precedence here.
   const urgent = resultRank[petEvent?.state] >= resultRank.interrupted;
@@ -354,7 +354,7 @@ function renderPet(title,detail,tone,solo){
     "Conexão interrompida":"Sem sinal",
     "Admissão aguardando":"Aguardando admissão"
   };
-  const speechTitle=event?.title||(solo?'Estou de olho!':'')||guidance[title]||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
+  const speechTitle=event?.title||scope||(solo?'Estou de olho!':'')||guidance[title]||(['Aceleradores','Estação sob alta carga','RAM para testes','Margem extra restrita'].includes(title)?title:({idle:'Estou pronto!',warning:'Preciso de atenção',critical:'Preciso da sua ajuda',normal:'Processando tarefas'}[tone]||title));
   const speechDetail=event?.detail||(solo?solo.meta.project+' · '+solo.meta.label:detail||title);
   const signature=speechTitle+'|'+speechDetail.replace(/\d+(?:[.,]\d+)?%/g,'%')+'|'+tone;
   pet.dataset.expression=offline||!data?.alive?'offline':event?.state||({warning:'warning',critical:'critical',idle:'idle',normal:'focused'}[tone]||'idle');
@@ -428,7 +428,15 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
     label = "Motivos";
   }
   attentionAction.hidden=!action;attentionAction.dataset.action=action;attentionAction.textContent=label;
-  renderPet(title,detail,tone,active.length===1 && !action && tone==='normal' ? active[0] : null);
+  const watching = !action && tone==="normal";
+  const scoped = watching && filter ? active.filter(job=>job.meta.project===filter) : active;
+  const solo = watching && scoped.length===1 ? scoped[0] : null;
+  let scope = "";
+  if (watching && filter) {
+    scope = !scoped.length ? "Sem execução aqui" : solo ? "De olho no teste" : scoped.length+" em execução";
+    if (!solo) detail = filter+" · "+active.length+" no total";
+  }
+  renderPet(title,detail,tone,solo,scope);
 }
 
 function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure) {
