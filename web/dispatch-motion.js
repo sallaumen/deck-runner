@@ -58,6 +58,8 @@
     }
   }
   const stagger = 85, crossing = 720;
+  // The jaws and carriage share contact times, including delayed transfers.
+  const gripAt = .08, releaseAt = 1-gripAt;
 
   // The queue may advance once the last clamp has lifted its parcel clear.
   function indexRail(rail, previous, running, scene) {
@@ -130,8 +132,8 @@
         const clamp = document.createElement('i');
         clamp.className = 'receiving-clamp';
         ghost.append(clamp);
-        clamp.animate([{transform:'scaleX(1.45)'},{transform:'none',offset:.16},
-          {transform:'none',offset:.84},{transform:'scaleX(1.45)'}],{duration,delay,fill:'both',id:'dispatch-grip'});
+        clamp.animate([{transform:'scaleX(1.45)'},{transform:'none',offset:gripAt},
+          {transform:'none',offset:releaseAt},{transform:'scaleX(1.45)'}],{duration,delay,fill:'both',id:'dispatch-grip'});
       } else if (stamp) {
         stamped = true;
         const plate = document.createElement('i'), seal = document.createElement('b');
@@ -171,8 +173,10 @@
       const press = stamp && at(document.getElementById('running-packs').getBoundingClientRect().right-a.left-a.width/2, -a.height*.42);
       const curve = admit ? [
         {transform:"none"},
-        {transform:at(0,-lift),offset:.16,easing:"ease-in-out"},
-        {transform:at(dx,dy-lift),offset:.84},
+        {transform:"none",offset:gripAt,easing:"cubic-bezier(.35,0,.25,1)"},
+        {transform:at(0,-lift),offset:.22,easing:"cubic-bezier(.4,0,.25,1)"},
+        {transform:at(dx,dy-lift),offset:.78,easing:"cubic-bezier(.5,0,.75,.6)"},
+        {transform:at(dx,dy),offset:releaseAt},
         {transform:at(dx,dy)}
       ] : stamp ? [
         {transform:"none",opacity:1,easing:"ease-out"},
