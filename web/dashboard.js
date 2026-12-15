@@ -1793,16 +1793,20 @@ function showOffline() {
   byId("message").textContent =
     "Tentando reconectar ao Deck. Os dados exibidos são da última leitura.";
 }
+let statusRequest;
 async function refresh() {
   if (pending) return;
   pending = true;
+  const request = statusRequest = new AbortController();
+  const timer = setTimeout(()=>request.abort(),8000);
   try {
     const r = await fetch("/api/status", {
       cache: "no-store",
-      signal: AbortSignal.timeout(8000),
+      signal: request.signal,
     });
     if (!r.ok) throw Error();
     const incoming = await r.json();
+    if (statusRequest !== request) return;
     const previous = offline || resync ? null : data;
     if (!previous?.alive || previous.instance !== incoming.instance) petEvent = null;
     if (display) trackContinuing(incoming, previous);
@@ -1828,6 +1832,7 @@ async function refresh() {
       : diskBlocked ? "Envios bloqueados" : "Executor ativo";
     byId("connection").classList.toggle("online", data.alive && !diskBlocked);
   } catch {
+    if (statusRequest !== request) return;
     sampleTime = stationTime();
     advancing = false;
     offline = true;
@@ -1841,8 +1846,12 @@ async function refresh() {
     if (data) render();
     else showOffline();
   } finally {
+    clearTimeout(timer);
     pending = false;
-    document.dispatchEvent(new Event("station-refresh"));
+    if (statusRequest === request) {
+      statusRequest = null;
+      document.dispatchEvent(new Event("station-refresh"));
+    }
     if (retryRefresh && !document.hidden) {
       retryRefresh = false;
       queueMicrotask(refresh);
@@ -2026,6 +2035,9 @@ function connect() {
 }
 document.addEventListener("visibilitychange", connect);
 window.addEventListener("pagehide", () => {
+  retryRefresh = false;
+  statusRequest?.abort();
+  statusRequest = null;
   clearTimeout(clockTimer);
   resync = true;
   events?.close();
