@@ -62,7 +62,9 @@ da instância. Limpar o nome mostra o nome do símbolo escolhido. **Usar ícone 
 volta à configuração do executor ou, na ausência dela, ao ícone automático.
 Os símbolos de Steam Deck, Windows e Mac identificam a estação localmente. A conexão e a fila permanecem as mesmas.
 
-Na tela do Deck, os pacotes compactos usam 12 pixels para o ícone ao lado da sigla da tarefa ou da posição na fila. Nos controles, o trilho estreito mostra só o símbolo do projeto. A doca vazia tem uma ilustração estática e só aparece quando o executor está disponível e sem tarefas. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.
+A fila mostra a ordem de chegada global. Ao entrar em execução, o pacote na garra passa a mostrar a vaga atribuída pelo executor dentro do projeto. A vaga aparece também na linha e no log, contando a partir de 01. Ela permanece estável quando outra tarefa termina. Sem uma vaga informada, vale o símbolo ou a sigla do tipo de tarefa. Em 800 × 500, o pacote reserva 12 px para o ícone do projeto e mantém só um código ao lado. Em 1280 × 800, o símbolo do tipo cabe junto ao número da vaga.
+
+Nos controles, o trilho estreito mostra só o símbolo do projeto. A doca vazia tem uma ilustração estática e só aparece quando o executor está disponível e sem tarefas. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.
 
 ## Consultas no painel
 

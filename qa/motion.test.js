@@ -358,9 +358,13 @@ test(
       await page.evaluate(()=>window.dispatchMotion.stop());
       const head = job(100, "queued", 21), tail = job(101, "queued", 22);
       await update([head, tail]);
-      await update([job(100, "running", 23), tail]);
+      const admitted = job(100, "running", 23);
+      admitted.meta.lane = 3;
+      await update([admitted, tail]);
       const carriage = page.locator(".dispatch-ghost");
       assert.equal(await carriage.getAttribute("data-transfer"), "admit");
+      assert.equal(await carriage.locator(".packet-rank").count(),0);
+      assert.equal(await carriage.locator(".packet-code.numbered").textContent(),"04");
       assert.equal(await page.locator("#running-packs .loaded").evaluate(el => getComputedStyle(el).opacity), "0");
       const travel = await page.locator("#waiting-packs .loaded, .queue-chain")
         .evaluateAll(nodes => nodes.map(node => getComputedStyle(node).transform));

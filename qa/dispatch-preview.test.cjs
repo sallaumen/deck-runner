@@ -31,6 +31,14 @@ test('command types use argv rather than repository or label',()=>{
     assert.equal(actual.id,kind); assert.equal(actual.label,label);
   }
 });
+test('project lanes come only from a live assignment',()=>{
+  const lane = (value,state='running') => context.projectLane({state,meta:{lane:value}});
+  assert.equal(lane(0),'01');
+  assert.equal(lane(31),'32');
+  for (const invalid of [undefined,null,'0',-1,.5,32]) assert.equal(lane(invalid),'');
+  for (const state of ['queued','passed','failed']) assert.equal(lane(2,state),'');
+  assert.equal(context.projectLane(null),'');
+});
 test('arrival rank and position within project never change for filtering',()=>{
   const q=[job('1','a'),job('2','b'),job('3','a')];
   const f=queueFacts(status,[],q,false);

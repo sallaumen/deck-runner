@@ -202,9 +202,11 @@
       job?.meta.label || (view.isLog ? "Log da tarefa" : "Detalhes da tarefa");
     if (byId("dialog-title").textContent !== title)
       byId("dialog-title").textContent = title;
+    const lane = !offline && data?.alive ? projectLane(job) : "";
     const details = [
       view.isLog ? "Log" : "Detalhes",
       job?.meta.project,
+      lane && "Vaga " + lane,
       job?.meta.owner,
       state,
       job?.meta.command?.join(" "),

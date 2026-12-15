@@ -1681,7 +1681,40 @@ body[data-art=ready] .resource-meter,body[data-art=ready] .aux-meter i{backgroun
 .rail-pack.loaded .packet-project { position:absolute; top:1px; margin:0; left:50%; transform:translateX(-50%); color:var(--pack-ink); }
 .packet-project svg { display:block; width:18px; height:18px; }
 .rail-pack.loaded :is(.packet-code,.packet-rank) { position:absolute; bottom:2px; inset-inline:0; text-align:center; margin:0; width:auto; font:700 10px/1 var(--sans); color:#ffefd4; }
-.waiting-rail .packet-code { display:none; }
+.lane-note { display:none; }
+.display .task-tab:has(.numbered) .lane-note {
+  display:inline;
+  font:500 11px/1 var(--sans);
+  margin-left:4px;
+  color:#bdcece;
+}
+.display .rail-pack.loaded .packet-code.numbered {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  bottom:1px;
+  font:700 12px/1 var(--sans);
+  font-variant-numeric:tabular-nums;
+}
+.display .packet-code.numbered .task-symbol { margin:0; }
+.task-lane {
+  display:inline-block;
+  margin-right:6px;
+  padding:1px 4px;
+  background:#b2e1d6;
+  color:#112328;
+  font:700 12px/1 var(--sans);
+  font-variant-numeric:tabular-nums;
+  vertical-align:1px;
+}
+@media(max-height:680px) {
+  .display .rail-pack.loaded .packet-code.numbered { font-size:10px; bottom:auto; }
+  .task-lane { font-size:11px; vertical-align:0; }
+}
+@media(max-width:719px) {
+  .display .task-tab:has(.numbered) .lane-note, .fifo-note { display:none; }
+}
 .task-symbol { width:10px; height:10px; vertical-align:-1px; shape-rendering:crispEdges; }
 .task-kind-label .task-symbol { margin-right:4px; }
 .packet-code .task-symbol { display:block; margin:auto; }
