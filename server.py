@@ -10,6 +10,7 @@ import live
 import storage
 import telemetry
 import scheduler
+import relay
 import argparse
 import contextlib
 from datetime import datetime, timezone
@@ -302,6 +303,8 @@ def gate():
         return "Pausado: tarefas novas aguardam na fila."
     if shutil.disk_usage(ROOT).free < storage.ADMIT_AT:
         return "Espaço baixo. Novos testes exigem 15 GiB livres, com 10 GiB reservados para o Deck."
+    if setting("cpu_guard") == "1":
+        return "CPU saturada. Aguardando alívio ou envio manual ao Mac."
     if available_memory() < (DEFAULT_MIB + DESKTOP_MIB) * MIB:
         return "Aguardando memória livre no Deck."
     return ""
@@ -488,9 +491,12 @@ def status():
                         ORDER BY finished DESC, id DESC LIMIT 1)
                 FROM projects AS p WHERE coalesce(json_extract(config,'$.enabled'),1) = 1
             ) ORDER BY created DESC""").fetchall()
-        active = [(json.loads(r["meta"]), r["memory"]) for r in rows if r["state"] == "running"]
+        mac = relay.view(c, observed_at)
+        active = [(json.loads(r["meta"]), r["memory"]) for r in rows
+                  if r["state"] == "running" and r["id"] != mac.get("job")]
         queue = [(r["id"], json.loads(r["meta"])) for r in sorted(rows, key=lambda r: (r["created"], r["id"]))
-                 if r["state"] == "queued"]
+                 if r["state"] == "queued" and not (
+                     mac.get("phase") == "reserved" and json.loads(r["meta"])["project"] == mac["project"])]
         _, admission_reason, admission = admission_plan(c, active, queue, slots, project_slots)
     jobs = []
     for row in rows:
@@ -530,6 +536,8 @@ def status():
         memory_limit=DEFAULT_MIB * MIB,
         pool_mib=pool,
         scheduler=admission,
+        mac=mac,
+        cpu_guard=setting("cpu_guard") == "1",
         reserve_mib=DESKTOP_MIB,
         cpu_limit=3,
         pool_cpus=effective_cpu_pool if effective_cpu_pool is not None else POOL_CPUS,
@@ -602,7 +610,8 @@ def ingest(stream):
                         raise ValueError("Espaço insuficiente para armazenar o teste.")
                     f.write(chunk)
         package.unlink()
-        meta.pop("reservation_mib", None)
+        for key in ("reservation_mib", "executor", "runtime_image", "architecture", "lane"):
+            meta.pop(key, None)
         meta["bundle_sha256"] = file_digest(folder / "snapshot.bundle")
         with contextlib.closing(db()) as c, c:
             c.execute("BEGIN IMMEDIATE")
@@ -615,6 +624,7 @@ def ingest(stream):
                 "INSERT INTO jobs (id,meta,state,created) VALUES (?,?,?,?)",
                 (job, json.dumps(meta), "queued", time.time()),
             )
+            relay.on_submit(c, job, meta)
         return {
             "id": job,
             "state": "queued",
@@ -632,9 +642,12 @@ def claim():
         paused = c.execute("SELECT value FROM settings WHERE key='paused'").fetchone()
         if paused and paused[0] == "1":
             return None
+        if relay.read(c, "cpu_guard") == 1:
+            return None
+        slot = relay.read(c, "mac_slot")
         active = [
             (json.loads(r["meta"]), r["memory"])
-            for r in c.execute("SELECT meta,memory FROM jobs WHERE state='running'")
+            for r in c.execute("SELECT meta,memory FROM jobs WHERE state='running' AND id<>?", (slot.get("job",""),))
         ]
         slots, project_slots = slot_limits(c)
         if len(active) >= slots or shutil.disk_usage(ROOT).free < storage.ADMIT_AT:
@@ -645,6 +658,8 @@ def claim():
                 "SELECT id,meta FROM jobs WHERE state='queued' ORDER BY created,id"
             )
         ]
+        if slot.get("phase") == "reserved":
+            queue = [(j, m) for j, m in queue if m["project"] != slot["project"]]
         decision, _, _ = admission_plan(c, active, queue, slots, project_slots)
         if decision is None:
             return None
@@ -669,6 +684,9 @@ def cancel(job):
             "UPDATE jobs SET state='cancelled',finished=? WHERE id=? AND state='queued'",
             (time.time(), job),
         )
+        slot = relay.read(c, "mac_slot")
+        if slot.get("job") == job and slot["phase"] == "reserved":
+            relay.change(c)
 
 
 def stop_container(job):
@@ -996,8 +1014,16 @@ def cleanup():
 
 
 def worker():
+    guard = scheduler.CpuGuard()
+    setting("cpu_guard", "0")
+    last = False
     while True:
         try:
+            blocked = guard.sample(time.monotonic(), cpu_usage())
+            if blocked != last:
+                setting("cpu_guard", "1" if blocked else "0")
+                last = blocked
+            relay.expire(db, ROOT)
             if not gate() and (job := claim()):
                 try:
                     threading.Thread(target=execute, args=(job,), daemon=True).start()
@@ -1175,6 +1201,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send("Invalid request", code=400)
         if not secrets.compare_digest(form.get("token", [""])[0], TOKEN):
             return self.send("Invalid token; reload the page", code=403)
+        if self.path == "/mac":
+            try:
+                relay.select(db, ROOT, form.get("action", [""])[0],
+                             form.get("target", [""])[0], form.get("revision", [""])[0])
+            except ValueError as e:
+                return self.send(str(e), "text/plain; charset=utf-8", 409)
+            return self.send("", code=204)
         if self.path == "/storage/clean":
             started = self.server.inventory.clean(form.get("plan", [""])[0])
             return self.send(json.dumps({"started": started}), "application/json", code=202 if started else 409)
@@ -1233,7 +1266,7 @@ def serve():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         setting("heartbeat", 0)
         with contextlib.closing(db()) as c:
-            rows = c.execute("SELECT id FROM jobs WHERE state='running'").fetchall()
+            rows = c.execute("SELECT id FROM jobs WHERE state='running' AND json_extract(meta,'$.executor') IS NOT 'mac'").fetchall()
         for row in rows:
             stop_container(row["id"])
             update(
@@ -1274,6 +1307,7 @@ def main():
         "action",
         choices=[
             "serve",
+            "mac",
             "register",
             "remove",
             "submit",
@@ -1289,6 +1323,8 @@ def main():
     args = parser.parse_args()
     with contextlib.closing(db()):
         pass
+    if args.action == "mac":
+        return relay.bridge(db, ROOT, sys.stdin, sys.stdout)
     if args.action == "serve":
         return serve()
     if args.action == "register":

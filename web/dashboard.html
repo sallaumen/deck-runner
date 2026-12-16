@@ -230,6 +230,14 @@
                 <span class="task-tab-label"><span>Na fila <small class="fifo-note">ordem de chegada</small></span><b id="waitingCount">—</b></span>
                 <span class="task-rail waiting-rail" id="waiting-packs" aria-hidden="true"></span>
               </button>
+              <button id="mac-open" type="button" aria-haspopup="dialog" hidden>
+                <svg viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges">
+                  <path fill="#081616" d="M2 0h18v13h2v3H0v-3h2z"/>
+                  <path fill="currentColor" d="M3 1h16v11H3z M1 13h8v1h4v-1h8v2H1z"/>
+                  <path fill="#112328" d="M4 2h14v9H4z"/>
+                  <path fill="currentColor" d="M6 4h2v1h1v1h1v1H9v1H8v1H6V8h1V7h1V6H7V5H6zM11 8h5v1h-5z"/>
+                </svg><span>Mac</span>
+              </button>
             </div>
           </div>
           <div class="list-space" id="work-space">
@@ -517,6 +525,20 @@
         <button>Voltar</button>
       </form>
     </dialog>
+    <dialog id="mac-dialog" aria-labelledby="mac-title" aria-describedby="mac-note">
+      <div class="mac-strip"><span>DECK RUNNER</span><b id="mac-status"></b></div>
+      <h2 id="mac-title">Executar no MacBook</h2>
+      <label id="mac-selection">Projeto<select id="mac-project"></select></label>
+      <div id="mac-package"><div id="mac-stamp" aria-hidden="true"></div>
+        <div><strong id="mac-label"></strong><small id="mac-meta"></small></div>
+      </div>
+      <code id="mac-command"></code>
+      <p id="mac-note" role="status"></p>
+      <div class="dialog-actions">
+        <button id="mac-close" autofocus>Voltar</button>
+        <button id="mac-confirm">Enviar ao Mac</button>
+      </div>
+    </dialog>
     <dialog id="limits-dialog" aria-labelledby="limits-title">
       <h2 id="limits-title">Ajustar vagas</h2>
       <div
@@ -693,6 +715,7 @@
     <script src="/assets/activity.js"></script>
     <script src="/assets/limits.js"></script>
     <script src="/assets/storage.js"></script>
+    <script src="/assets/relay.js"></script>
     <script src="/assets/controller.js"></script>
   </body>
 </html>

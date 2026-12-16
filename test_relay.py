@@ -1,0 +1,221 @@
+import base64
+import concurrent.futures
+import contextlib
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import client
+import mac_worker
+import relay
+import scheduler
+import server
+
+
+class MacSlotTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(server, "ROOT", root))
+        self.enterContext(patch.object(server, "available_memory", return_value=10*server.GIB))
+        space = server.shutil.disk_usage(root)._replace(free=32*server.GIB)
+        self.enterContext(patch.object(server.shutil, "disk_usage", return_value=space))
+        server.setting("instance_id", "demo")
+        server.setting("heartbeat", time.time())
+        self.project = server.register(dict(name="fixture", profile="python", common="/demo",
+                                             port=5432, db_user="postgres"))
+        self.job = "a"*12
+        self.poll()
+
+    def rpc(self, op, **kw):
+        return relay.exchange(server.db, server.ROOT, dict(version=1, instance="demo",
+                              owner="session", op=op, **kw))
+
+    def poll(self, free=4096):
+        return self.rpc("poll", projects=["fixture"], free_mib=free)
+
+    def enqueue(self, job=None, budget=1280):
+        job = job or self.job
+        path = server.ROOT / "jobs" / job
+        path.mkdir(parents=True)
+        (path / "snapshot.bundle").write_bytes(b"demo")
+        meta = dict(project="fixture", timeout=30, tree="2"*40, snapshot_commit="3"*40,
+                    command=["python3","-m","unittest"], budget_mib=budget,
+                    bundle_sha256=hashlib.sha256(b"demo").hexdigest())
+        with contextlib.closing(server.db()) as c, c:
+            c.execute("INSERT INTO jobs(id,state,created,meta) VALUES(?,'queued',?,?)",
+                      (job, time.time(), json.dumps(meta)))
+            relay.on_submit(c, job, meta)
+
+    def select(self, action="send", target=None, revision=""):
+        relay.select(server.db, server.ROOT, action, target or self.job, revision)
+
+    def start(self):
+        self.enqueue()
+        self.select()
+        offer = self.poll()
+        token = offer["token"]
+        self.assertEqual(self.rpc("fetch", token=token, offset=0)["chunk"], "ZGVtbw==")
+        self.rpc("start", token=token, image="id", arch="arm64", digest=offer["meta"]["bundle_sha256"])
+        return token
+
+    def test_single_authorization_across_local_and_manual_claims(self):
+        self.enqueue()
+        def take(i):
+            try:
+                if i % 2:
+                    self.select()
+                    return "mac"
+                return server.claim()
+            except ValueError:
+                return None
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            self.assertEqual(sum(bool(j) for j in pool.map(take, range(8))), 1)
+
+    def test_fifo_undo_expiration_and_stale_start(self):
+        self.enqueue()
+        self.enqueue("b"*12)
+        with self.assertRaises(ValueError):
+            self.select(target="b"*12)
+        self.select()
+        offer = self.poll()
+        self.assertIsNone(server.claim())
+        mac = server.status()["mac"]
+        self.assertNotIn("token", mac)
+        self.assertNotIn("owner", mac)
+        self.select("undo", revision=mac["revision"])
+        self.assertTrue(self.rpc("start", token=offer["token"])["stale"])
+        with self.assertRaises(ValueError):
+            self.select()
+        self.select(revision=server.status()["mac"]["revision"])
+        with patch("relay.time.time", return_value=time.time()+121):
+            relay.expire(server.db, server.ROOT)
+        self.assertEqual(server.claim(), self.job)
+
+    def test_next_consumed_once_and_no_reserved_local_resources(self):
+        self.select("next", "fixture")
+        self.enqueue()
+        self.enqueue("b"*12)
+        offer = self.poll()
+        self.assertEqual(offer["job"], self.job)
+        self.rpc("start", token=offer["token"], digest=offer["meta"]["bundle_sha256"], image="id", arch="arm64")
+        self.assertEqual(server.status()["scheduler"]["hard_reserved_mib"], 0)
+        self.assertEqual(server.claim(), "b"*12)
+        self.assertEqual(self.poll(), {})
+
+    def test_logs_resume_after_lost_ack_and_wait_contract(self):
+        token = self.start()
+        text = b"Ran 4 tests in 0.1s\n\nOK\n"
+        chunk = base64.b64encode(text).decode()
+        for offset, expected in [(9,0), (0,len(text)), (0,len(text))]:
+            self.assertEqual(self.rpc("log", token=token, offset=offset, chunk=chunk)["offset"], expected)
+        args = dict(token=token, state="passed", code=0)
+        self.assertEqual(self.rpc("finish", offset=0, **args)["offset"], len(text))
+        self.assertTrue(self.rpc("finish", offset=len(text), **args)["done"])
+        self.assertTrue(self.rpc("finish", offset=len(text), **args)["stale"])
+        folder = server.ROOT/"jobs"/self.job
+        self.assertEqual((folder/"output.log").read_bytes(), text)
+        self.assertFalse((folder/"snapshot.bundle").exists())
+        receipt = json.loads((folder/"result.json").read_text())
+        self.assertEqual(receipt["meta"]["executor"], "mac")
+        self.assertEqual(client.job_summary(receipt)["tree"], "2"*40)
+        self.assertEqual(receipt["state"], "passed")
+
+    def test_cancel_beats_late_success(self):
+        token = self.start()
+        server.cancel(self.job)
+        self.assertTrue(self.rpc("sync", token=token)["cancel"])
+        self.rpc("finish", token=token, state="passed", code=0, offset=0)
+        self.assertEqual(server.jobrow(self.job)["state"], "cancelled")
+
+    def test_expired_running_job_never_reenters_queue(self):
+        token = self.start()
+        with patch("relay.time.time", return_value=time.time()+relay.GRACE+40):
+            relay.expire(server.db, server.ROOT)
+        self.assertEqual(server.jobrow(self.job)["state"], "interrupted")
+        self.assertTrue(self.rpc("sync", token=token)["stale"])
+        self.assertIsNone(server.claim())
+
+    def test_preparation_failure_preserves_position(self):
+        self.enqueue()
+        self.select()
+        token = self.poll()["token"]
+        self.rpc("reject", token=token)
+        self.assertEqual(server.claim(), self.job)
+
+    def test_offline_memory_pause_and_station_mismatch(self):
+        self.enqueue(budget=2560)
+        self.poll(free=2000)
+        with self.assertRaisesRegex(ValueError, "Memória"):
+            self.select()
+        self.poll()
+        with patch("relay.time.time", return_value=time.time()+16), self.assertRaisesRegex(ValueError, "sinal"):
+            self.select()
+        server.setting("paused", "1")
+        with self.assertRaisesRegex(ValueError, "pausada"):
+            self.select()
+        server.setting("instance_id", "other")
+        with self.assertRaises(ValueError):
+            self.poll()
+
+    def test_pause_after_download_invalidates_reservation(self):
+        self.enqueue()
+        self.select()
+        offer = self.poll()
+        server.setting("paused", "1")
+        self.assertTrue(self.rpc("start", token=offer["token"])["stale"])
+        self.assertEqual(server.jobrow(self.job)["state"], "queued")
+
+    def test_cpu_pressure_blocks_only_local_start(self):
+        server.setting("cpu_guard", "1")
+        self.enqueue()
+        self.assertIsNone(server.claim())
+        self.select()
+        self.assertEqual(self.poll()["job"], self.job)
+
+    def test_local_allowlist_must_match_project_and_command(self):
+        self.enqueue()
+        self.select()
+        offer = self.poll()
+        config = {"projects":{"fixture":{"project":self.project}}}
+        mac_worker.validate(config, offer)
+        offer["meta"]["command"] = ["sh"]
+        with self.assertRaises(ValueError):
+            mac_worker.validate(config, offer)
+
+    def test_memory_estimate_accounts_for_other_docker_containers(self):
+        cfg = {"projects": {"sample": {"image": "image-id"}}}
+        values = [str(3072*server.MIB), "image-id", "512MiB / 3GiB\n1GiB / 3GiB"]
+        with patch.object(mac_worker, "ROOT", server.ROOT), patch.object(
+                mac_worker, "docker", side_effect=values), patch.object(mac_worker.sys, "platform", "linux"):
+            self.assertEqual(mac_worker.capabilities(cfg)["free_mib"], 1152)
+
+    def test_next_expires_without_consuming_a_later_submission(self):
+        self.select("next", "fixture")
+        with patch("relay.time.time", return_value=time.time()+301):
+            relay.expire(server.db, server.ROOT)
+        self.enqueue()
+        self.assertEqual(self.poll(), {})
+        self.assertEqual(server.claim(), self.job)
+
+    def test_reservation_cancellation_never_waits_for_mac(self):
+        self.enqueue()
+        self.select()
+        token = self.poll()["token"]
+        server.cancel(self.job)
+        self.assertEqual(server.jobrow(self.job)["state"], "cancelled")
+        self.assertTrue(self.rpc("start", token=token)["stale"])
+        self.assertNotIn("phase", server.status()["mac"])
+
+    def test_cpu_windows_do_not_flap(self):
+        guard = scheduler.CpuGuard()
+        for i in range(0, 10, 2):
+            self.assertFalse(guard.sample(i, 99))
+        self.assertTrue(guard.sample(10, 99))
+        for i in range(12, 26, 2):
+            self.assertTrue(guard.sample(i, 80))
+        self.assertFalse(guard.sample(26, 80))
+        self.assertFalse(guard.sample(29, None))

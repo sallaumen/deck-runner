@@ -37,7 +37,7 @@ def estimate(connection, meta, now=None):
         SELECT state, peak FROM jobs
         WHERE json_extract(meta,'$.project') = ?
           AND json_extract(meta,'$.command') = ?
-          AND finished >= ?
+          AND json_extract(meta,'$.executor') IS NOT 'mac' AND finished >= ?
         ORDER BY finished DESC, id DESC LIMIT ?
     """, (meta["project"], json.dumps(meta["command"], separators=(",", ":")),
           cutoff, HISTORY_LIMIT)).fetchall()
@@ -77,3 +77,27 @@ def permits_elastic(sample):
     # PSI measures time stalled waiting for a resource, not just utilization.
     # Missing telemetry or sustained contention never enables extra admission.
     return cpu is not None and memory is not None and cpu < 25 and memory < 1
+
+
+class CpuGuard:
+    """Use whole windows, not the cadence of HTTP status requests."""
+    def __init__(self):
+        self.samples = []
+        self.blocked = False
+
+    def sample(self, now, usage):
+        if usage is None or (self.samples and now - self.samples[-1][0] > 6):
+            self.samples.clear()
+            self.blocked = False
+        if usage is None:
+            return False
+        self.samples.append((now, usage))
+        window = 15 if self.blocked else 10
+        while len(self.samples) > 1 and self.samples[1][0] <= now-window:
+            self.samples.pop(0)
+        if now - self.samples[0][0] >= window:
+            average = sum(x for _, x in self.samples) / len(self.samples)
+            if (self.blocked and average < 85) or (not self.blocked and average >= 95):
+                self.blocked = not self.blocked
+                self.samples = [(now, usage)]
+        return self.blocked

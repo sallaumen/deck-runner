@@ -54,6 +54,7 @@ def install():
             "storage.py",
             "telemetry.py",
             "scheduler.py",
+            "relay.py",
             "profiles.py",
             "settings.py",
             "run-project.sh",
