@@ -81,5 +81,7 @@ test("waiting for the first admission is not a lock and failures interrupt play"
   await p.evaluate(()=>refresh());
   assert.equal(await p.locator(".porter").count(),0);
   assert.ok(await p.locator("#dock-bell").isHidden());
+  // The pad enumerates candidates by their client rectangles.
+  assert.equal(await p.locator("#dock-bell").evaluate(b=>b.getClientRects().length),0);
   assert.equal(await p.locator("#pet-action").getAttribute("data-log-id"),job.id);
 }));

@@ -2855,7 +2855,7 @@ body:has(.porter.pointing) #recent-issue .cargo-stamp { visibility:hidden; }
 /* A physical call button in the unused end of the receiving bay. */
 #dock-bell, .pet-rig :is(.cup,.flag,.spanner) { display:none; }
 @media (min-width:720px) and (min-aspect-ratio:6/5) and (prefers-reduced-motion:no-preference) {
-  :root[data-effects=arcade] .display #dock-bell {
+  :root[data-effects=arcade] .display[data-scene=idle] #dock-bell {
     display:grid; place-items:center; position:absolute; top:1px; right:2%;
     height:clamp(44px,7vh,58px); width:clamp(44px,7vh,58px);
     padding:3px; background:#0e2126c9; border:2px solid #956638; border-top:4px solid #e7b671;
@@ -2865,7 +2865,7 @@ body:has(.porter.pointing) #recent-issue .cargo-stamp { visibility:hidden; }
   #dock-bell:is(:hover,:focus-visible) { outline:2px solid #ffe5a9; outline-offset:-3px; }
   :root[data-effects=arcade] .display .idle-copy:not(:has(.dock-shelf)) { max-width:66%; }
   .display:has(#pet-console:is([data-tone=critical],[data-expression=interrupted])) #dock-bell {
-    visibility:hidden;
+    display:none;
   }
 }
 .porter[data-scene=coffee] .cup, .porter[data-scene=flag] .flag,
