@@ -91,7 +91,8 @@ test("command deck: durable history, resource pressure, 32 active and 76 queued,
     const firstId = await ticket.getAttribute("data-job");
     const record = receipts.find(j=>j.id===firstId);
     assert.equal(await ticket.locator('.ticket-runtime').innerText(),await page.evaluate(j=>stopwatch(Math.floor(j.finished-j.started)),record));
-    assert.equal(await ticket.locator('.project-dot').count(),1);
+    assert.equal(await ticket.locator('small svg path').getAttribute('d'),
+      await page.evaluate(name=>projectGlyphs[projectIcon(name)],record.meta.project));
     await page.locator('[data-view=projects]').tap();
     const shelf = page.locator('.shelf-log');
     assert.equal(await shelf.count(),Math.min(5,receipts.length));

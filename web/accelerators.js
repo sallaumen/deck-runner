@@ -165,6 +165,7 @@ function renderReceipts(){
 let engineWindow;
 function renderEngines({engines, start, bucket_seconds:width}) {
   const panel = $('engines');
+  const focused = document.activeElement.closest('#engines article')?.dataset.engine;
   // Each column represents a position in a rolling window. Never animate
   // between unrelated windows or resume a transition across a missing read.
   const continuous = engineWindow && engineWindow.width === width &&
@@ -221,6 +222,10 @@ function renderEngines({engines, start, bucket_seconds:width}) {
     volume.textContent = `Entrada ${bytes(engine.input_bytes)} · saída ${bytes(engine.output_bytes)}`;
   });
   while (panel.childElementCount > engines.length) panel.lastChild.remove();
+  if (focused && !panel.contains(document.activeElement)) {
+    const card = [...panel.children].find(el=>el.dataset.engine===focused);
+    card?.querySelector("button").focus({preventScroll:true});
+  }
 }
 // Peak and mean share an absolute scale. Unknown intervals stay invisible.
 const scan=$('scan');
