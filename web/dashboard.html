@@ -56,10 +56,15 @@
                 <path fill="#ffd27e" d="M8 14h8v4H8z"/>
                 <path fill="#183033" d="M9 15h6v4H9z"/>
                 <path fill="currentColor" d="M10 16h4v2h-4z"/>
+                <path fill="#8bb3ae" d="M7 21h4v1H7z M12 21h4v1h-4z"/>
                 <g class="pet-arms">
                   <path fill="#081316" d="M2 14h5v7H2z M17 14h5v7h-5z"/>
                   <path fill="#ffc261" d="M3 15h3v3H3z M18 15h3v3h-3z"/>
                   <path fill="#79a4a0" d="M3 19h3v1H3z M18 19h3v1h-3z"/>
+                </g>
+                <g class="pet-point">
+                  <path fill="#081316" d="M16 13h5v1h4v3h-3v2h-6z"/>
+                  <path fill="#ffc261" d="M17 14h3v4h-3z M21 15h3v1h-3z M21 16h1v1h-1z"/>
                 </g>
                 <g class="pet-cheer">
                   <path fill="#081316" d="M0 8h4v4h2v5H3v-3H0z M24 8h-4v4h-2v5h3v-3h3z"/>
@@ -72,6 +77,7 @@
                 <path fill="#fff1b8" d="M5 5h4v1H5z"/>
                 <path fill="#0b1a21" d="M3 7h10v5H3z"/>
                 <path fill="currentColor" d="M7 1h2v2H7z"/>
+                <path class="pet-mouth" fill="currentColor" d="M6 11h1v1h2v-1h1v1H9v1H7v-1H6z"/>
                 <g fill="currentColor">
                   <path class="ready" d="M5 8h2v3H5z M9 8h2v3H9z"/>
                   <path class="watch" d="M4 8h3v2H5V9H4z M9 8h3v1h-1v1H9z"/>
@@ -251,7 +257,7 @@
           <div class="list-space" id="archive-space">
             <div id="history" hidden></div>
             <div id="projects"></div>
-            <a id="recent-issue" hidden><b></b><span></span><time></time></a>
+            <a id="recent-issue" hidden><i aria-hidden="true"></i><b></b><span></span><time></time><strong>Log ›</strong></a>
           </div>
           <div class="trend">
             <div class="trend-title">
@@ -616,7 +622,7 @@
       </select>
       <p id="fx-mode-help"></p>
       <fieldset id="fx-audition">
-        <legend>Experimentar no painel</legend>
+        <legend>Experimentar no painel · simulação</legend>
         <div>
           <button data-demo="running">Início</button
           ><button data-demo="passed">Aprovação</button
@@ -662,6 +668,7 @@
         </div>
       </div>
     </div>
+    <script src="/assets/porter.js"></script>
     <script src="/assets/dispatch-motion.js"></script>
     <script src="/assets/pad.js"></script>
     <script src="/assets/dashboard.js"></script>

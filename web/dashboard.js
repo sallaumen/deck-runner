@@ -388,8 +388,8 @@ function renderPet(title,detail,tone,solo,scope=''){
   action.setAttribute('aria-label',(log?'Abrir log: ':verb+' · ')+speechTitle+' · '+speechDetail);
   if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
-    speech.animate([{opacity:.45,transform:'translateX(7px)'},{opacity:1,transform:'none'}],{id:'pet-speech',duration:330,easing:'ease-out'});
-    const pose=pet.dataset.expression,head=pet.querySelector('.pet-portrait');
+    speech.animate([{opacity:.76},{opacity:1}],{id:'pet-speech',duration:330,easing:'ease-out'});
+    const pose=pet.dataset.expression,head=document.querySelector('.pet-portrait');
     head.getAnimations().filter(a=>a.id==='pet-gesture').forEach(a=>a.cancel());
     const frames=pose==='passed'?
       [{transform:'none'},{transform:'translateY(-6px) scale(1.08)',offset:.35},{transform:'translateY(1px) scale(.97)',offset:.72},{transform:'none'}]:
@@ -1385,6 +1385,21 @@ function deliveryLink(job) {
   </a>`;
 }
 
+// Keep chronological order. Only the passive readout follows the alert.
+// Focus and hover always win over this default.
+function syncDock() {
+  const shelf = document.querySelector(".dock-shelf");
+  if (!shelf) return;
+  const alert = petEvent && Date.now() < petEvent.until && resultRank[petEvent.state] >= resultRank.interrupted;
+  const items = [...shelf.children];
+  const index = alert ? items.findIndex(a => a.getAttribute("href") === "/logs/"+encodeURIComponent(petEvent.id)) : -1;
+  const selected = index < 0 ? items.length-1 : index;
+  if (shelf.style.getPropertyValue("--rest") !== String(selected)) {
+    shelf.style.setProperty("--rest",selected);
+    items.forEach((link,i)=>link.classList.toggle("preferred",i===selected));
+  }
+}
+
 function receivingBay(recent) {
   const deliveries = display ? recent.filter(j=>Number.isFinite(j.finished)).slice(-5) : [];
   const content = deliveries.length
@@ -1565,7 +1580,7 @@ function render(follow, liveUpdate = false) {
   renderTabPacks('waiting-packs',waiting,0,offline||!data.alive,qFacts);
   const finished = data.jobs
     .filter(j => !["queued", "running"].includes(j.state))
-    .sort((a,b) => (b.finished||0) - (a.finished||0));
+    .sort((a,b) => (b.finished||0) - (a.finished||0) || noticeOrder(a,b));
   const history = finished.filter(select);
   const recent = history
     .filter((j) => allNames.includes(j.meta.project))
@@ -1718,6 +1733,13 @@ function render(follow, liveUpdate = false) {
     issue.querySelector("time").textContent=resultTime(failure.finished);
     issue.title="Última falha ou limite nos resultados recentes · "+failure.meta.label;
   }
+  if (!issue.hidden) {
+    const icon = issue.querySelector("i"), stamp = cargoStamp(failure.meta.project);
+    if (icon.lastMarkup !== stamp) {
+      icon.innerHTML = stamp;
+      icon.lastMarkup = stamp;
+    }
+  }
   const trulyIdle=document.body.dataset.load==='idle'&&!offline&&data.alive&&!data.paused&&!active.length&&!queued.length&&!data.reason&&!(diskMargin(data) < 0);
   const idleScene = trulyIdle && !filter.value && workView === "running" ? receivingBay(recent) : "";
   writeRows(
@@ -1740,6 +1762,14 @@ function render(follow, liveUpdate = false) {
     }
     const tiles = () => byId("projects").querySelectorAll(".project-tile");
     const previous = new Map([...tiles()].map(tile => [tile.dataset.projectSelect, tile]));
+    // Sample before writeRows detaches the old fills. A burst can interrupt
+    // a transition before it has reached its previous numeric target.
+    const levels = new Map();
+    if (liveUpdate) for (const [name, tile] of previous) {
+      const fill = tile.querySelector(".tile-meter .meter-fill");
+      if (fill?.getAnimations().length)
+        levels.set(name, new DOMMatrix(getComputedStyle(fill).transform).a);
+    }
     writeRows("projects", sideRows.map(name =>
       projectTile(name, demand.get(name), firstWait.get(name), ribbons.get(name) || [])
     ).join("") || empty("Nenhum projeto cadastrado."));
@@ -1756,7 +1786,7 @@ function render(follow, liveUpdate = false) {
       meter.style.setProperty("--slots", limit);
       const prior = old?.querySelector(".tile-meter");
       if (liveUpdate && prior && prior.dataset.limit === limit)
-        meter.style.setProperty("--previous", prior.dataset.used / limit);
+        meter.style.setProperty("--previous", levels.get(name) ?? prior.dataset.used / limit);
     }
   } else {
     writeRows(
@@ -1781,7 +1811,7 @@ function render(follow, liveUpdate = false) {
             '">' +
             (measuredRun(j) ?
               '<strong class="ticket-runtime" title="Tempo de execução">'+stopwatch(Math.floor(j.finished-j.started))+'</strong>' : '') +
-            '<span>'+projectDot(j.meta.project)+' '+
+            '<span>'+glyph(projectGlyphs[projectIcon(j.meta.project)], projectColor(j.meta.project) || '#81dfc3')+' '+
             esc(j.meta.project) +
             " · " +
             esc(j.meta.owner) +
@@ -1796,6 +1826,8 @@ function render(follow, liveUpdate = false) {
         .join("") || empty(history.length ? "Sem resultados neste filtro." : "Nenhum resultado registrado."),
     );
   }
+  window.porter?.check();
+  syncDock();
   if (offline) showOffline();
   tickStopwatches();
   byId("updated").textContent =
@@ -1854,13 +1886,14 @@ async function refresh() {
     offline = false;
     const liveUpdate = previous?.alive && incoming.alive && previous.instance === incoming.instance && !document.hidden;
     render(liveUpdate ? focusedTask() : null, liveUpdate);
-    window.dispatchMotion?.play(dispatchScene);dispatchScene=null;
     void refreshHardware();
     void refreshAccelerators();
     highlightOutput(previous);
     if (!previous || previous.instance !== data.instance)
       document.dispatchEvent(new Event("station-resync"));
-    signalChanges(previous?.instance === data.instance ? previous : null);
+    signalChanges(liveUpdate ? previous : null);
+    window.dispatchMotion?.play(dispatchScene);
+    dispatchScene = null;
     resync = document.hidden;
     const diskBlocked = diskMargin(data) < 0;
     byId("connection").textContent = !data.alive
@@ -2012,7 +2045,10 @@ function signalChanges(previous) {
   }
   const strip=byId('station-attention');
   renderPet(byId('attention-title').textContent,byId('attention-detail').textContent,strip.dataset.tone);
+  syncDock();
+  window.porter?.check();
   if (
+    !document.querySelector("dialog[open]") &&
     document.documentElement.dataset.effects !== "off" &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
@@ -2031,12 +2067,12 @@ function signalChanges(previous) {
       ],
       { duration: 1100 },
     );
-    const ids = new Set(changed.map((j) => j.id));
+    const ids = new Map(changed.map(j => [j.id,j.state]));
     for (const row of document.querySelectorAll("[data-job]")) {
       if (ids.has(row.dataset.job) && row.getClientRects().length)
         row.animate(
           [
-            { backgroundColor: "rgb(170 245 210 / 16%)" },
+            { backgroundColor: resultRank[ids.get(row.dataset.job)] >= 4 ? "#ffac9b30" : "#aaf5d228" },
             { backgroundColor: "transparent" },
           ],
           { duration: 900 },
@@ -2051,6 +2087,10 @@ function fromStream() {
   if (pending) retryRefresh = true;
   else refresh();
 }
+function resumeStream() {
+  resync = true;
+  fromStream();
+}
 function connect() {
   if (document.hidden) {
     clearTimeout(clockTimer);
@@ -2064,13 +2104,18 @@ function connect() {
     events.addEventListener("queue", fromStream);
     // Reopening the stream does not guarantee a queue event for missed changes.
     events.addEventListener("error", () => {
-      events.addEventListener("open", fromStream, {once:true});
+      if (events?.readyState === EventSource.CONNECTING) {
+        resync = true;
+        window.dispatchMotion?.stop();
+      }
+      events?.addEventListener("open", resumeStream, {once:true});
     });
   }
   fromStream();
 }
 document.addEventListener("visibilitychange", connect);
 window.addEventListener("pagehide", () => {
+  window.dispatchMotion?.stop();
   retryRefresh = false;
   statusRequest?.abort();
   statusRequest = null;

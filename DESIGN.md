@@ -38,8 +38,7 @@ fila e execução no cartão é a leitura atual, não o último ponto histórico
 Em executores antigos, a seção mantém apenas as observações desta sessão
 (até 30 minutos em intervalos de 15 s), sem preencher lacunas offline.
 
-A intensidade do piloto depende da carga real, com um único ciclo de patrulha
-e um único ciclo do reator, independente do número de tarefas. O painel
+As luzes da cabine dependem da carga real. O operador percorre as abas apenas em resposta a uma mudança observada. O painel
 continua respeitando movimento reduzido e as opções de efeitos.
 
 A bancada tem chapas de metal escuras, luzes de estado, ícones pixel art e um operador contextual. Nas duas resoluções do Deck, as listas e gráficos mantêm seus espaços; visualizações maiores exibem também a série de fluxo. A quantidade de pacotes corresponde às tarefas reais, com contador explícito para excedentes.
@@ -68,7 +67,7 @@ A fila mostra a ordem de chegada global. Ao entrar em execução, o pacote na ga
 
 Nos controles, o trilho estreito mostra só o símbolo do projeto. A doca vazia tem uma ilustração estática e só aparece quando o executor está disponível e sem tarefas. A arte detalhada fica reservada ao selo ampliado. Os olhos do operador indicam repouso, atenção à execução, espera, sucesso, falha ou perda de sinal. O texto e o acesso ao log continuam disponíveis com os efeitos desligados.
 
-A doca exibe até cinco entregas com horário de término registrado. A marca sob a caixa identifica a entrega descrita na legenda. O foco do controle tem prioridade sobre o ponteiro. Sem seleção, vale a entrega mais recente. Um toque na caixa abre diretamente o log.
+A doca exibe até cinco entregas com horário de término registrado. A marca sob a caixa identifica a entrega descrita na legenda. O foco do controle tem prioridade sobre o ponteiro. Sem seleção, a doca acompanha a falha ou o limite em destaque enquanto o aviso estiver visível. Depois volta à entrega mais recente. Um toque na caixa abre diretamente o log.
 
 ## Consultas no painel
 
@@ -89,7 +88,7 @@ Se a fila encolher, o destino acompanha a última página disponível.
 
 Ao tocar num pacote, a estação mostra a página da tarefa e destaca a linha e o pacote em âmbar. O título da esteira troca de aba sem selecionar um pacote. Enquanto um link da tarefa tem foco, a página acompanha as mudanças de posição e a passagem da fila para execução. Voltar do log aberto pela linha reencontra a tarefa ativa pelo identificador. Mudar de página manualmente encerra esse acompanhamento.
 
-Em Projetos, a fração mostra as execuções atuais sobre o limite do projeto. A régua inferior reserva uma divisão por vaga, até 32. A contagem ao lado do nome indica a fila. A régua respeita a intensidade dos efeitos e só interpola leituras do mesmo projeto com o mesmo limite. Se o operador reduzir o limite abaixo da ocupação, a fração mantém a contagem real e a régua fica cheia.
+Em Projetos, a fração mostra as execuções atuais sobre o limite do projeto. A régua inferior reserva uma divisão por vaga, até 32. A contagem ao lado do nome indica a fila. A régua respeita a intensidade dos efeitos e só interpola leituras do mesmo projeto com o mesmo limite. Uma nova leitura durante o movimento começa na posição visível da barra. Se o operador reduzir o limite abaixo da ocupação, a fração mantém a contagem real e a régua fica cheia.
 
 Com o título da tarefa em foco, use esquerda e direita para percorrer as
 tarefas da aba na ordem da esteira. As setas seguem o filtro de projeto e

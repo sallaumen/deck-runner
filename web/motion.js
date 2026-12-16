@@ -633,12 +633,13 @@
       previous.jobs.some(busy) &&
       !data.jobs.some(busy)
     ) {
+      const release = jobs.some(j => resultRank[j.state] >= 4) ? "#ffac9b" : "#b4ebdc";
       const slots = Array.from(byId("slots").children);
       slots.forEach((slot, index) =>
         slot.animate(
           [
             { opacity: 0.35 },
-            { backgroundColor: "#b4ebdc", opacity: 0.85, offset: 0.28 },
+            { backgroundColor: release, opacity: 0.85, offset: 0.28 },
             { opacity: 1 },
           ],
           {

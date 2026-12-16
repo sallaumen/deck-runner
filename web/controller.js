@@ -212,22 +212,7 @@
             ? "stopped"
             : "problem";
       dialog.dataset.readOutcome = ink;
-      if (
-        view.wasLive &&
-        document.documentElement.dataset.effects !== "off" &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        const color = {
-          good: "#aaf5d2",
-          stopped: "#ffbd78",
-          problem: "#ffac9b",
-        }[ink];
-        context.animate([{ color }, { color: "var(--muted)" }], {
-          duration: 980,
-        });
-      }
     }
-    view.wasLive = live;
     const title =
       job?.meta.label || (view.isLog ? "Log da tarefa" : "Detalhes da tarefa");
     if (byId("dialog-title").textContent !== title)
@@ -312,7 +297,9 @@
         render({ id: view.id, href: view.href })) return;
     const links = [...document.querySelectorAll("a[href]")];
     const target =
-      (view.source?.getClientRects().length && view.source) ||
+      (view.source?.getClientRects().length &&
+        (!view.source.href || view.source.href === view.href) &&
+        (!view.fromOperator || view.source.dataset.logId === view.id) && view.source) ||
       (view.fromTrend &&
         links.find(
           (el) =>
@@ -348,6 +335,7 @@
       href: url.href,
       source: waitDialog ? document.querySelector('[data-view=waiting]') : item,
       fromTrend: !!item.closest("#trend"),
+      fromOperator: item.id === "pet-action",
       taskInstance: item.closest("#work-space .task-row") && data.instance,
       isLog,
       cancel: new AbortController(),

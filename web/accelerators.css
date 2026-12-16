@@ -80,6 +80,7 @@ select { color: var(--ink); background:#293738; border:1px solid #64706d; border
 .engines article { position:relative; }
 .engines h2 button::before { content:""; position:absolute; inset:0 0 auto; height:36px; z-index:1; }
 .engines h2 button::after { content:"+"; color:var(--muted); }
+.engines h2 button[aria-pressed=true] { color:var(--amber); }
 .engines h2 button[aria-pressed=true]::after { content:"×"; color:var(--amber); }
 .engines article:has([aria-pressed=true]), .engines article:has(:focus-visible) {
   border-color:var(--amber); box-shadow:inset 3px 0 var(--amber);

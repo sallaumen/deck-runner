@@ -29,8 +29,12 @@ test("motor history eases both directions only for consecutive windows",()=>stat
       return values;
     }
     const initial=scale(), up=change(8,3), down=change(0,6);
-    return {initial,up,down,reused:bar()===first,gap:change(7,600)};
+    const button = document.querySelector("#engines button");
+    button.focus();
+    const reused=bar()===first, gap=change(7,600);
+    return {initial,up,down,reused,gap,focused:document.activeElement.closest("article")?.dataset.engine};
   });
+  assert.equal(check.focused,"vulkan");
   assert.ok(check.reused);
   assert.equal(check.initial,.2);
   assert.ok(check.up[1]>.2 && check.up[1]<.8 && check.up[2]===.8);

@@ -41,12 +41,13 @@
     return {moves,transfers:new Set(moves.filter(m=>m.kind==="admit").map(m=>m.id))};
   }
   function stop(){
+    window.porter?.stop();
     for(const ghost of document.querySelectorAll(".dispatch-ghost")){
       ghost.getAnimations({subtree:true}).forEach(a=>a.cancel());ghost.remove();
     }
     for (const rail of document.querySelectorAll(".task-rail"))
       for (const animation of rail.getAnimations({subtree:true}))
-        if (animation.id === "dispatch-index") animation.cancel();
+        if (["dispatch-index","dispatch-lamp"].includes(animation.id)) animation.cancel();
     // WebKit can defer cancel events until the next frame. Release the lane now.
     for (const part of document.querySelectorAll(".task-rail .feed-gear, .task-rail .queue-chain")) part.remove();
     for (const node of document.querySelectorAll("#pet-console .pet-speech, #pet-console .pet-portrait"))
@@ -57,7 +58,7 @@
       delete target.dataset.dispatchTouched;
     }
   }
-  const stagger = 85, crossing = 720;
+  const stagger = 85, crossing = 850;
   // The jaws and carriage share contact times, including delayed transfers.
   const gripAt = .08, releaseAt = 1-gripAt;
 
@@ -125,6 +126,7 @@
       Object.assign(ghost.style,{left:a.left+"px",top:a.top+"px",width:a.width+"px",height:a.height+"px"});
       moving.append(ghost);
       const admit = move.kind === "admit";
+      if (!index) window.porter?.visit(move);
       // A simultaneous batch has room for only one enlarged seal.
       const stamp = !admit && !stamped && document.body.dataset.pixelArt === 'ready';
       const delay = index * stagger, duration = admit ? crossing : stamp ? 1420 : 950;
@@ -167,10 +169,24 @@
           {duration:150,delay:contact,fill:"both",id:"dispatch-seal"});
       }
       // Lift clear of the rollers, traverse, then lower onto the receiving bed.
-      const lift = Math.round(a.height * .22);
+      const lift = Math.round(a.height * .13);
+      // Keep the press and all traveling boxes inside the rail. The paired
+      // receipt lights up at contact, without flying across live row text.
+      const rail = document.getElementById("running-packs");
+      const bed = rail.getBoundingClientRect();
+      const exit = bed.right - a.left - a.width/2 - 34;
+      const level = bed.top + bed.height/2 - a.top - a.height/2;
+      if (!index) {
+        const ink = ghost.style.getPropertyValue("--pack-ink");
+        const lamp = rail.animate([
+          {boxShadow:"inset 0 -3px transparent"},
+          {boxShadow:"inset 0 -3px "+ink,offset:.34},
+          {boxShadow:"inset 0 -3px transparent"}
+        ],{duration:580,delay:admit ? 560 : 330,id:"dispatch-lamp"});
+        lamp.onfinish = () => lamp.cancel();
+      }
       const at = (x,y) => 'translate('+x+'px,'+y+'px)';
-      // Hold the enlarged result above the lane divider, clear of live row timers.
-      const press = stamp && at(document.getElementById('running-packs').getBoundingClientRect().right-a.left-a.width/2, -a.height*.42);
+      const press = at(exit,level);
       const curve = admit ? [
         {transform:"none"},
         {transform:"none",offset:gripAt,easing:"cubic-bezier(.35,0,.25,1)"},
@@ -182,11 +198,11 @@
         {transform:"none",opacity:1,easing:"ease-out"},
         {transform:press,opacity:1,offset:.28},
         {transform:press,opacity:1,offset:.66,easing:"ease-in"},
-        {transform:at(dx,dy)+" scale(.18)",opacity:0}
+        {transform:press+" scale(.18)",opacity:0}
       ] : [
         {transform:"none",opacity:1},
-        {transform:at(dx*.48,dy*.32-12)+" scale(.9)",opacity:1,offset:.42},
-        {transform:at(dx,dy)+" scale(.18)",opacity:.05}
+        {transform:at(exit*.48,level)+" scale(.8)",opacity:1,offset:.42},
+        {transform:at(exit,level)+" scale(.18)",opacity:0}
       ];
       const animation=ghost.animate(curve,{id:"dispatch-flight",duration,delay,easing:admit||stamp?"linear":"cubic-bezier(.25,.7,.22,1)",fill:"both"});
       animation.finished.then(()=>ghost.remove(),()=>ghost.remove());
