@@ -2913,7 +2913,8 @@ body:not(.display) #work-space .queued:has([data-mac]) {grid-template-columns:mi
 #mac-dialog::backdrop {background:#030b0ec9}
 #mac-dialog .mac-strip, #mac-dialog .dialog-actions {display:flex;align-items:center;justify-content:space-between;gap:10px}
 #mac-dialog .mac-strip {margin-bottom:16px}
-#mac-status {color:#99ebc8;font:600 15px var(--sans);white-space:nowrap}
+.mac-timing time {font-variant-numeric:tabular-nums}
+.mac-timing {color:#99ebc8;font:600 15px var(--sans);white-space:nowrap}
 #mac-dialog h2 {font:700 24px/1.15 "Chakra Petch",var(--sans);margin:0}
 #mac-selection:not([hidden]) {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;
@@ -2976,7 +2977,7 @@ body:not(.display) #work-space .queued:has([data-mac]) {grid-template-columns:mi
 @media(max-width:510px) {
   #mac-selection:not([hidden]) {grid-template-columns:1fr;max-height:46vh}
   #mac-dialog .mac-strip {flex-wrap:wrap;gap:4px}
-  #mac-status {font-size:14px}
+  .mac-timing {font-size:14px}
 }
 
 /* Keep the extended touch target of the log out of the destination button. */

@@ -80,8 +80,19 @@
       : !next && job?.state!=="queued" ? "Este pacote já saiu da fila."
       : !next && first?.id!==job.id ? "Escolha o primeiro pacote deste projeto."
       : "");
-    byId("mac-status").textContent = !mac.online || offline || !data.alive ? "Sem sinal" :
-      locked ? "Atualizado" : active ? "Em execução" : blocked ? "Bloqueado" :
+    const timer = byId("mac-clock");
+    const noSignal = !mac.online || offline || !data.alive;
+    const timed = !noSignal && !locked && (active ? Number.isFinite(job.started) : undo && Number.isFinite(mac.expires));
+    timer.hidden = !timed;
+    delete timer.dataset.started;
+    delete timer.dataset.expires;
+    if (timed) {
+      if (active) timer.dataset.started = job.started;
+      else timer.dataset.expires = mac.expires;
+    }
+    if (dialog.open) tickStopwatches();
+    byId("mac-status").textContent = noSignal ? "Sem sinal" : locked ? "Atualizado" :
+      timed ? (active ? "Duração" : "Restam") : active ? "Em execução" : blocked ? "Bloqueado" :
       (mac.free_mib/1024).toFixed(1).replace(".",",")+" GiB livres";
     byId("mac-title").textContent = locked ? "Destino alterado" : picker ? "Escolha o projeto" :
       active ? "Em execução no Mac" : undo ? (job ? "Preparando no Mac" : "Reserva do Mac") : "Executar no MacBook?";
@@ -133,6 +144,7 @@
       choose(byId("filter").value || order.find(n=>mac.projects.includes(n)) || order[0]);
     } else renderChoice();
     dialog.showModal();
+    tickStopwatches();
     if (picker) grid.querySelector('[aria-pressed=true]')?.focus();
   }
   function update() {
