@@ -189,6 +189,13 @@ test(
         "switch",
       );
       assert.deepEqual(await geometry(), before);
+      // Force the flag away from the cabin, even on a fast machine. The dock
+      // is rebuilt before the new alert is announced, while the robot returns.
+      await page.locator('.porter[data-scene="flag"]').evaluate(el=>{
+        const flight=el.getAnimations().find(a=>a.id==="porter-trip");
+        flight.pause();
+        flight.currentTime=650;
+      });
       await update([...jobs, job(3, "failed", 1), job(6, "passed", 2)]);
       assert.equal(await page.locator("#fx-verdict").textContent(), "Falhou");
       assert.deepEqual(await expression(),['alert']);

@@ -2789,20 +2789,20 @@ body #filter, body #activity-period, body #fx-mode {
   .page-steps button { font-size:13px; }
 }
 
-/* Service hatches share a lip. The feet pass behind it, the glove stays in front. */
+/* One moving rig. The origin is the point where the boots touch the ledge. */
 .porter {
-  position:fixed; top:0; left:0; aspect-ratio:1; z-index:8;
+  position:fixed; top:0; left:0; width:72px; aspect-ratio:1; z-index:8;
   transform-origin:50% 100%; pointer-events:none;
   color:#98e4ef; --pet-ink:#ffada0;
 }
 .porter .pet-rig { inset:auto 0 0; width:100%; height:auto; pointer-events:none; }
-.porter::before,.porter::after {
-  content:""; position:absolute; bottom:0; left:14%; width:72%; height:8%;
-  background:#091316;
-}
-.porter::after {
-  left:40%; width:62%; height:7%; bottom:-2%;
-  background:linear-gradient(90deg,#ffe39d 22%,#ad692a 22% 38%,#5e736e 38%);
+.porter .arm, .porter .visor { transform-box:fill-box; transform-origin:center 12%; }
+.porter .visor { transform-origin:center; }
+.porter .boot.left { transform-origin:8.5px 20px; }
+.porter .boot.right { transform-origin:14px 20px; }
+.porter .foot-shadow {
+  position:absolute; left:16%; right:16%; height:5%; bottom:-2%;
+  background:#031012a8; border-radius:50%; pointer-events:none;
 }
 .display #pet-action[data-away]::before {
   content:""; width:48%; height:42%; border:2px solid currentColor;
@@ -2877,7 +2877,7 @@ body:has(.porter.pointing) #recent-issue .cargo-stamp { visibility:hidden; }
 .porter[data-scene=bell] .pet-cheer { display:block; }
 .porter[data-scene=bell] .pet-arms { display:none; }
 .porter[data-scene=gate] { --pet-ink:#ffd48c; }
-.porter:is([data-scene=bell],[data-scene=coffee],[data-scene=flag])::after { display:none; }
+
 
 /* The spare station occupies one touch target, outside the log link. */
 .work .task-views:has(#mac-open:not([hidden])) {grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(84px,8vw,108px)}

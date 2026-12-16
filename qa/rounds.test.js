@@ -60,7 +60,8 @@ test("coffee runs once per idle stretch, and the bell never changes the queue",(
     assert.equal(await p.locator(".porter").count(),1);
     s.jobs.unshift(run);
     await p.evaluate(()=>refresh());
-    assert.equal(await p.locator(".porter,#dock-bell").count(),0);
+    await p.locator(".porter").waitFor({state:"detached"});
+    assert.equal(await p.locator("#dock-bell").count(),0);
   }
   await p.emulateMedia({reducedMotion:"reduce"});
   s.jobs=[];
@@ -79,7 +80,7 @@ test("waiting for the first admission is not a lock and failures interrupt play"
   assert.equal(await p.locator(".porter").getAttribute("data-scene"),"arrival");
   s.jobs=[{...job,state:"failed",finished:Date.now()/1000}];
   await p.evaluate(()=>refresh());
-  assert.equal(await p.locator(".porter").count(),0);
+  await p.locator(".porter").waitFor({state:"detached"});
   assert.ok(await p.locator("#dock-bell").isHidden());
   // The pad enumerates candidates by their client rectangles.
   assert.equal(await p.locator("#dock-bell").evaluate(b=>b.getClientRects().length),0);

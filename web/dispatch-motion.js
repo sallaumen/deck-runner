@@ -27,7 +27,7 @@
     // A short job can finish before its carriage has reached the running rail.
     const underway = new Map([...document.querySelectorAll(".dispatch-ghost")].map(node =>
       [node.dataset.cargo, node.getBoundingClientRect()]));
-    if (underway.size) stop();
+    if (underway.size) stopCargo();
     const cells = new Map([...document.querySelectorAll("#running-packs [data-package],#waiting-packs [data-package]")].map(e => [e.dataset.package,e]));
     // Give the same result priority as the operator before capping a batch.
     const jobs=new Map(incoming.jobs.map(job=>[job.id,job]));
@@ -42,6 +42,9 @@
   }
   function stop(){
     window.porter?.stop();
+    stopCargo();
+  }
+  function stopCargo(){
     for(const ghost of document.querySelectorAll(".dispatch-ghost")){
       ghost.getAnimations({subtree:true}).forEach(a=>a.cancel());ghost.remove();
     }
@@ -218,7 +221,7 @@
     }
   }
   if(typeof module==="object"&&module.exports){module.exports={plan};return;}
-  window.dispatchMotion={plan,prepare,indexRail,play,stop,permitted};
+  window.dispatchMotion={plan,prepare,indexRail,play,stop,stopCargo,permitted};
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
   document.addEventListener("station-resync",stop);
   const guard = new MutationObserver(()=>{if(!permitted())stop();});

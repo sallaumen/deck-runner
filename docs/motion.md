@@ -9,7 +9,7 @@ A cabine mantém o botão de log no lugar durante toda a cena. Toque nele ou no 
 | Evento observado | Resposta da estação em Arcade |
 |---|---|
 | Entrada na fila | A aba acende em âmbar. A caixa leva o símbolo do projeto e a posição de chegada. |
-| Passagem da fila para execução | A garra fecha, ergue a caixa e libera a esteira. A vaga do projeto substitui a posição de chegada quando o executor informa a vaga. O operador sai pela escotilha e salta entre as molduras das abas. |
+| Passagem da fila para execução | A garra fecha, ergue a caixa e libera a esteira. A vaga do projeto substitui a posição de chegada quando o executor informa a vaga. O operador sai da cabine e salta entre as molduras das abas. |
 | Bloqueio | O operador inclina a cabeça. A faixa sob a lista explica a espera e oferece a ação disponível. |
 | Conclusão de uma execução com horário de término | A prensa marca o símbolo na esteira. O resultado já pode ser consultado durante o movimento. |
 | Aprovação e falha juntas | A falha tem prioridade na prensa, no aviso e na leitura automática da doca. Quando a linha da falha está visível em Projetos, o operador aponta para o log. O foco e o ponteiro têm prioridade sobre a seleção automática da doca. |
@@ -29,7 +29,9 @@ Na esteira de espera, a corrente começa a avançar depois que a garra ergue o p
 
 ## Passeios do operador
 
-Em **Arcade**, com a oficina livre, toque na sineta dourada à direita da doca ou selecione **Chamar o robô** e confirme. Ele caminha até a sineta, salta e acena. A chamada é silenciosa e não envia tarefas. Depois de 45 segundos de repouso, ele pode sair para tomar um café uma única vez. Quando chega trabalho, a pausa termina.
+Para chamar o robô na hora, abra **Efeitos**, escolha **Arcade** e toque em **Passeio do robô**. Em uma tela horizontal com espaço, ele também sai sozinho após cerca de quatro segundos, mesmo sem mudanças na fila. A cada volta, descansa de 9 a 16 segundos na cabine. Ele alterna passos e corridas, senta na borda das tarefas, dos projetos ou do gráfico, olha para os lados e às vezes acena. Se chegar trabalho durante o passeio, ele pode mudar de destino de onde estiver.
+
+Com a oficina livre, toque na sineta dourada à direita da doca ou selecione **Chamar o robô** e confirme. Ele caminha até a sineta, salta e acena. A chamada é silenciosa e não envia tarefas. Depois de 45 segundos de repouso, ele pode sair para tomar um café uma única vez. Quando chega trabalho, a pausa termina.
 
 Ao receber um pacote, o robô caminha pela moldura da fila e olha para baixo. Se surgir um impedimento de admissão, bate duas vezes com a chave na chapa. O gesto não altera a fila. Após uma aprovação observada, ele ergue uma bandeira na doca ou na borda da execução. Um alerta crítico ou uma interrupção tem prioridade sobre a brincadeira e a sineta fica indisponível.
 
