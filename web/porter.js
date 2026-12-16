@@ -125,7 +125,13 @@
   }
 
   function check() {
-    if (!trip || trip.scene==="home") return;
+    if (!trip) return;
+    // A dock rebuild can start the return before the new result is announced.
+    if (trip.scene==="home") {
+      trip.actor.dataset.tone=home.parentElement.dataset.tone;
+      trip.actor.dataset.expression=home.parentElement.dataset.expression;
+      return;
+    }
     const {id,route,scene,index} = trip;
     if (scene!=="issue" && urgent()) return recall();
     const next=routeFor(scene,id,index);
