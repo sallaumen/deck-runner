@@ -221,7 +221,7 @@
     const details = [
       view.isLog ? "Log" : "Detalhes",
       job?.meta.project,
-      lane && "Vaga " + lane,
+      job?.meta.executor==="mac" ? "MacBook" : lane && "Vaga " + lane,
       job?.meta.owner,
       state,
       job?.meta.command?.join(" "),
@@ -327,13 +327,15 @@
     const isLog = url.pathname.startsWith("/logs/");
     if (!isLog && !station) return;
     event.preventDefault();
-    const waitDialog=item.closest("#wait-dialog");
-    if (waitDialog) waitDialog.close();
+    const parent = item.closest("#wait-dialog, #mac-dialog");
+    const source = parent?.id==="mac-dialog" ? byId("mac-open") :
+      parent ? document.querySelector('[data-view=waiting]') : item;
+    parent?.close();
     reading?.cancel.abort();
     reading = {
       id: decodeURIComponent(url.pathname.split("/").pop()),
       href: url.href,
-      source: waitDialog ? document.querySelector('[data-view=waiting]') : item,
+      source,
       fromTrend: !!item.closest("#trend"),
       fromOperator: item.id === "pet-action",
       taskInstance: item.closest("#work-space .task-row") && data.instance,

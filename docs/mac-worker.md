@@ -4,10 +4,11 @@ O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga
 
 ## Uso
 
-- Em **Na fila**, toque em **Mac ↗** na primeira tarefa do projeto. Confira projeto, comando, árvore e orçamento de memória antes de confirmar. O título da linha continua abrindo o log.
+- Em **Na fila**, toque em **Mac ↗** na primeira tarefa do projeto. Confira projeto, comando, árvore e orçamento de memória antes de confirmar. As tarefas seguintes ganham o botão quando chega a vez delas. O título da linha continua abrindo o log.
 - Toque em **Mac** ao lado de **Na fila** e escolha o cartão do projeto. Se houver fila, confira a primeira tarefa e toque em **Enviar ao Mac**. Sem fila, **Reservar no Mac** vale por cinco minutos para o próximo envio do projeto, inclusive se vier de outra frente. O painel destaca o projeto reservado em âmbar e mostra até que horas a reserva vale.
 - Toque em **Reservado** ou **Preparando** para conferir o destino e desfazer antes do início. **Cancelar** nos controles encerra a tarefa inteira. Se o Mac estiver desconectado, o pedido de cancelamento ficará pendente.
-- Quando o teste sair para o Mac, o painel mostra **Mac +1** e o executor na linha. A ocupação do Deck conta só as vagas locais. O recibo completo identifica executor, arquitetura e imagem. Os comandos de consulta e seus códigos de saída continuam iguais.
+- Quando o teste começar no Mac, toque em **Mac +1** e em **Abrir log** para acompanhar a saída sem mudar o filtro de projeto. Se a janela de preparo já estiver aberta, o atalho aparece no lugar de **Desfazer reserva**. A ocupação do Deck conta só as vagas locais. O recibo completo identifica executor, arquitetura e imagem. Os comandos de consulta e seus códigos de saída continuam iguais.
+- Se aparecer **Bloqueado**, toque em **Mac** para consultar o motivo. Uma recusa de envio fica visível até você trocar a seleção ou sair da janela, desde que a fila ainda permita a mesma escolha.
 - A pausa geral impede novas execuções nos dois lados. CPU média de pelo menos 95% numa janela de dez segundos suspende novas admissões locais. O Deck reabre a admissão após uma janela de quinze segundos com média abaixo de 85%. Os limites de memória, disco, pressão e vagas continuam valendo. Sem leitura recente, o bloqueio extra de CPU é removido.
 
 ## Instalação opcional

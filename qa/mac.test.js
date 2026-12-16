@@ -165,3 +165,81 @@ test("Mac button stays inside the rails and the reservation highlights only its 
     assert.equal(await selected.count(),0);
   }
 }));
+
+test("only the head of each project can go to the Mac as the queue moves",()=>station(async(p,s,open)=>{
+  const [a,b]=s.jobs.filter(j=>j.state==="running");
+  const queued=(source,id,created)=>({...source,state:"queued",started:null,id,created});
+  s.jobs=[queued(a,"later",2),queued(b,"other",3),queued(a,"first",1)];
+  s.mac={configured:true,online:true,projects:s.projects.map(j=>j.name),free_mib:4096};
+  await p.setViewportSize({width:1280,height:800});
+  await open();
+  await p.locator("[data-view=waiting]").tap();
+  const targets=()=>p.locator("#waiting [data-mac]").evaluateAll(nodes=>nodes.map(n=>n.dataset.mac));
+  assert.deepEqual(await targets(),["first","other"]);
+  assert.ok(await p.locator('[data-job="later"] .job-title').isVisible());
+  s.jobs.pop();
+  await p.evaluate(()=>refresh());
+  assert.deepEqual(await targets(),["later","other"]);
+}));
+
+test("Mac preparation opens the exact log outside the filter and restores focus",()=>station(async(p,s,open)=>{
+  const [a,b]=s.jobs.filter(j=>j.state==="running");
+  s.jobs=[a,{...b,state:"queued",started:null}];
+  s.mac={configured:true,online:true,projects:s.projects.map(j=>j.name),free_mib:4096,
+    project:b.meta.project,job:b.id,phase:"reserved",revision:"preparing"};
+  await p.route("**/logs/"+b.id,r=>r.fulfill({body:"Saída do Mac"}));
+  await open();
+  await p.locator('#projects [data-project-select="'+a.meta.project+'"]').tap();
+  const trigger=p.locator("#mac-open");
+  await trigger.tap();
+  assert.equal(await p.locator("#mac-title").innerText(),"Preparando no Mac");
+  assert.ok(await p.locator("#mac-confirm").isVisible());
+  s.jobs[1]={...b,meta:{...b.meta,executor:"mac"}};
+  await p.locator("#mac-confirm").focus();
+  s.mac={...s.mac,phase:"running",revision:"running"};
+  await p.evaluate(()=>refresh());
+  assert.ok(await p.locator("#mac-confirm").isHidden());
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"mac-close");
+  await p.locator("#mac-log").tap();
+  await p.locator("#dialog-log").getByText("Saída do Mac").waitFor();
+  assert.match(await p.locator("#dialog-context").innerText(),/MacBook/);
+  assert.equal(await p.locator("dialog[open]").count(),1);
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(()=>document.activeElement.id==="mac-open");
+  assert.equal(await p.locator("#filter").inputValue(),a.meta.project);
+  await trigger.tap();
+  s.mac={...s.mac,job:a.id,project:a.meta.project,revision:"other"};
+  await p.evaluate(()=>refresh());
+  assert.ok(await p.locator("#mac-log").isHidden());
+  assert.match(await p.locator("#mac-note").innerText(),/destino mudou/);
+}));
+
+test("Mac picker reports a blocked worker and keeps a rejection through polling",()=>station(async(p,s,open)=>{
+  s.jobs=[];
+  s.mac={configured:true,online:true,projects:[],free_mib:0,reason:"Docker indisponível"};
+  await open();
+  assert.equal(await p.locator("#mac-state").innerText(),"Bloqueado");
+  await p.locator("#mac-open").tap();
+  const confirm=p.locator("#mac-confirm");
+  assert.ok(await confirm.isDisabled());
+  assert.equal(await p.locator("#mac-note").innerText(),s.mac.reason);
+  s.mac={...s.mac,projects:s.projects.map(j=>j.name),free_mib:3000,reason:""};
+  await p.evaluate(()=>refresh());
+  let attempts=0;
+  await p.route("**/mac",r=>{
+    attempts++;
+    return r.fulfill({status:409,body:"Reserva recusada pelo executor"});
+  });
+  await confirm.tap();
+  await p.waitForFunction(()=>byId("mac-note").textContent.includes("recusada"));
+  await p.evaluate(()=>refresh());
+  assert.equal(await p.locator("#mac-note").innerText(),"Reserva recusada pelo executor");
+  assert.equal(attempts,1);
+  await p.locator("[data-mac-project]").nth(1).tap();
+  assert.ok(await confirm.isEnabled());
+  assert.doesNotMatch(await p.locator("#mac-note").innerText(),/recusada/);
+  s.instance="replacement";
+  await p.evaluate(()=>refresh());
+  assert.ok(await p.locator("#mac-dialog").isHidden());
+  assert.equal(attempts,1);
+}));
