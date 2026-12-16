@@ -231,12 +231,12 @@
                 <span class="task-rail waiting-rail" id="waiting-packs" aria-hidden="true"></span>
               </button>
               <button id="mac-open" type="button" aria-haspopup="dialog" hidden>
-                <svg viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges">
+                <b><svg viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges">
                   <path fill="#081616" d="M2 0h18v13h2v3H0v-3h2z"/>
                   <path fill="currentColor" d="M3 1h16v11H3z M1 13h8v1h4v-1h8v2H1z"/>
                   <path fill="#112328" d="M4 2h14v9H4z"/>
                   <path fill="currentColor" d="M6 4h2v1h1v1h1v1H9v1H8v1H6V8h1V7h1V6H7V5H6zM11 8h5v1h-5z"/>
-                </svg><span>Mac</span>
+                </svg><strong id="mac-head">Mac</strong></b><span id="mac-state">Reservar</span>
               </button>
             </div>
           </div>
@@ -526,13 +526,14 @@
       </form>
     </dialog>
     <dialog id="mac-dialog" aria-labelledby="mac-title" aria-describedby="mac-note">
-      <div class="mac-strip"><span>DECK RUNNER</span><b id="mac-status"></b></div>
-      <h2 id="mac-title">Executar no MacBook</h2>
-      <label id="mac-selection">Projeto<select id="mac-project"></select></label>
-      <div id="mac-package"><div id="mac-stamp" aria-hidden="true"></div>
-        <div><strong id="mac-label"></strong><small id="mac-meta"></small></div>
+      <div class="mac-strip">
+        <h2 id="mac-title">Executar no MacBook</h2>
+        <b id="mac-status"></b>
       </div>
-      <code id="mac-command"></code>
+      <div id="mac-selection" role="group" aria-label="Projeto para o Mac"></div>
+      <div id="mac-package"><div id="mac-stamp" aria-hidden="true"></div>
+        <div><strong id="mac-label"></strong><small id="mac-meta"></small><code id="mac-command"></code></div>
+      </div>
       <p id="mac-note" role="status"></p>
       <div class="dialog-actions">
         <button id="mac-close" autofocus>Voltar</button>

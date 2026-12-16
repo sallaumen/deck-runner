@@ -5,8 +5,8 @@ O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga
 ## Uso
 
 - Em **Na fila**, toque em **Mac ↗** na primeira tarefa do projeto. Confira projeto, comando, árvore e orçamento de memória antes de confirmar. O título da linha continua abrindo o log.
-- Se as tarefas começam muito rápido, use o botão do computador ao lado de **Na fila** e selecione o projeto. **Reservar próxima** vale por cinco minutos, para um único envio daquele projeto, inclusive se vier de outra frente. Aguarde ou envie o primeiro pacote se o projeto já tiver fila.
-- Toque em **Reserva** para desfazer antes do início. **Cancelar** nos controles encerra a tarefa inteira. Se o Mac estiver desconectado, o pedido de cancelamento ficará pendente.
+- Toque em **Mac** ao lado de **Na fila** e escolha o cartão do projeto. Se houver fila, confira a primeira tarefa e toque em **Enviar ao Mac**. Sem fila, **Reservar no Mac** vale por cinco minutos para o próximo envio do projeto, inclusive se vier de outra frente. O painel destaca o projeto reservado em âmbar e mostra até que horas a reserva vale.
+- Toque em **Reservado** ou **Preparando** para conferir o destino e desfazer antes do início. **Cancelar** nos controles encerra a tarefa inteira. Se o Mac estiver desconectado, o pedido de cancelamento ficará pendente.
 - Quando o teste sair para o Mac, o painel mostra **Mac +1** e o executor na linha. A ocupação do Deck conta só as vagas locais. O recibo completo identifica executor, arquitetura e imagem. Os comandos de consulta e seus códigos de saída continuam iguais.
 - A pausa geral impede novas execuções nos dois lados. CPU média de pelo menos 95% numa janela de dez segundos suspende novas admissões locais. O Deck reabre a admissão após uma janela de quinze segundos com média abaixo de 85%. Os limites de memória, disco, pressão e vagas continuam valendo. Sem leitura recente, o bloqueio extra de CPU é removido.
 
