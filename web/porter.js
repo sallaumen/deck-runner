@@ -1,12 +1,16 @@
-// The operator leaves its button, never its hit target. The two hatches hide
-// the traverse across telemetry. All measurements are local to this event.
+// Only the visual rig moves. The log button stays in its original place.
 (() => {
   const home = document.getElementById("pet-action");
   const rig = home.querySelector(".pet-rig");
   const rect = node => node.getBoundingClientRect();
-  let trip;
+  const call = document.getElementById("porter-call");
+  const landscape = matchMedia("(min-width:720px) and (min-aspect-ratio:6/5)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let trip, nextWalk, round=0;
 
-  function stop() {
+  function stop(reschedule=true) {
+    clearTimeout(nextWalk);
+    nextWalk=null;
     if (!trip) return;
     const {actor, parts} = trip;
     trip = null;
@@ -14,6 +18,7 @@
     home.append(rig);
     delete home.dataset.away;
     actor.remove();
+    if (reschedule) planWalk();
   }
 
   function catwalk() {
@@ -55,140 +60,136 @@
     return {start:end-size, end, size, floor:bay.bottom-5, bell};
   }
 
-  function routeFor(scene,id) {
-    if (scene === "issue") return issueRoute(id);
-    if (scene === "bell" || scene === "coffee") return dock();
-    if (scene === "flag") {
+  // Prefer the clear strip above the tabs. The project board and the chart
+  // offer alternate ledges without needing a live admission or a free dock.
+  function promenade(index) {
+    const work = rect(document.querySelector(".work"));
+    const archive = rect(document.querySelector(".archive"));
+    const deck = rect(document.querySelector(".command-deck"));
+    const rail = rect(document.querySelector('[data-view="running"]'));
+    const chart = rect(document.getElementById("project-activity"));
+    const size = Math.min(60, Math.round(deck.height*.61));
+    if (size<28 || work.right>=archive.left) return;
+    const step = {x:work.right-size*.5,y:deck.top,size};
+    const base = {size,step,wave:index%2===0,sprint:index%3===1};
+    if (index%3===2) {
+      if (!chart.height || chart.top>=innerHeight) return;
+      // Descend through the seam, landing on top of the chart frame.
+      const seam = {x:(archive.left+work.right)/2,y:archive.top,size};
+      const strip = rect(document.getElementById("station-attention"));
+      const action = rect(document.getElementById("attention-action"));
+      const detail = rect(document.getElementById("attention-detail"));
+      const start = (action.width ? action.left : strip.right)-size*.6;
+      const end = Math.max(detail.right+size*.65,work.left+work.width*.63);
+      if (strip.width && start-end>size*1.5)
+        return {...base,step:seam,start,end,floor:chart.top};
+      return;
+    }
+    if (index%3===0) {
+      const width=Math.min(size,Math.floor((rail.top-deck.bottom)*1.15));
+      const end=rail.right-rail.width*.25;
+      const start=work.right-size*1.65;
+      if (width>=28 && start-end>2*width && clearPath(start,end,width*.55))
+        return {...base,size:width,start,end,floor:rail.top};
+      return;
+    }
+    const history = rect(document.querySelector('[data-view="history"]'));
+    const pager = rect(document.getElementById("archive-pages"));
+    const start=archive.left+size*.65;
+    const end=Math.min(archive.left+archive.width*.90,(pager.width?pager.left:archive.right)-size*.55);
+    if (end>history.right+size*.4 && end>start+size)
+      return {...base,start,end,floor:archive.top};
+  }
+
+  function routeFor(scene,id,index) {
+    if (scene==="stroll") return promenade(index);
+    if (scene==="issue") return issueRoute(id);
+    if (scene==="bell" || scene==="coffee") return dock();
+    if (scene==="flag") {
       const bay = dock();
       if (bay) return bay;
     }
-    const rail = catwalk();
-    if (!rail || scene === "admit") return rail;
-    const direction = scene === "flag" ? -1 : 1;
-    const edge = direction > 0 ? rail.start : rail.end;
-    const target = edge + direction*rail.size;
-    // The longer walk must also clear the project filter and the pager.
-    if (!clearPath(edge,target,rail.size)) return;
-    return {...rail,start:edge,end:target};
+    const rail=catwalk();
+    if (!rail || scene==="admit") return rail;
+    const direction=scene==="flag" ? -1 : 1;
+    const edge=direction>0 ? rail.start : rail.end;
+    const target=edge+direction*rail.size;
+    if (clearPath(edge,target,rail.size)) return {...rail,start:edge,end:target};
+  }
+
+  function recall() {
+    if (!trip || trip.scene==="home") return;
+    const here = rect(trip.actor);
+    if (Math.hypot(here.left+here.width/2-trip.cabin.x,here.bottom-trip.cabin.y)<3) stop();
+    else perform("home");
   }
 
   function check() {
-    if (!trip) return;
-    const {id,route,scene} = trip;
-    if (scene !== "issue" && urgent()) return stop();
-    const next = routeFor(scene,id);
-    if ((id && home.dataset.logId !== id) || !next || next.floor !== route.floor ||
-        next.end !== route.end || next.size !== route.size || next.bell !== route.bell) stop();
+    if (!trip || trip.scene==="home") return;
+    const {id,route,scene,index} = trip;
+    if (scene!=="issue" && urgent()) return recall();
+    const next=routeFor(scene,id,index);
+    if ((id && home.dataset.logId!==id) || !next || next.floor!==route.floor ||
+        next.end!==route.end || next.size!==route.size || next.bell!==route.bell) recall();
   }
 
   function visit(move) {
-    if (home.dataset.logId !== move.id) return stop();
-    const scene = move.kind === "admit" ? "admit" : move.state === "passed" ? "flag" : "issue";
+    if (home.dataset.logId!==move.id) return;
+    const scene=move.kind==="admit" ? "admit" : move.state==="passed" ? "flag" : "issue";
     perform(scene,move.id);
   }
 
-  function perform(scene,id) {
-    if (!document.body.classList.contains("display") || !window.dispatchMotion.permitted() ||
-        !matchMedia("(min-width:720px) and (min-aspect-ratio:6/5)").matches) return;
-    stop();
-    const route = routeFor(scene,id);
-    if (!route || !rig.getClientRects().length) return;
-    const {start,end,size,floor,bell} = route;
-    const failure = scene === "issue";
-    const walking = !failure && scene !== "admit";
-    const cabin = rect(rig);
-    const actor = document.createElement("div");
-    actor.className = failure ? "porter pointing" : "porter";
-    actor.dataset.scene = scene;
-    actor.dataset.tone = home.parentElement.dataset.tone;
-    actor.dataset.expression = ({bell:"idle",coffee:"idle",gate:"warning"})[scene] || home.parentElement.dataset.expression;
+  const feet = r => ({x:r.left+r.width/2,y:r.bottom,size:r.width});
+  function perform(scene,id,index) {
+    if (!display || !window.dispatchMotion.permitted() || !landscape.matches) return;
+    const route=scene==="home" ? null : routeFor(scene,id,index);
+    if (scene!=="home" && !route) return;
+    if (!rig.getClientRects().length) return;
+    // Capture the interpolated pose before cancelling. An urgent job can
+    // change the destination, but never snaps the operator back to its button.
+    const cabin=trip?.cabin || feet(rect(rig));
+    const origin=trip ? feet(rect(trip.actor)) : cabin;
+    stop(false);
+    const actor=document.createElement("div");
+    actor.className=scene==="issue" ? "porter pointing" : "porter";
+    actor.dataset.scene=scene;
+    actor.dataset.tone=home.parentElement.dataset.tone;
+    actor.dataset.expression=({bell:"idle",coffee:"idle",stroll:"idle",gate:"warning"})[scene] || home.parentElement.dataset.expression;
     actor.setAttribute("aria-hidden","true");
-    actor.inert = true;
-    actor.style.width = size+"px";
-    home.dataset.away = "true";
-    actor.append(rig);
+    actor.inert=true;
+    const shadow=document.createElement("i");
+    shadow.className="foot-shadow";
+    home.dataset.away="true";
+    actor.append(shadow,rig);
     document.body.append(actor);
-
-    const duration = walking ? (scene === "coffee" ? 3900 : 2600) : 1880;
-    const pose = (ms,x,y,scale=1,squash=1,hidden=0) => ({
-      offset:ms/duration,
-      transform:"translate("+Math.round(x-size/2)+"px,"+Math.round(y-size)+"px) scale("+scale+","+scale*squash+")",
-      clipPath:"inset(-18% -24% "+hidden+"% -24%)"
-    });
-    const door = (ms,squash,hidden) => pose(ms,cabin.left+cabin.width/2,cabin.bottom,cabin.height/size,squash,hidden);
-    const step = (ms,x,squash=1,dy=0,hidden=0) => pose(ms,x,floor+dy,1,squash,hidden);
-    const parts = [];
-    function animate(target,name,frames) {
-      const el = typeof target === "string" ? rig.querySelector(target) : target;
-      const animation = el.animate(frames.map(([ms,transform])=>({offset:ms/duration,transform})),
-        {duration,id:"porter-"+name});
-      parts.push(animation);
-    }
-    const path = [door(0,1,0),door(85,.82,0),door(160,.72,120),
-      step(161,start,.8,0,120),step(310,start)];
-    if (walking) {
-      // Four footfalls. The planted boot travels backwards relative to the
-      // body while the other foot clears the surface, all in SVG units.
-      const stride = (end-start)/size*24/4;
-      const feet = [[],[]];
-      for (let i=0;i<=8;i++) {
-        const ms = 310+i*85;
-        path.push(step(ms,start+(end-start)*i/8,i%2 ? 1 : .94));
-        for (let foot=0;foot<2;foot++) {
-          const phase=(i+2*foot)%4;
-          const x = i===0 || i===8 ? 0 : [1,0,-1,0][phase]*stride/2;
-          feet[foot].push([ms,"translate("+x+"px,"+(phase===3 ? -3 : 0)+"px)"]);
-        }
-      }
-      animate(".boot.left","left",feet[0]);
-      animate(".boot.right","right",feet[1]);
-      animate(".pet-portrait","look",[
-        [310,"none"],[600,"rotate(7deg)"],[990,"none"],
-        [1280,scene==="coffee" ? "rotate(-12deg)" : "translate(1px,1px) rotate(12deg)"],
-        [duration-740,"rotate(5deg)"],[duration-490,"none"]
-      ]);
-      if (scene === "arrival") {
-        path.push(step(1160,end,.76),step(1470,end,.76),step(1660,end));
-        animate(".pet-arms","lean",[[990,"none"],[1160,"translate(0,3px)"],[1500,"translate(0,3px)"],[1650,"none"]]);
-      } else if (scene === "gate") {
-        for (const ms of [1180,1530]) path.push(step(ms,end,.8),step(ms+145,end));
-        animate(".spanner","tap",[[990,"rotate(-35deg)"],[1180,"rotate(42deg)"],
-          [1350,"rotate(-32deg)"],[1530,"rotate(42deg)"],[1740,"none"]]);
-      } else if (scene === "flag") {
-        path.push(step(1090,end,.78),step(1230,end,1,-size*.13),step(1370,end,.84),step(1490,end));
-        animate(".flag","wave",[[990,"rotate(12deg)"],[1230,"rotate(-24deg)"],[1470,"rotate(12deg)"],
-          [1700,"rotate(-15deg)"],[1920,"none"]]);
-      } else if (scene === "coffee") {
-        path.push(step(1310,end,.83),step(2900,end,.83),step(3090,end));
-        animate(".cup","sip",[[990,"none"],[1470,"translate(-4px,-5px) rotate(-25deg)"],
-          [2450,"translate(-4px,-5px) rotate(-25deg)"],[2820,"none"]]);
-        animate(".steam","steam",[[1000,"none"],[1600,"translate(1px,-3px)"],
-          [2220,"translate(-1px,-5px)"],[2800,"none"]]);
-      } else if (scene === "bell") {
-        path.push(step(1110,end,.75),step(1280,end,1,-size*.22),step(1470,end,.72),step(1620,end));
-        animate(bell.querySelector("svg"),"ring",[[0,"none"],[110,"rotate(30deg)"],
-          [270,"rotate(-28deg)"],[440,"rotate(12deg)"],[650,"none"]]);
-        animate(".pet-cheer","hello",[[980,"none"],[1170,"rotate(-13deg)"],[1420,"rotate(11deg)"],
-          [1670,"rotate(-10deg)"],[1900,"none"]]);
-      }
-    } else {
-      const tilt = failure ? "translate(2px,1px) rotate(9deg)" : "translate(-2px,1px) rotate(-9deg)";
-      path.push(step(390,start,.74),step(505,(start+end)/2,1,-size*(failure ? .06 : .18)),step(625,end),
-        step(685,end,.72),step(780,end,1.04),step(880,end),step(1000,end,failure ? .88 : 1));
-      animate(".pet-portrait","look",[[0,"none"],[300,"translate(1px,1px) rotate(6deg)"],
-        [640,tilt],[1300,tilt],[duration,"none"]]);
-      if (!failure) animate(".pet-arms","grip",[[0,"none"],[620,"translate(-1px,3px)"],
-        [700,"translate(0,3px)"],[920,"none"]]);
-    }
-    path.push(step(duration-520,end,failure ? .88 : 1),step(duration-430,end,.8),
-      step(duration-300,end,.8,0,120),door(duration-299,.8,120),door(duration-140,1,0),
-      door(duration-90,.91,0),door(duration,1,0));
-    const motion = actor.animate(path,{duration,id:"porter-trip"});
-    parts.push(motion);
-    trip = {actor,parts,id,route,scene};
-    motion.finished.then(()=>{ if (trip?.actor===actor) stop(); },()=>{});
+    const parts=window.porterMotion(actor,origin,cabin,route,scene);
+    trip={actor,parts,id,route,scene,cabin,index};
+    parts[0].finished.then(()=>{ if (trip?.actor===actor) stop(); },()=>{});
   }
 
+  function planWalk() {
+    clearTimeout(nextWalk);
+    nextWalk=null;
+    call.hidden=!display || !landscape.matches || reduced.matches;
+    call.disabled=!data?.alive || offline || urgent();
+    if (call.hidden || call.disabled || trip || !window.dispatchMotion.permitted()) return;
+    nextWalk=setTimeout(stroll,round ? 9000+Math.random()*6500 : 3800);
+  }
+  function stroll() {
+    nextWalk=null;
+    if (!trip && data?.alive && !offline && !urgent()) {
+      for (let turn=0;turn<3 && !trip;turn++) perform("stroll",undefined,round++);
+    }
+    if (!trip) planWalk();
+  }
+  call.onclick=()=>{
+    document.getElementById("fx-dialog").close();
+    clearTimeout(nextWalk);
+    stroll();
+  };
+  for (const panel of document.querySelectorAll("dialog")) panel.addEventListener("close",planWalk);
+  reduced.addEventListener("change",planWalk);
+  landscape.addEventListener("change",planWalk);
   let resting = false, coffeeTimer, blocked, arrival;
   const urgent = () => home.parentElement.dataset.tone === "critical" ||
     home.parentElement.dataset.expression === "interrupted";
@@ -196,7 +197,7 @@
   function endBreak() {
     clearTimeout(coffeeTimer);
     resting = false;
-    if (trip?.scene === "coffee" || trip?.scene === "bell") stop();
+    if (trip?.scene === "coffee" || trip?.scene === "bell") recall();
   }
   document.addEventListener("station-change",event=>{
     arrival = event.detail.jobs.find(j=>j.state==="queued" && (!home.dataset.logId || j.id===home.dataset.logId));
@@ -209,6 +210,7 @@
   window.addEventListener("pagehide",endBreak);
   document.addEventListener("visibilitychange",()=>{if (document.hidden) endBreak();});
   document.addEventListener("station-refresh",()=>{
+    if (!nextWalk || call.disabled!==(!data?.alive || offline || urgent())) planWalk();
     const queued = arrival;
     arrival = null;
     if (!display || !data?.alive || offline || document.hidden) {
@@ -227,7 +229,7 @@
         if (idle() && !urgent() && !trip) perform("coffee");
       },45000);
     }
-    if ((trip?.scene === "gate" && !gate) || (trip?.scene === "arrival" && !packs.length)) stop();
+    if ((trip?.scene === "gate" && !gate) || (trip?.scene === "arrival" && !packs.length)) recall();
     if (urgent() || trip?.scene === "admit" || trip?.scene === "flag") return;
     if (newlyBlocked) perform("gate");
     else if (queued && !gate && packs.some(pack=>pack.dataset.package===queued.id))

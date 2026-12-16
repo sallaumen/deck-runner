@@ -390,7 +390,7 @@ function renderPet(title,detail,tone,solo,scope=''){
   const verb = log ? 'Abrir log' : target || 'Em execução';
   action.title = verb + ' · ' + speechDetail;
   action.setAttribute('aria-label',(log?'Abrir log: ':verb+' · ')+speechTitle+' · '+speechDetail);
-  if(!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(!action.dataset.away&&!document.hidden&&!document.querySelector("dialog[open]")&&petLastMessage&&petLastMessage!==signature&&document.documentElement.dataset.effects==='arcade'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     speech.getAnimations().filter(a=>a.id==='pet-speech').forEach(a=>a.cancel());
     speech.animate([{opacity:.76},{opacity:1}],{id:'pet-speech',duration:330,easing:'ease-out'});
     const pose=pet.dataset.expression,head=document.querySelector('.pet-portrait');
@@ -1306,7 +1306,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   ]);
   if(target.dataset.signature===signature)return;
   // Replacing a receiving cell also invalidates its transfer destination.
-  if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stop();
+  if (target.querySelector('[data-dispatch-touched]')) window.dispatchMotion.stopCargo();
   const previous=new Map([...target.querySelectorAll('[data-package]')].map(p=>[p.dataset.package,p.getBoundingClientRect()]));
   const order=JSON.stringify(jobs.map(j=>j.id));
   const changed = target.dataset.signature && target.dataset.order !== order && target.dataset.scope === scope;
