@@ -1,7 +1,7 @@
 // A choice is bound to the displayed job and slot revision, never to a row index.
 (() => {
   const dialog = byId("mac-dialog"), open = byId("mac-open");
-  const grid = byId("mac-selection"), confirm = byId("mac-confirm");
+  const grid = byId("mac-selection"), confirm = byId("mac-confirm"), log = byId("mac-log");
   let choice, pending = false;
 
   function firstQueued(name) {
@@ -11,7 +11,7 @@
 
   function choose(name) {
     const job = firstQueued(name);
-    choice = {...choice, project:name, job:job?.id, action:job ? "send" : "next"};
+    choice = {...choice, error:"", project:name, job:job?.id, action:job ? "send" : "next"};
     renderChoice();
   }
 
@@ -30,17 +30,28 @@
     }));
   }
 
-  function updateGrid(mac) {
+  function unavailable(mac) {
+    if (offline || !data.alive) return "Sem conexão com o Deck.";
+    if (!mac.online) return "Mac sem sinal. Confira se está acordado.";
+    if (mac.reason) return mac.reason;
+    if (data.paused) return "A fila está pausada.";
+    if (diskMargin(data)<0) return "Pouco espaço no Deck.";
+    if (mac.free_mib<1280) return "Memória insuficiente no Mac.";
+    if (!mac.projects.length) return "Nenhum projeto disponível no Mac.";
+    return "";
+  }
+
+  function updateGrid(mac, blocked) {
     for (const tile of grid.children) {
       const name = tile.dataset.macProject;
       const job = firstQueued(name);
       const active = data.jobs.filter(j=>j.state==="running" && j.meta.project===name).length;
       const enabled = data.projects.some(p=>p.name===name && p.enabled!==false) && mac.projects.includes(name);
       const budget = job?.meta.budget_mib || 1280;
-      const hint = !mac.online || offline ? "Sem sinal" : !enabled ? "Indisponível" :
+      const hint = blocked || !enabled ? "Indisponível" :
         budget>mac.free_mib ? "Sem memória" : job ? "Primeira da fila" : active ? active+" em execução" : "Sem fila";
       tile.setAttribute("aria-pressed", String(choice.project===name));
-      tile.dataset.available = String(enabled && mac.online && budget<=mac.free_mib);
+      tile.dataset.available = String(enabled && !blocked && budget<=mac.free_mib);
       tile.querySelector("small").textContent = hint;
       tile.title = name + " · " + hint;
     }
@@ -50,30 +61,32 @@
     const mac = data.mac;
     const {project:name, action, picker} = choice;
     const job = choice.job && data.jobs.find(j=>j.id===choice.job);
-    const locked = choice.revision !== (mac.revision || "");
-    const active = action==="inspect", next = action==="next", undo = action==="undo";
+    // Only follow the same package into read-only mode. Never retarget an action.
+    const active = (action==="inspect" || action==="undo") && mac.phase==="running" &&
+      job?.state==="running" && job.id===mac.job && job.meta.executor==="mac";
+    const locked = !active && (action==="inspect" || choice.revision !== (mac.revision || ""));
+    const next = action==="next", undo = action==="undo";
     const budget = job?.meta.budget_mib || 1280;
+    const blocked = unavailable(mac);
     const first = firstQueued(name);
     const reason = offline || !data.alive ? "Sem conexão com o Deck."
       : locked ? "O destino mudou. Volte e confira a fila."
-      : active ? (mac.online ? "Acompanhe o log pelo mesmo pacote." : "Mac sem sinal. A execução não será duplicada.")
+      : active ? (mac.online ? "Abra o log para acompanhar a saída ao vivo." : "Mac sem sinal. A execução não será duplicada.")
       : undo ? ""
-      : !mac.online ? "Mac sem sinal. Confira se está acordado."
-      : mac.reason || (data.paused ? "A fila está pausada."
-      : diskMargin(data)<0 ? "Pouco espaço no Deck."
-      : !name ? "Nenhum projeto cadastrado."
+      : blocked || (!name ? "Nenhum projeto cadastrado."
       : !mac.projects.includes(name) || !data.projects.some(p=>p.name===name && p.enabled!==false) ? "Projeto indisponível no Mac."
       : mac.free_mib<budget ? "Memória insuficiente no Mac."
       : next && first ? "Chegou uma tarefa. Toque de novo no projeto para conferir."
       : !next && job?.state!=="queued" ? "Este pacote já saiu da fila."
       : !next && first?.id!==job.id ? "Escolha o primeiro pacote deste projeto."
       : "");
-    byId("mac-status").textContent = !mac.online || offline ? "Sem sinal" : active ? "Em execução" :
+    byId("mac-status").textContent = !mac.online || offline || !data.alive ? "Sem sinal" :
+      locked ? "Atualizado" : active ? "Em execução" : blocked ? "Bloqueado" :
       (mac.free_mib/1024).toFixed(1).replace(".",",")+" GiB livres";
-    byId("mac-title").textContent = picker ? "Escolha o projeto" :
-      active ? "Em execução no Mac" : undo ? "Reserva do Mac" : "Executar no MacBook?";
+    byId("mac-title").textContent = locked ? "Destino alterado" : picker ? "Escolha o projeto" :
+      active ? "Em execução no Mac" : undo ? (job ? "Preparando no Mac" : "Reserva do Mac") : "Executar no MacBook?";
     grid.hidden = !picker;
-    if (picker) updateGrid(mac);
+    if (picker) updateGrid(mac, blocked);
     for (const tile of byId("projects").querySelectorAll("[data-project-select]")) {
       tile.toggleAttribute("data-mac-preview", picker && !locked && tile.dataset.projectSelect===name);
     }
@@ -86,17 +99,23 @@
     byId("mac-label").textContent = next && name ? "Próximo envio de "+name : job?.meta.label || name;
     byId("mac-meta").textContent = job ?
       [name,job.id,(budget/1024).toFixed(2).replace(".",",")+" GiB",job.meta.tree?.slice(0,8)].filter(Boolean).join(" · ") :
-      undo ? "Próximo envio até "+clock(mac.expires) : "Uma tarefa · Reserva por 5 minutos";
+      locked ? name : undo ? "Próximo envio até "+clock(mac.expires) : "Uma tarefa · Reserva por 5 minutos";
     byId("mac-command").hidden = !job;
     byId("mac-command").textContent = job?.meta.command?.join(" ") || "";
     const note = byId("mac-note");
     const previous = mac.message==="Reserva expirada" ? "A reserva anterior expirou. Escolha o próximo envio." : mac.message;
     const hint = next && previous ? previous : undo && !job ? "Desfazer libera o Mac para outro projeto." :
       undo ? "Desfazer mantém a tarefa na fila do Deck." : "O Deck mantém o ID e o log. Você pode desfazer até o Mac iniciar.";
-    if (note.textContent !== (reason || hint)) note.textContent = reason || hint;
+    const message = reason || choice.error || hint;
+    if (note.textContent !== message) note.textContent = message;
+    const focused = document.activeElement;
+    log.hidden = !active;
+    if (active) log.dataset.logId = job.id;
+    else delete log.dataset.logId;
     confirm.textContent = next ? "Reservar no Mac" : undo ? "Desfazer reserva" : "Enviar ao Mac";
-    confirm.hidden = active;
-    confirm.disabled = pending || !!reason;
+    confirm.hidden = active || locked;
+    confirm.disabled = pending || !!reason || confirm.hidden;
+    if ((focused===confirm || focused===log) && focused.hidden) byId("mac-close").focus();
   }
 
   function select(source, job) {
@@ -104,7 +123,7 @@
     if (!mac?.configured || pending) return;
     const action = mac.phase==="running" ? "inspect" : mac.phase ? "undo" : job ? "send" : "next";
     const picker = action==="next";
-    choice = {action, picker, source, job:mac.job||job, project:mac.project||data.jobs.find(j=>j.id===job)?.meta.project,
+    choice = {action, picker, source, instance:data.instance, job:mac.job||job, project:mac.project||data.jobs.find(j=>j.id===job)?.meta.project,
               revision:mac.revision||""};
     if (picker) {
       const names = data.projects.map(p=>p.name);
@@ -118,15 +137,18 @@
   }
   function update() {
     const mac = data?.mac;
+    if (dialog.open && choice.instance!==data?.instance) dialog.close();
     open.hidden = !mac?.configured;
     if (open.hidden) {
       if (dialog.open) dialog.close();
       return;
     }
-    open.dataset.state = offline || !mac.online ? "offline" : mac.phase || "free";
-    const state = {offline:"Sem sinal",free:"Reservar",armed:"Reservado",
+    const blocked = unavailable(mac);
+    open.dataset.state = offline || !data.alive || !mac.online ? "offline" : mac.phase || (blocked ? "blocked" : "free");
+    const state = {offline:"Sem sinal",blocked:"Bloqueado",free:"Reservar",armed:"Reservado",
       reserved:"Preparando",running:"Rodando"}[open.dataset.state];
-    open.title = "MacBook · "+state+(mac.project ? " · "+mac.project : mac.message ? " · "+mac.message : "");
+    const detail = mac.project || blocked || mac.message;
+    open.title = "MacBook · "+state+(detail ? " · "+detail : "");
     open.setAttribute("aria-label",open.title);
     byId("mac-head").textContent = mac.phase==="running" ? "Mac +1" : "Mac";
     byId("mac-state").textContent = state;
@@ -154,11 +176,12 @@
       if (!r.ok) throw Error(r.status===409 ? await r.text() : "Recarregue o painel e confira a fila.");
       if (choice===sent) dialog.close();
     } catch (e) {
-      if (choice===sent) byId("mac-note").textContent = e.name==="Error" ? e.message : "Sem confirmação. Confira o destino na fila.";
+      sent.error = e.name==="Error" ? e.message : "Sem confirmação. Confira o destino na fila.";
+      if (dialog.open) byId("mac-note").textContent = sent.error;
     } finally {
       await refresh();
       pending = false;
-      if (dialog.open && choice!==sent) renderChoice();
+      update();
     }
   };
   document.addEventListener("station-refresh",update);

@@ -1439,8 +1439,9 @@ function taskRow(job, fact, single) {
   const cause = fact ? `<small class="queue-cause" data-cause="${esc(fact.code)}" title="${esc(fact.detail)}">${esc(fact.short)}</small>` : "";
   const remote = job.meta.executor==="mac";
   const destination = remote ? job.cancel ? "Cancelando" : data.mac?.online ? "MacBook" : "Mac sem sinal" : "";
-  const send = !running && data.mac?.configured && (!data.mac.phase || data.mac.job===job.id)
-    ? `<button type="button" data-mac="${esc(job.id)}" aria-haspopup="dialog" aria-label="Executar no Mac · ${esc(label)}">${job.id===data.mac.job?"Reserva":"Mac ↗"}</button>` : "";
+  const reserved = data.mac?.phase==="reserved" && data.mac.job===job.id;
+  const send = !running && data.mac?.configured && (reserved || (!data.mac.phase && fact?.within===1))
+    ? `<button type="button" data-mac="${esc(job.id)}" aria-haspopup="dialog" aria-label="${reserved?"Ver reserva do Mac":"Executar no Mac"} · ${esc(label)}">${reserved?"Reserva":"Mac ↗"}</button>` : "";
   const usage = remote ? `<small class="mac-running">${destination}</small>` : running ? `<small>${Math.round(job.memory / 1048576)} MiB</small>` : cause;
   const state = running ? "job" : "queued";
   const retained = display && continuing.has(job.id) ? " continues" : "";
