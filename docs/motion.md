@@ -26,3 +26,11 @@ Ao abrir um log, você pode continuar lendo e usando o controle enquanto outros 
 Na estação e nos aceleradores, o número mostra a leitura mais recente imediatamente. Em Arcade, a barra se acomoda com um pequeno retorno em 460 ms. Em Discreto, a transição dura 180 ms, sem retorno. Sem efeitos, com movimento reduzido ou durante a leitura de um diálogo, a mudança é imediata. A primeira amostra e a recuperação de uma leitura ausente aparecem diretamente no valor medido.
 
 Na esteira de espera, a corrente começa a avançar depois que a garra ergue o pacote. O deslocamento das caixas determina a rotação da engrenagem. A frenagem tem um retorno de até dois pixels. A caixa que chega ao trilho de execução se acomoda em 240 ms. Esses movimentos são exclusivos do modo Arcade e respeitam a preferência de movimento reduzido.
+
+## Passeios do operador
+
+Em **Arcade**, com a oficina livre, toque na sineta dourada à direita da doca ou selecione **Chamar o robô** e confirme. Ele caminha até a sineta, salta e acena. A chamada é silenciosa e não envia tarefas. Depois de 45 segundos de repouso, ele pode sair para tomar um café uma única vez. Quando chega trabalho, a pausa termina.
+
+Ao receber um pacote, o robô caminha pela moldura da fila e olha para baixo. Se surgir um impedimento de admissão, bate duas vezes com a chave na chapa. O gesto não altera a fila. Após uma aprovação observada, ele ergue uma bandeira na doca ou na borda da execução. Um alerta crítico ou uma interrupção tem prioridade sobre a brincadeira e a sineta fica indisponível.
+
+Os passeios exigem espaço livre e cessam ao abrir um diálogo. A sineta e os passeios ficam desativados em Discreto, Sem efeitos e com movimento reduzido.
