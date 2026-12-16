@@ -46,6 +46,10 @@ test("Mac destination is separate from the log and a stale confirmation never mo
       await p.evaluate(()=>refresh());
       assert.equal(await p.locator("#used-count").textContent(),"1");
       assert.equal(await p.locator("#runningCount").textContent(),"2");
+      const tile=p.locator(`[data-project-select="${b.meta.project}"].project-tile`);
+      assert.match(await tile.innerText(),/Mac \+1/i);
+      assert.equal(await tile.locator(".tile-meter").getAttribute("data-used"),a.meta.project===b.meta.project?"1":"0");
+      assert.equal(await p.locator(`#running-packs [data-package="${b.id}"] .packet-code`).textContent(),"MAC");
       const lamps=p.locator(".bay-load-lamps i");
       assert.equal(await lamps.evaluateAll(nodes=>nodes.filter(n=>n.classList.contains("lit")).length),
         Math.ceil(await lamps.count()/s.slots));
