@@ -99,16 +99,20 @@ function tickStopwatches() {
   const now = stationTime();
   let next = Infinity;
   for (const node of document.querySelectorAll(
-    "#running:not([hidden]) time[data-started], #waiting:not([hidden]) time[data-started], #station-dialog[open] time[data-started]",
+    "#running:not([hidden]) time[data-started], #waiting:not([hidden]) time[data-started], #station-dialog[open] time[data-started], #mac-dialog[open] #mac-clock:not([hidden])",
   )) {
-    const elapsed = Math.max(0, now - Number(node.dataset.started));
-    const seconds = Math.floor(elapsed);
+    const countdown = node.dataset.expires !== undefined;
+    const elapsed = countdown ? Number(node.dataset.expires) - now : now - Number(node.dataset.started);
+    const seconds = Math.max(0, countdown ? Math.ceil(elapsed) : Math.floor(elapsed));
     const value = stopwatch(seconds);
     if (node.textContent !== value) {
       node.textContent = value;
       node.dateTime = "PT" + seconds + "S";
     }
-    next = Math.min(next, (1 - (elapsed - seconds)) * 1000);
+    // A zero countdown never releases the slot. Wait for the next server snapshot.
+    if (countdown && !seconds) continue;
+    const untilChange = countdown ? elapsed - seconds + 1 : 1 - (elapsed - seconds);
+    next = Math.min(next, untilChange * 1000);
   }
   if (advancing && Number.isFinite(next))
     clockTimer = setTimeout(tickStopwatches, Math.max(16, Math.ceil(next)));

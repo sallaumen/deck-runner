@@ -243,3 +243,52 @@ test("Mac picker reports a blocked worker and keeps a rejection through polling"
   assert.ok(await p.locator("#mac-dialog").isHidden());
   assert.equal(attempts,1);
 }));
+
+test("Mac clock follows station time, leaves expiry to the Deck and switches to elapsed time",()=>station(async(p,s,open)=>{
+  const stamp=1700000000;
+  await p.clock.install({time:new Date("2030-01-01T00:00:00Z")});
+  const job=s.jobs.find(j=>j.state==="running");
+  const project=job.meta.project;
+  s.jobs=[];
+  s.observed_at=stamp-20;
+  s.mac={configured:true,online:true,projects:[project],free_mib:4096,project,
+    phase:"armed",revision:"armed",expires:stamp+2};
+  await open();
+  await p.clock.pauseAt(new Date("2030-01-01T00:00:05Z"));
+  // Advancing the browser clock can start a poll with the previous fixture.
+  // Ask for a follow-up and wait for the station to publish this exact sample.
+  async function observe() {
+    await p.evaluate(()=>fromStream());
+    await p.waitForFunction(({observed_at,mac})=>!offline && data.observed_at===observed_at &&
+      data.mac.revision===mac.revision && data.mac.online===mac.online, s);
+  }
+  s.observed_at=stamp+0.25;
+  await observe();
+  const read=()=>p.locator("#mac-clock").textContent();
+  const trigger=p.locator("#mac-open");
+  await trigger.evaluate(el=>el.click());
+  assert.equal(await read(),"00:02");
+  await p.clock.runFor(1000);
+  assert.equal(await read(),"00:01");
+  await p.clock.runFor(1100);
+  assert.equal(await read(),"00:00");
+  assert.equal(await p.locator("#mac-state").textContent(),"Reservado");
+  await p.locator("#mac-close").evaluate(el=>el.click());
+  s.observed_at=stamp+10.25;
+  s.jobs=[{...job,state:"queued",started:null}];
+  s.mac={...s.mac,phase:"reserved",revision:"preparing",job:job.id,expires:stamp+130};
+  await observe();
+  await trigger.evaluate(el=>el.click());
+  assert.equal(await read(),"02:00");
+  s.jobs=[{...job,started:stamp-49,meta:{...job.meta,executor:"mac"}}];
+  s.mac={...s.mac,phase:"running",revision:"running",expires:stamp+900};
+  await observe();
+  assert.equal(await read(),"00:59");
+  await p.clock.runFor(1000);
+  assert.equal(await read(),"01:00");
+  s.mac.online=false;
+  await observe();
+  assert.ok(await p.locator("#mac-clock").isHidden());
+  assert.equal(await p.locator("#mac-status").innerText(),"Sem sinal");
+  assert.ok(await p.locator("#mac-log").isVisible());
+}));
