@@ -29,7 +29,7 @@ class Changes:
                         ).fetchone()
                         settings = tuple(
                             c.execute(
-                                "SELECT key,value FROM settings WHERE key IN ('slots','paused') ORDER BY key"
+                                "SELECT key,value FROM settings WHERE key IN ('slots','paused','mac_slot','cpu_guard') ORDER BY key"
                             )
                         )
                         snapshot = (state, latest, settings)

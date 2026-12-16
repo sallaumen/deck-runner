@@ -1,0 +1,42 @@
+# Executar testes no Mac
+
+O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga auxiliar no Docker do Mac pode executar um teste escolhido pelo usuário. O Mac inicia a conexão SSH. Não há descoberta de rede, servidor de entrada no Mac nem delegação automática por carga.
+
+## Uso
+
+- Em **Na fila**, toque em **Mac ↗** na primeira tarefa do projeto. Confira projeto, comando, árvore e orçamento de memória antes de confirmar. O título da linha continua abrindo o log.
+- Se as tarefas começam muito rápido, use o botão do computador ao lado de **Na fila** e selecione o projeto. **Reservar próxima** vale por cinco minutos, para um único envio daquele projeto, inclusive se vier de outra frente. Aguarde ou envie o primeiro pacote se o projeto já tiver fila.
+- Toque em **Reserva** para desfazer antes do início. **Cancelar** nos controles encerra a tarefa inteira. Se o Mac estiver desconectado, o pedido de cancelamento ficará pendente.
+- Quando o teste sair para o Mac, o painel mostra **Mac +1** e o executor na linha. A ocupação do Deck conta só as vagas locais. O recibo completo identifica executor, arquitetura e imagem. Os comandos de consulta e seus códigos de saída continuam iguais.
+- A pausa geral impede novas execuções nos dois lados. CPU média de pelo menos 95% numa janela de dez segundos suspende novas admissões locais. O Deck reabre a admissão após uma janela de quinze segundos com média abaixo de 85%. Os limites de memória, disco, pressão e vagas continuam valendo. Sem leitura recente, o bloqueio extra de CPU é removido.
+
+## Instalação opcional
+
+Atualize o serviço pelo instalador do Deck em uma janela de manutenção. O instalador pausa a admissão e aguarda as execuções em andamento. O cliente Mac, o túnel SSH e o Docker local precisam estar funcionando. Use um contexto Docker local confiável. No Mac, a partir da raiz do checkout atualizado, construa as imagens locais e autorize explicitamente os projetos.
+
+```sh
+docker build -f Containerfile -t localhost/deck-runner:mix .
+docker build -f Containerfile.audio -t localhost/deck-runner:audio .
+python3 scripts/install-mac-worker.py catalogo testes estudio --audio estudio
+~/.local/bin/deck-runner-mac status
+```
+
+No exemplo, os projetos cadastrados são catalogo, testes e estudio. Somente estudio usa a imagem com áudio. Confira a equivalência de qualquer imagem personalizada antes de associá-la. O instalador grava a identidade da estação, o contexto Docker, o cadastro e o ID das imagens locais. Para atualizar as imagens, alterar os projetos ou trocar de estação, aguarde o término de reservas e tarefas remotas e execute novamente o instalador. Somente os perfis Mix e Python estão disponíveis. Não use com testes que exigem arquitetura específica, recursos externos exclusivos, credenciais do host ou hardware do Deck.
+
+A instalação cria o LaunchAgent de usuário `io.github.deck-runner.mac-worker`. Não inicia nem reinicia o Docker. O auxiliar executa a mesma árvore em Linux com até duas CPUs, sem montar o diretório pessoal ou socket Docker no container. O banco PostgreSQL roda dentro do container Mix. Volumes de dependências e compilação são separados por projeto, imagem e hash de mix.lock. Permanecem para reuso. Dados do auxiliar em `~/.local/state/deck-runner/worker` são privados. Use estes comandos para controlar a participação.
+
+```sh
+~/.local/bin/deck-runner-mac pause
+~/.local/bin/deck-runner-mac resume
+~/.local/bin/deck-runner-mac status
+```
+
+A pausa local afeta novas admissões. A capacidade exibida é uma estimativa que reserva 384 MiB além da memória observada dos containers. Antes de iniciar, o auxiliar verifica de novo a capacidade, o espaço em disco, a pressão de CPU da VM e a memória disponível no Linux e no macOS. Os tetos individuais continuam em 1,25, 2,5 e 5 GiB. Se a VM não comportar o teste, aguarde ou mantenha-o no Deck. Ajustar recursos do Docker Desktop pode afetar outros containers. Planeje uma janela com os responsáveis pelos serviços antes de aplicar mudanças.
+
+## Recuperação
+
+A seleção, a admissão local e o consumo de uma reserva usam a mesma trava de escrita do SQLite. O envio permanece enfileirado durante o preparo, com uma reserva de até dois minutos. Antes da autorização, uma recusa, expiração ou desistência libera o pacote na posição original. Depois da autorização, o Deck nunca reexecuta a tarefa por perda de sinal. O Mac registra a intenção antes de iniciar o container e consulta o estado dele ao recuperar uma sessão. A execução pode ser interrompida se a máquina cair nessa fronteira.
+
+O Mac envia blocos de log com deslocamento confirmado e conserva a saída até receber a confirmação final. Após o prazo mais cinco minutos sem confirmação, o Deck registra interrupção e rejeita resultados atrasados. Confira se o container anterior parou antes de reenviar uma tarefa interrompida. O histórico de RAM do Deck ignora amostras do Mac.
+
+Para desativar, pause o auxiliar, desfaça qualquer reserva, espere o resultado de tarefas remotas e descarregue somente o serviço do auxiliar com `launchctl bootout gui/$(id -u)/io.github.deck-runner.mac-worker`. Remova a plist desse serviço em ~/Library/LaunchAgents se não quiser que ele volte no login. A operação local do Deck não depende do auxiliar.

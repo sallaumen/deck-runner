@@ -406,12 +406,13 @@ byId('pet-action').addEventListener('click',()=>{
   else {const tab=document.querySelector('[data-view=running]');tab.click();tab.focus();}
 });
 function renderAttention(status,active,queued,stale,motor,pressure=''){
-  const free=Math.max(0,(status.slots||0)-active.length),waiting=queued.length,
+  const free=Math.max(0,(status.slots||0)-active.filter(j=>j.meta.executor!=="mac").length),waiting=queued.length,
     reason=String(status.reason||''),margin=diskMargin(status);
   let title,detail,tone='normal',action='',label='';
   if(stale){title='Conexão interrompida';detail='Aguardando a estação voltar';tone='critical';}
   else if(status.paused){title='Fila pausada';detail=waiting?waiting+' aguardando admissão':'Executor não admite novos testes';tone='warning';action='controls';label='Controles';}
   else if(margin < 0){title='Armazenamento insuficiente';detail='Libere '+diskBytes(-margin)+' para novos testes';tone='critical';action='storage';label='Ver disco';}
+  else if(status.cpu_guard){title='CPU saturada';detail='Novas execuções locais em espera';tone='warning';}
   else if(waiting&&reason){
     title='Admissão aguardando';detail=reason;tone='warning';action='queue';label='Ver fila';
     const memory = memoryWait(status);
@@ -559,7 +560,8 @@ function renderInstruments(status, active, queued, stale) {
   const resourceLoad = readings[0]?.[1] ?? 0;
   const pressure = readings.filter(([,value]) => value >= 90)
     .map(([name,value]) => name + " " + pctValue(value)).join(" · ");
-  const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (queued.length && active.length >= status.slots) ? "saturated" : pressure ? "pressure" :
+  const deckCount = active.filter(j=>j.meta.executor!=="mac").length;
+  const load = stale ? "offline" : status.paused ? "paused" : diskBlocked || limited || (queued.length && deckCount >= status.slots) ? "saturated" : pressure ? "pressure" :
     active.length || queued.length ? "active" : "idle";
   const labels = {offline:"Sem sinal", paused:"Pausado", saturated:diskBlocked?"Disco baixo":"Saturado", pressure:"Carga alta", active:"Operando", idle:"Ocioso"};
   let bottleneck = "Sem bloqueio informado";
@@ -567,7 +569,7 @@ function renderInstruments(status, active, queued, stale) {
   else if (status.paused) bottleneck = "Admissão pausada";
   else if (diskBlocked) bottleneck = "Disco · abaixo da reserva de admissão";
   else if (reason) bottleneck = reason;
-  else if (queued.length && active.length >= status.slots) bottleneck = "Limite global de concorrência";
+  else if (queued.length && deckCount >= status.slots) bottleneck = "Limite global de concorrência";
   else if (pressure) bottleneck = "Carga alta · " + pressure;
   else if (queued.length) bottleneck = "Tarefas aguardando admissão";
   document.body.dataset.load = load;
@@ -1024,6 +1026,8 @@ function queueFacts(status,active,queued,stale){
     const p=j.meta.project,within=(positions.get(p)||0)+1;positions.set(p,within);
     let code='waiting',short=within>1?'Anterior do projeto':'Admissão',detail=within>1?'Aguarda tarefas anteriores do mesmo projeto':'Aguardando admissão do executor';
     if(stale){code='offline';short='Sem sinal';detail='Motivo indisponível; última leitura';}
+    else if(status.mac?.job===j.id){code='mac';short='Para o Mac';detail='Reservado para o MacBook';}
+    else if(status.cpu_guard&&!status.paused){code='cpu';short='CPU';detail='CPU saturada no Deck';}
     else if(status.paused){code='paused';short='Pausado';detail='Admissão pausada';}
     else if(blockedDisk){code='disk';short='Disco';detail='Armazenamento abaixo da reserva de admissão';}
     else if(active.length>=status.slots){code='slots';short='Limite Deck';detail='Todas as vagas globais estão ocupadas';}
@@ -1067,12 +1071,12 @@ function writeRows(id, html) {
   if (box.lastMarkup === html) return;
   const focus = document.activeElement;
   const restore =
-    box.contains(focus) && (focus.getAttribute("href") || focus.dataset.cancel || focus.dataset.wait || focus.dataset.projectSelect);
+    box.contains(focus) && (focus.getAttribute("href") || (focus.dataset.mac && "mac-"+focus.dataset.mac) || focus.dataset.cancel || focus.dataset.wait || focus.dataset.projectSelect);
   box.innerHTML = html;
   box.lastMarkup = html;
   if (restore) {
     const next = [...box.querySelectorAll("a,button")].find(
-      (el) => (el.getAttribute("href") || el.dataset.cancel || el.dataset.wait || el.dataset.projectSelect) === restore,
+      (el) => (el.getAttribute("href") || (el.dataset.mac && "mac-"+el.dataset.mac) || el.dataset.cancel || el.dataset.wait || el.dataset.projectSelect) === restore,
     );
     (next || document.querySelector('[data-view="' + id + '"]'))?.focus({
       preventScroll: true,
@@ -1430,7 +1434,11 @@ function taskRow(job, fact, single) {
   const badge = `<span class="task-kind-label" title="${esc(kind.label)}">${taskSymbol(kind)}${esc(kind.label)}</span>`;
   const rank = fact ? `<span class="task-rank" title="${esc(fact.detail)}">#${fact.rank}</span> ` : "";
   const cause = fact ? `<small class="queue-cause" data-cause="${esc(fact.code)}" title="${esc(fact.detail)}">${esc(fact.short)}</small>` : "";
-  const usage = running ? `<small>${Math.round(job.memory / 1048576)} MiB</small>` : cause;
+  const remote = job.meta.executor==="mac";
+  const destination = remote ? job.cancel ? "Cancelando" : data.mac?.online ? "MacBook" : "Mac sem sinal" : "";
+  const send = !running && data.mac?.configured && (!data.mac.phase || data.mac.job===job.id)
+    ? `<button type="button" data-mac="${esc(job.id)}" aria-haspopup="dialog" aria-label="Executar no Mac · ${esc(label)}">${job.id===data.mac.job?"Reserva":"Mac ↗"}</button>` : "";
+  const usage = remote ? `<small class="mac-running">${destination}</small>` : running ? `<small>${Math.round(job.memory / 1048576)} MiB</small>` : cause;
   const state = running ? "job" : "queued";
   const retained = display && continuing.has(job.id) ? " continues" : "";
   return `<div class="task-row ${state}${retained}" data-job="${esc(job.id)}">${stamp}
@@ -1438,7 +1446,7 @@ function taskRow(job, fact, single) {
       <small title="${esc(project)} · ${esc(owner)}">${mark ? "" : projectDot(project)}${badge} ${rank}<b>${esc(project)}</b> · ${esc(owner)}</small>
     </div>
     <div class="task-usage">${taskTime(job, running)}${usage}</div>
-    ${display ? "" : taskActions(job)}
+    ${send}${display ? "" : taskActions(job)}
     ${running ? taskDetail(job) : ""}
   </div>`;
 }
@@ -1581,7 +1589,8 @@ function render(follow, liveUpdate = false) {
   const select = (j) => !filter.value || j.meta.project === filter.value;
   const current = active.filter(select),
     waiting = queued.filter(select);
-  const qFacts=queueFacts(data,active,queued,offline||!data.alive);
+  const local=active.filter(j=>j.meta.executor!=="mac");
+  const qFacts=queueFacts(data,local,queued,offline||!data.alive);
   currentQueueFacts = qFacts;
   if (byId('wait-dialog').open) renderWaitGroups();
   renderTabPacks('running-packs',current,filter.value?data.project_slots:data.slots,offline||!data.alive,qFacts);
@@ -1638,7 +1647,7 @@ function render(follow, liveUpdate = false) {
       break;
     }
   }
-  byId("used-count").textContent = String(active.length);
+  byId("used-count").textContent = String(local.length);
   byId("slot-count").textContent = " / " + data.slots;
   byId("runningCount").textContent = current.length;
   document.body.dataset.state = data.paused
@@ -1648,20 +1657,20 @@ function render(follow, liveUpdate = false) {
       : "idle";
   const slots = byId("slots");
   const occupancy = new Map();
-  for (const job of active)
+  for (const job of local)
     occupancy.set(job.meta.project, (occupancy.get(job.meta.project) || 0) + 1);
   slots.setAttribute(
     "aria-label",
-    active.length
+    local.length
       ? "Ocupação por projeto. " +
           [...occupancy].map(([name, n]) => name + ": " + n).join(", ")
       : "Todas as vagas livres",
   );
-  const prior = liveUpdate && Number(slots.dataset.limit)===data.slots && active.length<=data.slots
+  const prior = liveUpdate && Number(slots.dataset.limit)===data.slots && local.length<=data.slots
     ? [...slots.querySelectorAll(".used svg")] : null;
   writeRows(
     "slots",
-    active
+    local
       .map((job) => {
         const title = [job.meta.project, job.meta.label, job.meta.owner].join(
           " · ",
@@ -1674,10 +1683,10 @@ function render(follow, liveUpdate = false) {
           '"/></svg></i>'
         );
       })
-      .join("") + bars(0, Math.max(0, data.slots - active.length)),
+      .join("") + bars(0, Math.max(0, data.slots - local.length)),
   );
   if (Number(slots.dataset.limit)!==data.slots) slots.dataset.limit=data.slots;
-  if (prior) shiftCapacity(slots,prior,active.length);
+  if (prior) shiftCapacity(slots,prior,local.length);
   renderInstruments(data, active, queued, offline || !data.alive);
   updateHeadline(active, queued);
   if (!offline && byId("message").textContent !== (data.reason || ""))
@@ -1822,7 +1831,7 @@ function render(follow, liveUpdate = false) {
             '<span>'+glyph(projectGlyphs[projectIcon(j.meta.project)], projectColor(j.meta.project) || '#81dfc3')+' '+
             esc(j.meta.project) +
             " · " +
-            esc(j.meta.owner) +
+            (j.meta.executor==="mac"?"Mac · ":"") + esc(j.meta.owner) +
             "</span>" +
             (!display
               ? '<a href="/result/' + esc(j.id) + '">Detalhes</a>'

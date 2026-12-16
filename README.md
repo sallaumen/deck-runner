@@ -55,3 +55,5 @@ Abra a [prévia local](http://127.0.0.1:4041/?screen=1). Use `--state idle` ou `
 | Testes da bancada e alterações na interface | [Como contribuir](CONTRIBUTING.md), [design](DESIGN.md) e [efeitos da estação](docs/motion.md) |
 
 Distribuído sob a [licença MIT](LICENSE).
+
+Para desviar manualmente um teste da fila ou reservar a próxima execução de um projeto, consulte [Executar no Mac](docs/mac-worker.md).
