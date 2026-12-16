@@ -457,7 +457,7 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
   renderPet(title,detail,tone,solo,scope);
 }
 
-function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure) {
+function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure, deckCount) {
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
   const motors = live ? acceleratorSnapshot.active : [];
@@ -475,13 +475,14 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   };
   const slots = Math.max(1,status.slots||1);
   const backlog = queued.length + waiting;
+  const localLoad = deckCount + accelerated;
 
   const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : pressure ? 'pressure' : backlog ? 'waiting' : active.length||motor ? 'working' : 'idle';
   document.body.dataset.scene=state;
   document.body.toggleAttribute("data-hot",!stale && !!pressure);
-  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
+  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(localLoad+backlog)/slots))));
   const bay=document.querySelector('.bay');
-  bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  bay.dataset.operational=String(!stale && localLoad>0);
   // Pressure is independent of work slots. Only the leading measured sensor
   // controls the furnace, with no extrapolation below the warning threshold.
   const heat = !stale && pressure && !diskBlocked && !status.paused
@@ -489,10 +490,10 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   if (bay.style.getPropertyValue("--heat")!==String(heat))
     bay.style.setProperty("--heat",String(heat));
   const lamps=bay.querySelectorAll(".bay-load-lamps i");
-  const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
+  const lit=stale?0:Math.min(lamps.length,Math.ceil((localLoad)/slots*lamps.length));
   lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
   if (accelerated) {
-    bay.dataset.intensity = active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
+    bay.dataset.intensity = localLoad>=8||backlog>=slots?"high":localLoad>=3?"medium":"low";
   }
   if(motor&&!active.length&&!queued.length&&!status.paused&&!status.reason&&!pressure&&!diskBlocked){
     document.body.dataset.load='active';
@@ -577,9 +578,9 @@ function renderInstruments(status, active, queued, stale) {
   byId("bottleneck").textContent = bottleneck;
   byId("bottleneck").title = bottleneck;
   const bay = document.querySelector(".bay");
-  bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
+  bay.dataset.intensity = stale || !deckCount ? "idle" : deckCount >= 8 || load === "saturated" ? "high" : deckCount >= 3 ? "medium" : "low";
   renderFlow(active, queued, stale);
-  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure);
+  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure, deckCount);
 }
 
 async function refreshHardware() {
