@@ -18,7 +18,7 @@
       ? gib(data.available_memory) + " GiB livres agora."
       : "Sem conexão com o Deck.";
     const load = byId("limit-load");
-    const running = data.jobs.filter(j=>j.state==="running");
+    const running = data.jobs.filter(j=>j.state==="running" && j.meta.executor!=="mac");
     const free = draft.slots-running.length;
     const projects = new Map();
     for (const {meta} of running)

@@ -457,7 +457,7 @@ function renderAttention(status,active,queued,stale,motor,pressure=''){
   renderPet(title,detail,tone,solo,scope);
 }
 
-function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure) {
+function renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure, deckCount) {
   const live = !stale && acceleratorSnapshot && Date.now()-acceleratorRead<30000;
   const accelerated = live ? acceleratorSnapshot.active.filter(j=>j.state==='running').length : 0;
   const motors = live ? acceleratorSnapshot.active : [];
@@ -475,13 +475,14 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   };
   const slots = Math.max(1,status.slots||1);
   const backlog = queued.length + waiting;
+  const localLoad = deckCount + accelerated;
 
   const state = stale ? 'offline' : status.paused ? 'paused' : diskBlocked ? 'blocked' : backlog>=slots ? 'congested' : pressure ? 'pressure' : backlog ? 'waiting' : active.length||motor ? 'working' : 'idle';
   document.body.dataset.scene=state;
   document.body.toggleAttribute("data-hot",!stale && !!pressure);
-  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(active.length+accelerated+backlog)/slots))));
+  document.body.style.setProperty('--scene-level',String(stale?0:Math.min(1,Math.max(diskBlocked?1:resourceLoad/100,(localLoad+backlog)/slots))));
   const bay=document.querySelector('.bay');
-  bay.dataset.operational=String(!stale && active.length+accelerated>0);
+  bay.dataset.operational=String(!stale && localLoad>0);
   // Pressure is independent of work slots. Only the leading measured sensor
   // controls the furnace, with no extrapolation below the warning threshold.
   const heat = !stale && pressure && !diskBlocked && !status.paused
@@ -489,10 +490,10 @@ function renderStationScene(status, active, queued, stale, resourceLoad, diskBlo
   if (bay.style.getPropertyValue("--heat")!==String(heat))
     bay.style.setProperty("--heat",String(heat));
   const lamps=bay.querySelectorAll(".bay-load-lamps i");
-  const lit=stale?0:Math.min(lamps.length,Math.ceil((active.length+accelerated)/slots*lamps.length));
+  const lit=stale?0:Math.min(lamps.length,Math.ceil(localLoad/slots*lamps.length));
   lamps.forEach((lamp,index)=>lamp.classList.toggle("lit",index<lit));
   if (accelerated) {
-    bay.dataset.intensity = active.length+accelerated>=8||backlog>=slots?"high":active.length+accelerated>=3?"medium":"low";
+    bay.dataset.intensity = localLoad>=8||backlog>=slots?"high":localLoad>=3?"medium":"low";
   }
   if(motor&&!active.length&&!queued.length&&!status.paused&&!status.reason&&!pressure&&!diskBlocked){
     document.body.dataset.load='active';
@@ -577,9 +578,9 @@ function renderInstruments(status, active, queued, stale) {
   byId("bottleneck").textContent = bottleneck;
   byId("bottleneck").title = bottleneck;
   const bay = document.querySelector(".bay");
-  bay.dataset.intensity = stale || !active.length ? "idle" : active.length >= 8 || load === "saturated" ? "high" : active.length >= 3 ? "medium" : "low";
+  bay.dataset.intensity = stale || !deckCount ? "idle" : deckCount >= 8 || load === "saturated" ? "high" : deckCount >= 3 ? "medium" : "low";
   renderFlow(active, queued, stale);
-  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure);
+  renderStationScene(status, active, queued, stale, resourceLoad, diskBlocked, pressure, deckCount);
 }
 
 async function refreshHardware() {
@@ -1287,7 +1288,8 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const full = Math.min(8, Math.floor((width - 10) / unit));
   const reserve = jobs.length > full ? (jobs.length > 99 ? 32 : 23) : 10;
   const limit = Math.max(3, Math.min(8, Math.floor((width - reserve) / unit)));
-  const total=running?Math.max(jobs.length,slots||0):jobs.length,displayed=Math.min(total,limit);
+  const remote=running ? jobs.filter(j=>j.meta.executor==="mac").length : 0;
+  const total=running?Math.max(jobs.length,(slots||0)+remote):jobs.length,displayed=Math.min(total,limit);
   const scope = byId("filter").value;
   const cells = jobs.slice(0, limit).map(job => ({
     job, project:job.meta.project, kind:packetKind(job), fact:facts.get(job.id), lane:projectLane(job)
@@ -1295,7 +1297,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
   const signature = JSON.stringify([scope, stale, slots, limit, compact, jobs.length, jobs[limit]?.id,
     cells.map(({job, project, kind, fact, lane}) => [
       job.id, project, projectColor(project), projectIcon(project), kind.id, kind.label,
-      job.meta.label, lane, fact?.detail, fact?.rank, fact?.within
+      job.meta.label, job.meta.executor, lane, fact?.detail, fact?.rank, fact?.within
     ])
   ]);
   if(target.dataset.signature===signature)return;
@@ -1316,7 +1318,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
       pack.dataset.cause = fact?.code || "running";
       pack.style.setProperty("--pack-ink", projectColor(project) || "#81dfc3");
       const status = fact ? `Chegada #${fact.rank} · projeto #${fact.within} · ${fact.detail}`
-        : lane ? "Vaga " + lane : "Em execução";
+        : job.meta.executor==="mac" ? "No MacBook" : lane ? "Vaga " + lane : "Em execução";
       pack.title = [project, kind.label, job.meta.label, status].join(" · ");
       const mark = document.createElement("span");
       mark.className = "packet-project";
@@ -1325,6 +1327,7 @@ function renderTabPacks(id,jobs,slots,stale,facts){
       const label = document.createElement("span");
       label.className = fact ? "packet-rank" : "packet-code";
       if (fact) label.textContent = String(fact.rank);
+      else if (job.meta.executor==="mac") label.textContent="MAC";
       else if (lane) {
         label.classList.add("numbered");
         if (!compact) label.innerHTML = taskSymbol(kind);
@@ -1464,13 +1467,14 @@ function projectRecord(ribbon) {
 }
 
 function projectTile(name, demand, fact, ribbon) {
-  const {running, queued} = demand;
+  const {running, queued, remote} = demand;
+  const local = running - remote;
   const stale = offline || !data.alive;
   const last = ribbon.at(-1);
   const busy = running || queued;
   const blocker = fact && !["waiting","reason"].includes(fact.code) ? fact : null;
   const outcome = stale ? "unknown" : busy ? "active" : last?.state || "none";
-  const key = [running, queued, outcome, last?.id || ""].join(":");
+  const key = [running, remote, queued, outcome, last?.id || ""].join(":");
   const state = queued ? "waiting" : running ? "running" : "idle";
   let status = "Sem sinal", signal = "", meter = "";
   const detail = [name];
@@ -1479,10 +1483,11 @@ function projectTile(name, demand, fact, ribbon) {
   } else if (busy) {
     const limit = data.project_slots;
     const caption = blocker?.short || (running ? "Em execução" : "Na fila");
-    status = running + "/" + limit + " · " + caption;
-    detail.push(running + " em execução de " + limit + " vagas", queued + " na fila");
+    status = local + "/" + limit + (remote ? " · Mac +1" : "") + (remote && !blocker ? "" : " · " + caption);
+    detail.push(local + " em execução de " + limit + " vagas", queued + " na fila");
+    if (remote) detail.push("1 no MacBook");
     if (fact) detail.push(fact.detail);
-    meter = `<span class="tile-meter" data-used="${running}" data-limit="${limit}" aria-hidden="true"><span class="meter-fill"></span></span>`;
+    meter = `<span class="tile-meter" data-used="${local}" data-limit="${limit}" aria-hidden="true"><span class="meter-fill"></span></span>`;
   } else {
     status = last ? ({passed:"Último passou", failed:"Último falhou"}[last.state] || labels[last.state] || "Concluído") : "Sem histórico";
     if (last) signal = projectRecord(ribbon);
@@ -1717,11 +1722,13 @@ function render(follow, liveUpdate = false) {
   for (const pack of document.querySelectorAll(".task-rail [data-package]"))
     pack.classList.toggle("on-page", onPage.has(pack.dataset.package));
   const demand = new Map(
-    allNames.map((name) => [name, { running: 0, queued: 0 }]),
+    allNames.map((name) => [name, { running: 0, queued: 0, remote: 0 }]),
   );
   for (const job of [...active, ...queued]) {
     const entry = demand.get(job.meta.project);
-    if (entry) entry[job.state]++;
+    if (!entry) continue;
+    entry[job.state]++;
+    if (job.state==="running" && job.meta.executor==="mac") entry.remote++;
   }
   const roster = [...allNames].sort(
     (a, b) =>
