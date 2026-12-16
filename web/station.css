@@ -2851,3 +2851,30 @@ body:has(.porter.pointing) #recent-issue .cargo-stamp { visibility:hidden; }
 .pet-console[data-tone=critical]:not([data-expression=offline]) #pet-action[data-log-id] .pet-point {
   display:block; transform:translateX(24px) scaleX(-1);
 }
+
+/* A physical call button in the unused end of the receiving bay. */
+#dock-bell, .pet-rig :is(.cup,.flag,.spanner) { display:none; }
+@media (min-width:720px) and (min-aspect-ratio:6/5) and (prefers-reduced-motion:no-preference) {
+  :root[data-effects=arcade] .display #dock-bell {
+    display:grid; place-items:center; position:absolute; top:1px; right:2%;
+    height:clamp(44px,7vh,58px); width:clamp(44px,7vh,58px);
+    padding:3px; background:#0e2126c9; border:2px solid #956638; border-top:4px solid #e7b671;
+    box-shadow:inset 0 -3px #111c1a, 0 3px #071316; border-radius:2px;
+  }
+  #dock-bell svg { height:100%; width:100%; transform-origin:50% 0; }
+  #dock-bell:is(:hover,:focus-visible) { outline:2px solid #ffe5a9; outline-offset:-3px; }
+  :root[data-effects=arcade] .display .idle-copy:not(:has(.dock-shelf)) { max-width:66%; }
+  .display:has(#pet-console:is([data-tone=critical],[data-expression=interrupted])) #dock-bell {
+    visibility:hidden;
+  }
+}
+.porter[data-scene=coffee] .cup, .porter[data-scene=flag] .flag,
+.porter[data-scene=gate] .spanner { display:block; }
+.porter :is(.cup,.flag,.spanner,.pet-arms,.pet-cheer) { transform-origin:50% 75%; }
+.porter .spanner { transform-origin:72% 74%; }
+.porter .cup { transform-origin:77% 77%; }
+.porter .flag { transform-origin:80% 72%; }
+.porter[data-scene=bell] .pet-cheer { display:block; }
+.porter[data-scene=bell] .pet-arms { display:none; }
+.porter[data-scene=gate] { --pet-ink:#ffd48c; }
+.porter:is([data-scene=bell],[data-scene=coffee],[data-scene=flag])::after { display:none; }

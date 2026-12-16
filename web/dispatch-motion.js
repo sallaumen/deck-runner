@@ -218,7 +218,7 @@
     }
   }
   if(typeof module==="object"&&module.exports){module.exports={plan};return;}
-  window.dispatchMotion={plan,prepare,indexRail,play,stop};
+  window.dispatchMotion={plan,prepare,indexRail,play,stop,permitted};
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
   document.addEventListener("station-resync",stop);
   const guard = new MutationObserver(()=>{if(!permitted())stop();});

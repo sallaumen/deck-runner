@@ -1405,7 +1405,15 @@ function receivingBay(recent) {
   const content = deliveries.length
     ? `<b>Últimas entregas</b><div class="dock-shelf" data-size="${deliveries.length}">${deliveries.map(deliveryLink).join("")}</div>`
     : "<b>Aguardando o próximo pacote</b><small>Envie testes de um projeto cadastrado.</small>";
-  return `<div class="idle-dock"><div class="idle-copy">${content}</div></div>`;
+  return `<div class="idle-dock"><div class="idle-copy">${content}</div>
+    <button id="dock-bell" type="button" aria-label="Chamar o robô" title="Chamar o robô">
+      <svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="#071619" d="M10 0h4v5h3v2h2v8h2v4h-6v3H9v-3H3v-4h2V7h2V5h3z"/>
+        <path fill="#dd8834" d="M11 1h2v5h3v2h2v7h2v3H4v-3h2V8h2V6h3z M10 19h4v2h-4z"/>
+        <path fill="#ffce68" d="M8 7h7v2h1v6H7V9h1z M5 16h14v1H5z"/>
+        <path fill="#ffffcf" d="M9 8h4v2h-3v3H8v-3h1z"/>
+      </svg>
+    </button></div>`;
 }
 
 function taskRow(job, fact, single) {
