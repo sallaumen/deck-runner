@@ -72,7 +72,7 @@ test("one-shot project selection and offline or insufficient memory",()=>station
   assert.match(await p.locator("#mac-note").textContent(),/Memória/);
   s.mac.free_mib=1700;
   await p.evaluate(()=>refresh());
-  await p.locator("#mac-project").selectOption(s.projects[1].name);
+  await p.locator("[data-mac-project]").nth(1).tap();
   let sent;
   await p.route("**/mac",async r=>{
     sent=Object.fromEntries(new URLSearchParams(r.request().postData()));
@@ -82,4 +82,86 @@ test("one-shot project selection and offline or insufficient memory",()=>station
   await p.locator("#mac-dialog").waitFor({state:"hidden"});
   assert.equal(sent.target,s.projects[1].name);
   assert.equal(sent.action,"next");
+}));
+
+test("Mac picker keeps project identity, position and focus across arrivals",()=>station(async(p,s,open)=>{
+  const [a,b]=s.jobs.filter(j=>j.state==="running");
+  s.projects.push({name:"norte",color:4},{name:"sul",color:5});
+  s.jobs=[a];
+  s.mac={configured:true,online:true,projects:s.projects.map(j=>j.name),free_mib:2600,revision:"one"};
+  await open();
+  await p.locator("#mac-open").tap();
+  const confirm=p.locator("#mac-confirm");
+  const cards=p.locator("[data-mac-project]");
+  const first=cards.first();
+  const project=await first.getAttribute("data-mac-project");
+  assert.equal(project,a.meta.project);
+  assert.equal(await first.getAttribute("aria-pressed"),"true");
+  const tile=p.locator(`#projects [data-project-select="${project}"]`);
+  assert.equal(await tile.getAttribute("data-mac-preview"),"");
+  assert.equal(await tile.locator(".project-emblem").getAttribute("data-icon"),
+    await first.locator(".project-emblem").getAttribute("data-icon"));
+  const pos=await confirm.boundingBox();
+  const job={...b,state:"queued",started:null,meta:{...b.meta,project}};
+  s.jobs.push(job);
+  await p.evaluate(()=>refresh());
+  assert.ok(await confirm.isDisabled());
+  assert.equal(await first.evaluate(el=>el===document.activeElement),true);
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("Enter");
+  assert.equal(await cards.nth(1).getAttribute("aria-pressed"),"true");
+  await p.keyboard.press("ArrowLeft");
+  await p.keyboard.press("Enter");
+  assert.equal(await confirm.textContent(),"Enviar ao Mac");
+  assert.deepEqual(await confirm.boundingBox().then(r=>[r.y,r.height]),[pos.y,pos.height]);
+  assert.ok((await p.locator("#mac-meta").textContent()).includes(b.id));
+  s.jobs=[a,{...job,id:"another"}];
+  await p.evaluate(()=>refresh());
+  assert.ok(await confirm.isDisabled());
+  await first.tap();
+  let sent;
+  await p.route("**/mac",async r=>{
+    sent=Object.fromEntries(new URLSearchParams(r.request().postData()));
+    await r.fulfill({status:204});
+  });
+  await confirm.tap();
+  await p.locator("#mac-dialog").waitFor({state:"hidden"});
+  assert.equal(sent.target,"another");
+  assert.equal(sent.action,"send");
+}));
+
+test("Mac button stays inside the rails and the reservation highlights only its project",()=>station(async(p,s,open)=>{
+  const running=s.jobs.find(j=>j.state==="running");
+  s.jobs=[running];
+  const project=running.meta.project;
+  const mac={configured:true,online:true,projects:s.projects.map(j=>j.name),free_mib:2048};
+  const trigger=p.locator("#mac-open");
+  for (const [width,height] of [[800,500],[1280,800],[375,812]]) {
+    await p.setViewportSize({width,height});
+    s.mac={...mac,project,phase:"armed",expires:Date.now()/1000+300,revision:"reserved"};
+    await open();
+    assert.equal(await p.locator("#mac-state").textContent(),"Reservado");
+    const selected=p.locator('#projects [data-mac-phase="armed"]');
+    assert.equal(await selected.count(),1);
+    assert.equal(await selected.getAttribute("data-project-select"),project);
+    assert.match(await selected.getAttribute("aria-label"),/Mac reservado até \d\d:\d\d/);
+    await trigger.tap();
+    assert.equal(await p.locator("#mac-confirm").textContent(),"Desfazer reserva");
+    await p.keyboard.press("Escape");
+    for (const phase of ["armed","reserved","running",null]) {
+      if (phase!=="armed") {
+        s.mac=phase?{...mac,phase,project,job:running.id}:mac;
+        await p.evaluate(()=>refresh());
+      }
+      assert.ok(await trigger.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1 &&
+          [...el.children].every(child=>{
+            const c=child.getBoundingClientRect();
+            return c.left>=r.left && c.right<=r.right && c.bottom<=r.bottom && c.top>=r.top;
+          });
+      }),width+" "+phase);
+    }
+    assert.equal(await selected.count(),0);
+  }
 }));

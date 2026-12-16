@@ -1492,12 +1492,21 @@ function projectTile(name, demand, fact, ribbon) {
     status = last ? ({passed:"Último passou", failed:"Último falhou"}[last.state] || labels[last.state] || "Concluído") : "Sem histórico";
     if (last) signal = projectRecord(ribbon);
   }
+  const mac = data.mac;
+  const phase = !stale && mac?.project === name && mac.phase;
+  if (phase && phase !== "running") {
+    const destination = !mac.online ? "Mac sem sinal" : phase === "armed" ? "Mac reservado" : "Preparando no Mac";
+    const deadline = phase==="armed" && mac.online && mac.expires ? " até " + clock(mac.expires) : "";
+    status = deadline ? "Mac" + deadline : destination;
+    if (running) status = local + "/" + data.project_slots + " · " + status;
+    detail.push(destination + deadline);
+  }
   const backlog = !stale && queued ? `<span class="tile-queue">▣ ${queued}</span>` : "";
   if (last) detail.push((labels[last.state] || last.state) + " · " + resultTime(last.finished));
   return `<button type="button" class="project project-select project-tile"
-    data-project-select="${esc(name)}" data-pinned="${name===pinnedProject}" data-activity-key="${esc(key)}" data-demand="${state}"
+    data-mac-phase="${phase || ""}" data-project-select="${esc(name)}" data-pinned="${name===pinnedProject}" data-activity-key="${esc(key)}" data-demand="${state}"
     aria-pressed="${byId('filter').value === name}" title="${esc(detail.join(" · "))}"
-    ${!stale && busy ? 'aria-label="' + esc(detail.join(" · ")) + '"' : ""}>
+    ${!stale && (busy || phase) ? 'aria-label="' + esc(detail.join(" · ")) + '"' : ""}>
     ${projectEmblem(name)}
     <span class="tile-copy"><span class="tile-label"><strong>${esc(name)}</strong>${backlog}</span>
       <span class="tile-state" data-outcome="${esc(outcome)}" data-cause="${esc(blocker?.code || "")}">${esc(status)}</span>

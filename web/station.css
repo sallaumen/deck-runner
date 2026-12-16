@@ -2880,14 +2880,20 @@ body:has(.porter.pointing) #recent-issue .cargo-stamp { visibility:hidden; }
 .porter:is([data-scene=bell],[data-scene=coffee],[data-scene=flag])::after { display:none; }
 
 /* The spare station occupies one touch target, outside the log link. */
-.work .task-views:has(#mac-open:not([hidden])) {grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(55px,6vw,80px)}
+.work .task-views:has(#mac-open:not([hidden])) {grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(84px,8vw,108px)}
 .work .task-views #mac-open:not([hidden]) {
   display:grid; justify-items:center; align-content:center; gap:2px; min-height:44px;
   border:1px solid #608b82; border-top:3px solid currentColor; border-radius:4px;
   color:#98ebc8; background:linear-gradient(#284642,#152625); padding:1px;
-  font:700 clamp(10px,1vw,13px) var(--sans);
+  font:700 clamp(13px,1.23vw,16px)/1.1 var(--sans);
 }
-#mac-open svg {width:24px}
+#mac-open b {display:flex;align-items:center;gap:5px;font:inherit}
+#mac-head {font:inherit}
+#mac-open svg {width:1.55em}
+#mac-state {margin:0;inline-size:auto;text-align:center;font:inherit}
+@media(max-width:500px) {
+  .work .task-views:has(#mac-open:not([hidden])) {gap:4px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 81px}
+}
 .work .task-views #mac-open:is([data-state=armed],[data-state=reserved],[data-state=running]):not([hidden]) {color:#ffcf83}
 .work .task-views #mac-open[data-state=offline]:not([hidden]) {color:#aec0c5;background:#202e33}
 #work-space .queued:has([data-mac]) {grid-template-columns:minmax(0,1fr) auto auto}
@@ -2899,22 +2905,80 @@ body:not(.display) #work-space .queued:has([data-mac]) {grid-template-columns:mi
   .display #work-space .queued:has(.cargo-stamp) [data-mac] {grid-row:1/3;grid-column:4}
   #work-space button[data-mac] {min-height:40px}
 }
-#mac-dialog {width:min(94vw,480px);max-height:94vh;overflow:auto;background:#16252a;border:1px solid #759591;color:#f6f5e9;padding:18px;border-radius:6px;box-shadow:inset 0 4px #385554}
-#mac-dialog::backdrop {background:#030b0ed1}
+#mac-dialog {
+  width:min(95vw,610px); max-height:96vh; overflow:auto;
+  background:linear-gradient(#203338,#16252a 85%); border:1px solid #799891; color:#f6f5e9;
+  padding:20px; border-radius:6px; box-shadow:inset 0 4px #466763,0 8px 40px #050b0f85;
+}
+#mac-dialog::backdrop {background:#030b0ec9}
 #mac-dialog .mac-strip, #mac-dialog .dialog-actions {display:flex;align-items:center;justify-content:space-between;gap:10px}
-#mac-dialog .mac-strip {color:#ffcc85;font:600 12px monospace;letter-spacing:.05em}
-#mac-status {color:#99ebc8}
-#mac-dialog h2 {font-size:24px;margin:14px 0}
-#mac-selection:not([hidden]) {display:flex;align-items:center;gap:12px;margin-bottom:12px}
-#mac-project {flex:1;min-width:0}
-#mac-package {display:flex;align-items:center;gap:12px;background:#0c191d;padding:10px;border-left:3px solid #79c9b0;overflow-wrap:anywhere}
-#mac-package small {display:block;color:#bccecf;margin-top:3px}
-#mac-stamp svg {width:46px;display:block}
-#mac-command:not([hidden]) {display:block;max-height:12vh;overflow:auto;overflow-wrap:anywhere;color:#ffd398;background:#0c191d;padding:8px 12px;margin-top:2px}
-#mac-note {line-height:1.45;color:#d2dedc;margin:14px 0}
-#mac-dialog :is(button,select) {min-height:44px}
+#mac-dialog .mac-strip {margin-bottom:16px}
+#mac-status {color:#99ebc8;font:600 15px var(--sans);white-space:nowrap}
+#mac-dialog h2 {font:700 24px/1.15 "Chakra Petch",var(--sans);margin:0}
+#mac-selection:not([hidden]) {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;
+  max-height:min(49vh,350px); overflow:auto; padding:2px;
+}
+#mac-selection button {
+  display:grid; grid-template-columns:auto minmax(0,1fr) 18px; align-items:center; gap:10px;
+  min-height:68px; min-width:0; padding:8px 11px 8px 8px; text-align:left;
+  border:1px solid #465d60; border-left:3px solid var(--project-ink); border-radius:4px;
+  background:linear-gradient(125deg,#29393d,#1c2a30); color:#f2f6ef;
+}
+#mac-selection button:is(:hover,[aria-pressed=true]) {
+  border-color:var(--project-ink); background:color-mix(in srgb,var(--project-ink) 14%,#182a2f);
+}
+#mac-selection button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--project-ink)}
+#mac-selection button > svg {width:17px;color:var(--project-ink);visibility:hidden}
+#mac-selection button[aria-pressed=true] > svg {visibility:visible}
+#mac-selection button[data-available=false] small {color:#ffcb90}
+#mac-dialog button:is(:focus-visible,[data-pad-focus]:focus) {outline:2px solid #fff7d8;outline-offset:-4px}
+#mac-dialog .project-art-shell {width:44px;height:44px}
+#mac-dialog .project-emblem svg {width:32px;height:32px}
+.mac-copy {display:grid;gap:3px;min-width:0}
+.mac-copy strong,.mac-copy small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mac-copy strong,#mac-label {font:700 17px/1.15 var(--sans)}
+.mac-copy small,#mac-meta {color:#bed1d2;font:500 14px/1.2 var(--sans)}
+#mac-package:not([hidden]) {
+  display:flex;align-items:center;gap:12px;background:#0c191d;padding:10px;
+  border-left:3px solid var(--project-ink);overflow-wrap:anywhere;
+}
+#mac-selection:not([hidden]) + #mac-package {margin-top:10px;min-height:90px}
+#mac-package > div:last-child {min-width:0}
+#mac-package #mac-label {display:block;max-height:2.4em;overflow:auto}
+#mac-meta {display:block;margin-top:3px}
+#mac-command:not([hidden]) {display:block;max-height:10vh;overflow:auto;overflow-wrap:anywhere;color:#ffd398;margin-top:4px;font-size:14px}
+#mac-note {font:500 16px/1.35 var(--sans);color:#d2dedc;margin:14px 0;overflow-wrap:anywhere}
+#mac-dialog .dialog-actions {padding:0;margin:0}
+#mac-dialog .dialog-actions button {min-height:46px;padding:6px 20px;font:600 16px var(--sans)}
 #mac-confirm {background:#ffce83;color:#142023;font-weight:700}
-#mac-confirm:disabled {opacity:.45}
+#mac-confirm:disabled {opacity:.5}
+#projects .project-tile[data-mac-preview] {box-shadow:inset 0 0 0 2px var(--project-ink)}
+#projects .project-tile[data-mac-phase]:not([data-mac-phase=""]) {
+  box-shadow:inset 0 0 0 2px #f3c37d,inset 0 0 26px #edb76619;
+}
+#projects [data-mac-phase]:not([data-mac-phase=""]) .tile-state {color:#ffd690;font-weight:700}
+#projects [data-mac-phase]:not([data-mac-phase=""]) .tile-state::before {display:none}
+@media(max-height:620px), (max-width:600px) {
+  #mac-dialog {padding:13px}
+  #mac-dialog .mac-strip {margin-bottom:9px}
+  #mac-dialog h2 {font-size:20px}
+  #mac-selection:not([hidden]) {gap:5px;max-height:182px}
+  #mac-selection button {min-height:55px;padding:6px 9px 6px 6px;gap:8px}
+  #mac-dialog .project-art-shell {width:38px;height:38px}
+  #mac-dialog .project-emblem svg {width:28px;height:28px}
+  #mac-dialog .mac-copy strong,#mac-label {font-size:16px}
+  #mac-note {margin:10px 0;font-size:15px}
+  #mac-package:not([hidden]) {padding:7px}
+  #mac-selection:not([hidden]) + #mac-package {min-height:80px}
+  #mac-dialog .dialog-actions button {min-height:44px;padding-inline:14px}
+}
+@media(max-width:510px) {
+  #mac-selection:not([hidden]) {grid-template-columns:1fr;max-height:46vh}
+  #mac-dialog .mac-strip {flex-wrap:wrap;gap:4px}
+  #mac-status {font-size:14px}
+}
+
 /* Keep the extended touch target of the log out of the destination button. */
 .display #work-space .queued:has([data-mac]) .job-title::after { right:78px }
 #work-space button[data-mac] {position:relative;z-index:1}
