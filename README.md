@@ -32,6 +32,8 @@ Siga o [guia do Deck e do Mac](docs/installation.md). Cadastre a pasta principal
 
 ![Painel do Deck Runner com duas tarefas fictícias e a ocupação por projeto](docs/station.png)
 
+No Modo Jogo, acompanhe a fila no topo da Home, veja os recursos na capa e confira as últimas 12 execuções na ficha do atalho. [Prévia e instalação do resumo opcional](docs/steam-home.md).
+
 ## Experimente em um minuto
 
 Para abrir a prévia de leitura com dados fictícios, use Git e Python 3.11+.

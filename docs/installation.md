@@ -6,6 +6,8 @@ O caminho validado usa macOS com uma sessão gráfica e SteamOS em modo Desktop,
 
 No Deck, confira `id -u`, `python3 --version`, `podman info` e `systemctl --user status`. Para a janela dedicada, instale o Google Chrome pelo Discover ou use `flatpak install flathub com.google.Chrome`. O executor roda independentemente da janela.
 
+Para acompanhar a fila sem abrir a janela no Modo Jogo, veja [Deck Runner na Home do Steam](steam-home.md). Instale o complemento depois do executor.
+
 ## Conecte o Mac ao Deck
 
 No Desktop do Deck, abra o Konsole. Defina uma senha da conta com `passwd` se necessário. Habilite o SSH e a execução dos serviços do usuário desde o boot.

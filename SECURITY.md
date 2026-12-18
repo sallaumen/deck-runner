@@ -8,6 +8,8 @@ O Mac envia uma árvore Git sem histórico. O cliente omite arquivos novos ignor
 
 Os testes rodam em containers Podman rootless com limites de recursos, um worktree próprio e acesso de leitura ao repositório do projeto no Deck. Dependências e testes podem usar a rede. Alguns perfis usam o usuário root **dentro** do container durante a preparação. A fronteira de confiança é o dono do Deck e do código executado.
 
+O [resumo do Modo Jogo](docs/steam-home.md) usa o depurador CEF local já ativo. Esse acesso permite executar código na interface do Steam. Restrinja a porta 8080 ao loopback e instale apenas código revisado. O resumo exibe nomes curtos de projetos e resultados na tela compartilhada. O complemento descarta comandos, caminhos, logs e nomes dos agentes antes de enviar dados ao Steam.
+
 Para relatar uma vulnerabilidade, use o recurso privado de comunicação do repositório quando disponível, ou contate o mantenedor diretamente. Evite publicar credenciais, snapshots, IPs e logs reais em issues.
 
 O auxiliar opcional do Mac confia no mesmo usuário SSH do Deck e nos projetos explicitamente autorizados no Mac. Uma sessão com acesso de escrita ao painel pode escolher onde executar código desses projetos. O auxiliar usa o Docker local com imagens fixadas durante a instalação. Não habilite a delegação para projetos não confiáveis. A fila, os recibos, os volumes de cache, os dados locais do agente e os logs não devem ser publicados.
