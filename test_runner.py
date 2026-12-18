@@ -50,6 +50,18 @@ class QueueTest(unittest.TestCase):
                 (job, json.dumps({"project": project}), "queued", created),
             )
 
+    def test_game_changes_admission_without_overwriting_saved_limits(self):
+        for i in range(4):
+            self.add(f"{i:012x}", i)
+        self.assertTrue(server.claim(gaming=True))
+        self.assertTrue(server.claim(gaming=True))
+        self.assertIsNone(server.claim(gaming=True))
+        with patch("relay.playing", return_value=True):
+            status = server.status()
+        self.assertEqual(status["slots"], 5)
+        self.assertEqual(status["scheduler"]["effective_slots"], 2)
+        self.assertTrue(server.claim())
+
     def test_global_and_project_limits_are_atomic_and_work_conserving(self):
         for i, project in enumerate(["catalogue"] * 6 + ["second"] * 2):
             self.add(f"{i:012x}", i, project)

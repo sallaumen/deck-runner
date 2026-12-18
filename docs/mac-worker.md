@@ -1,6 +1,14 @@
 # Executar testes no Mac
 
-O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga auxiliar no Docker do Mac pode executar um teste escolhido pelo usuário. O Mac inicia a conexão SSH. Não há descoberta de rede, servidor de entrada no Mac nem delegação automática por carga.
+O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga auxiliar no Docker do Mac pode executar um teste escolhido pelo usuário. O Mac inicia a conexão SSH. A seleção manual é o padrão. A prioridade opcional de jogos pode reservar automaticamente uma tarefa compatível quando o Steam informa um jogo aberto. Não há descoberta de rede ou servidor de entrada no Mac.
+
+## Enquanto você joga
+
+Ative [Dar prioridade ao jogo](steam-home.md#dar-prioridade-ao-jogo) no Deck. Só os projetos explicitamente aprovados na instalação do auxiliar e com imagem reconhecida podem participar. Cada tarefa tem no máximo uma tentativa automática. O sistema respeita a primeira tarefa em espera por projeto, a pausa, o espaço livre e o orçamento de RAM. A transação de reserva ocorre antes da admissão local, inclusive durante bloqueios locais de CPU.
+
+Uma recusa, o fim do jogo, a perda do sinal antes da autorização ou uma reserva desfeita libera a tarefa para o Deck. Depois da autorização de início, a tarefa fica no Mac até o resultado ou a interrupção confirmada pelas regras de recuperação. Trabalhos iniciados no Deck não migram no meio da execução.
+
+O auxiliar mede o Docker em segundo plano para manter contato por SSH durante consultas lentas. Uma falha de medição é distinguida da indisponibilidade do motor por uma consulta de versão. Para o widget local, o auxiliar grava `health.json` em seu diretório privado com horário, estado, memória estimada, contagem de projetos e situação do vínculo. O arquivo `recheck` antecipa a leitura. Nenhum desses arquivos inclui dados da tarefa.
 
 ## Uso
 

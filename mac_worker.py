@@ -2,6 +2,7 @@
 """Opt-in single-slot worker. The Mac initiates every connection."""
 import argparse
 import base64
+import concurrent.futures
 import fcntl
 import hashlib
 import json
@@ -38,29 +39,59 @@ def docker(*args, timeout=15):
                                    stderr=subprocess.PIPE).decode().strip()
 
 
+def blocked(code, reason):
+    return dict(projects=[], free_mib=0, reason=reason, code=code)
+
+
 def capabilities(config):
     if (ROOT / "paused").exists():
-        return dict(projects=[], free_mib=0, reason="Participação pausada no Mac")
+        return blocked("paused", "Participação pausada no Mac")
     if shutil.disk_usage(ROOT).free < 8 * 1024 * MIB:
-        return dict(projects=[], free_mib=0, reason="Pouco espaço no Mac")
-    try:
-        if sys.platform == "darwin":
+        return blocked("disk", "Pouco espaço no Mac")
+    if sys.platform == "darwin":
+        try:
             report = subprocess.check_output(["/usr/bin/memory_pressure", "-Q"], timeout=4).decode()
             free = re.search(r"(\d+)%", report)
             if not free or int(free[1]) < 15:
-                return dict(projects=[], free_mib=0, reason="Pressão de memória no Mac")
-        total = int(docker("info", "--format", "{{.MemTotal}}", timeout=6)) // MIB
+                return blocked("memory", "Pressão de memória no Mac")
+        except (OSError, subprocess.SubprocessError):
+            return blocked("metrics", "Memória do Mac sem leitura")
+    try:
+        # Docker Desktop can take longer than six seconds to enumerate its plugins.
+        total = int(docker("info", "--format", "{{.MemTotal}}", timeout=15)) // MIB
         images = set(docker("image", "ls", "--no-trunc", "--format", "{{.ID}}").splitlines())
         allowed = [name for name, item in config["projects"].items() if item["image"] in images]
+        if not allowed:
+            return blocked("images", "Sem imagem aprovada no Mac")
         used = docker("stats", "--no-stream", "--format", "{{.MemUsage}}", timeout=10)
+        units = {"B": 1 / MIB, "KiB": 1 / 1024, "MiB": 1, "GiB": 1024, "TiB": 1024**2}
         for line in used.splitlines():
-            size = re.fullmatch(r"([0-9.]+)([KMGTP]?i?B)", line.split()[0])
-            if not size:
+            size = re.fullmatch(r"([0-9.]+)([KMGT]?i?B)", line.partition(" ")[0])
+            if not size or size[2] not in units:
                 raise ValueError("Unknown memory unit")
-            total -= float(size[1]) * {"B": 1/MIB, "KiB": 1/1024, "MiB": 1, "GiB": 1024}[size[2]]
-        return dict(projects=allowed, free_mib=max(0, int(total)-384), reason="")
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return dict(projects=[], free_mib=0, reason="Docker indisponível")
+            total -= float(size[1]) * units[size[2]]
+        return dict(projects=allowed, free_mib=max(0, int(total)-384), reason="", code="ready")
+    except FileNotFoundError:
+        return blocked("docker_missing", "Docker não instalado")
+    except ValueError:
+        return blocked("metrics", "Medição do Docker inválida")
+    except (OSError, subprocess.SubprocessError):
+        try:
+            docker("version", "--format", "{{.Server.Version}}", timeout=4)
+        except subprocess.TimeoutExpired:
+            return blocked("slow", "Docker demorou para responder")
+        except (OSError, subprocess.SubprocessError):
+            return blocked("docker_down", "Docker indisponível")
+        return blocked("metrics", "Docker ligado, recursos sem leitura")
+
+
+def report_health(caps, connected):
+    # No credentials, project names, job ids or command output in the widget.
+    try:
+        save(ROOT / "health.json", dict(updated=time.time(), code=caps["code"],
+             free_mib=caps["free_mib"], projects=len(caps["projects"]), connected=connected))
+    except OSError:
+        pass  # A presentation failure must never interrupt an execution.
 
 
 class Channel:
@@ -242,6 +273,7 @@ def run(contact, current):
 def drain(contact, current, tail, output):
     token, name = current["token"], current["name"]
     reason = current.get("reason", "")
+    last_report = float("-inf")
     while True:
         state = inspect(name)
         if not reason:
@@ -258,6 +290,9 @@ def drain(contact, current, tail, output):
             continue
         try:
             reply = contact("sync", token=token)
+            if time.monotonic() - last_report >= 10:
+                report_health(blocked("busy", ""), True)
+                last_report = time.monotonic()
             if reply.get("stale"):
                 return
             if reply.get("cancel"):
@@ -304,10 +339,13 @@ def drain(contact, current, tail, output):
         time.sleep(1)
 
 
-def work(config, contact):
+def work(config, contact, probes):
     folder = ROOT / "current"
     record = folder / "state.json"
     last, was_paused = float("-inf"), False
+    caps = blocked("checking", "Conferindo o Mac")
+    pending = None
+    refresh = ROOT / "recheck"
     while True:
         try:
             if record.exists():
@@ -318,12 +356,30 @@ def work(config, contact):
                     run(contact, current)
                 discard(folder, current["name"])
                 last = float("-inf")
+                caps = blocked("checking", "Conferindo o Mac")
+                pending = None
                 continue
             paused = (ROOT / "paused").exists()
-            if time.monotonic()-last > 30 or paused != was_paused:
-                caps = capabilities(config)
-                last, was_paused = time.monotonic(), paused
-            offer = contact("poll", **caps)
+            # Keep the five-second SSH heartbeat even during a slow Docker probe.
+            if pending is not None and pending.done():
+                finished, pending = pending, None
+                caps = finished.result()
+                last = time.monotonic()
+            interval = 30 if caps["code"] == "ready" else 10
+            if pending is None and (time.monotonic()-last >= interval or paused != was_paused or refresh.exists()):
+                refresh.unlink(missing_ok=True)
+                pending = probes.submit(capabilities, config)
+                was_paused = paused
+            if paused:
+                caps = blocked("paused", "Participação pausada no Mac")
+            if time.monotonic()-last > 45 and pending and not paused:
+                caps = blocked("checking", "Conferindo o Mac")
+            try:
+                offer = contact("poll", **caps)
+            except (OSError, ValueError):
+                report_health(caps, False)
+                raise
+            report_health(caps, not offer.get("busy"))
             if not offer.get("job"):
                 time.sleep(5)
                 continue
@@ -365,7 +421,8 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             channel = Channel(config)
             try:
-                work(config, channel)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as probes:
+                    work(config, channel, probes)
             finally:
                 channel.close()
 

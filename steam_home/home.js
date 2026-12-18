@@ -286,6 +286,13 @@ function installDeckRunnerHome(art) {
     try { sync(); } catch { remove(); }
   }, 500);
   scope.__deckRunnerHome = {
+    playing() {
+      const apps = scope.SteamUIStore?.RunningApps;
+      if (!Array.isArray(apps)) return null;
+      // App, demo, beta or non-Steam shortcut (including emulators).
+      return apps.some(app => [1, 8, 65536, 1073741824].includes(app.app_type) &&
+        !(app.app_type === 1073741824 && app.display_name === "Deck Runner"));
+    },
     visible() {
       lastBeat = Date.now();
       return sync();

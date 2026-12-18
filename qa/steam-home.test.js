@@ -84,3 +84,16 @@ test("No shortcut or ambiguous name keeps the strip alone. Missing heartbeat exp
     await page.locator("[data-deck-runner]").waitFor({state:"detached"});
     assert.equal(await page.evaluate(() => typeof window.__deckRunnerHome),"undefined");
   }));
+
+test("Games and emulators count away from Home, the dashboard and tools do not", () =>
+  fixture(async page => {
+    const states = await page.evaluate(() => {
+      navigate("/library/app/91");
+      return [[], [appStore.allApps[0]], [{app_type:4}], [{app_type:1}],
+        [appStore.allApps[0], {app_type:1073741824, display_name:"Emulador"}], []].map(apps => {
+        SteamUIStore.RunningApps = apps;
+        return __deckRunnerHome.playing();
+      });
+    });
+    assert.deepEqual(states, [false,false,false,true,true,false]);
+  }));

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-from steam_home import bridge, install
+from steam_home import bridge, game, install
 
 
 def status(*jobs, **fields):
@@ -71,6 +71,28 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         last = socket.send_json.call_args.args[0]
         self.assertIn("dispose()", last["params"]["expression"])
         self.assertIn(bridge.TRUSTED, last["params"]["expression"])
+
+
+class GameTests(unittest.TestCase):
+    def test_quota_is_shared_preserves_stricter_limits_and_restores_after_exit(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for key in ("QUOTA", "BACKUP", "LEASE"):
+            self.enterContext(patch.object(game, key, folder/key))
+        self.enterContext(patch.object(game.os, "cpu_count", return_value=8))
+        for initial, limited in [("700000", "400000"), ("max", "400000"), ("150000", "150000")]:
+            game.QUOTA.write_text(initial + " 100000")
+            game.observe(True)
+            game.observe(True)
+            self.assertTrue(game.LEASE.exists())
+            self.assertEqual(game.QUOTA.read_text(), limited + " 100000")
+            game.observe(False)
+            self.assertFalse(game.LEASE.exists())
+            self.assertEqual(game.QUOTA.read_text(), initial + " 100000")
+        game.QUOTA.write_text("700000 100000")
+        game.observe(True)
+        game.QUOTA.write_text("200000 100000")
+        game.restore()
+        self.assertEqual(game.QUOTA.read_text(), "200000 100000")
 
 
 class InstallationTests(unittest.TestCase):
