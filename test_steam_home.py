@@ -74,11 +74,22 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
 
 
 class GameTests(unittest.TestCase):
+    def test_set_property_uses_runtime_user_slice_and_falls_back_on_failure(self):
+        with patch.object(game.subprocess, "run") as run:
+            game.apply("400000 100000")
+            self.assertEqual(run.call_args.args[0],
+                ["systemctl", "--user", "set-property", "--runtime", "decktests.slice", "CPUQuota=400%"])
+            run.side_effect = OSError()
+            with patch.object(game, "QUOTA") as quota:
+                game.apply("700000 100000")
+                quota.write_text.assert_called_once_with("700000 100000")
+
     def test_quota_is_shared_preserves_stricter_limits_and_restores_after_exit(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for key in ("QUOTA", "BACKUP", "LEASE"):
             self.enterContext(patch.object(game, key, folder/key))
         self.enterContext(patch.object(game.os, "cpu_count", return_value=8))
+        self.enterContext(patch.object(game, "apply", side_effect=game.QUOTA.write_text))
         for initial, limited in [("700000", "400000"), ("max", "400000"), ("150000", "150000")]:
             game.QUOTA.write_text(initial + " 100000")
             game.observe(True)

@@ -81,6 +81,30 @@ class MacSlotTest(unittest.TestCase):
         with patch("relay.time.time", return_value=time.time()+20):
             self.assertEqual(server.claim(gaming=True), "b"*12)
 
+    @patch("relay.playing", return_value=True)
+    def test_slow_preparation_keeps_original_deadline(self, _):
+        self.enqueue()
+        server.claim(gaming=True)
+        token = self.poll()["token"]
+        self.rpc("fetch", token=token, offset=0)
+        now = time.time()
+        with patch("relay.time.time", return_value=now+20):
+            relay.expire(server.db, server.ROOT)
+            self.assertIsNone(server.claim(gaming=True))
+            self.rpc("fetch", token=token, offset=0)
+        with patch("relay.time.time", return_value=now+121):
+            relay.expire(server.db, server.ROOT)
+            self.assertEqual(server.claim(gaming=True), self.job)
+            self.assertTrue(self.rpc("start", token=token)["stale"])
+
+    @patch("relay.playing", return_value=True)
+    def test_silent_mac_before_fetch_releases_reservation(self, _):
+        self.enqueue()
+        server.claim(gaming=True)
+        with patch("relay.time.time", return_value=time.time()+20):
+            relay.expire(server.db, server.ROOT)
+            self.assertEqual(server.claim(gaming=True), self.job)
+
     def test_end_of_game_releases_unstarted_automatic_offer(self):
         self.enqueue()
         self.assertIsNone(server.claim(gaming=True))

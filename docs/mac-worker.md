@@ -6,7 +6,7 @@ O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga
 
 Ative [Dar prioridade ao jogo](steam-home.md#dar-prioridade-ao-jogo) no Deck. Só os projetos explicitamente aprovados na instalação do auxiliar e com imagem reconhecida podem participar. Cada tarefa tem no máximo uma tentativa automática. O sistema respeita a primeira tarefa em espera por projeto, a pausa, o espaço livre e o orçamento de RAM. A transação de reserva ocorre antes da admissão local, inclusive durante bloqueios locais de CPU.
 
-Uma recusa, o fim do jogo, a perda do sinal antes da autorização ou uma reserva desfeita libera a tarefa para o Deck. Depois da autorização de início, a tarefa fica no Mac até o resultado ou a interrupção confirmada pelas regras de recuperação. Trabalhos iniciados no Deck não migram no meio da execução.
+Uma recusa, o fim do jogo, a ausência de contato antes da transferência ou uma reserva desfeita libera a tarefa para o Deck. Depois de começar a transferência, o preparo pode usar o restante da reserva original de dois minutos mesmo se uma consulta ao Docker demorar mais de 15 segundos. Depois da autorização de início, a tarefa fica no Mac até o resultado ou a interrupção confirmada pelas regras de recuperação. Trabalhos iniciados no Deck não migram no meio da execução.
 
 O auxiliar mede o Docker em segundo plano para manter contato por SSH durante consultas lentas. Uma falha de medição é distinguida da indisponibilidade do motor por uma consulta de versão. Para o widget local, o auxiliar grava `health.json` em seu diretório privado com horário, estado, memória estimada, contagem de projetos e situação do vínculo. O arquivo `recheck` antecipa a leitura. Nenhum desses arquivos inclui dados da tarefa.
 
