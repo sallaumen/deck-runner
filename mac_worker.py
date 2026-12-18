@@ -223,6 +223,7 @@ def prepare(config, contact, offer):
     docker("cp", str(SRC / "run-project.sh"), name+":/deck-test")
     docker("cp", str(SRC / "mac-job.sh"), name+":/mac-job")
     return dict(token=token, name=name, digest=digest.hexdigest(), image=image,
+                job=offer["job"], project=meta["project"],
                 arch=allowed["arch"], timeout=meta["timeout"], phase="ready")
 
 
@@ -239,6 +240,33 @@ def discard(folder, name):
     shutil.rmtree(folder)
 
 
+def record_start(current):
+    """Best-effort local feed for the Mac widget, independent of job recovery."""
+    path = ROOT / "recent-starts.json"
+    if "job" not in current or "project" not in current:  # pre-upgrade state
+        return
+    try:
+        history = json.loads(path.read_text())
+    except (OSError, ValueError):
+        history = []
+    if not isinstance(history, list):
+        history = []
+    entries = []
+    for row in history[-32:]:
+        if (isinstance(row, dict) and isinstance(row.get("job"), str)
+                and isinstance(row.get("project"), str) and type(row.get("started")) is int
+                and re.fullmatch("[0-9a-f]{12}", row["job"])
+                and re.fullmatch("[a-z0-9][a-z0-9._-]{0,63}", row["project"])):
+            if row["job"] == current["job"]:
+                return
+            entries.append(dict(job=row["job"], project=row["project"], started=row["started"]))
+    entries.append(dict(job=current["job"], project=current["project"], started=int(time.time())))
+    try:
+        save(path, entries[-32:])
+    except OSError:
+        print("Could not update the local task feed", file=sys.stderr, flush=True)
+
+
 def run(contact, current):
     """The start intent is durable before docker start. Never restart an exited job."""
     token, name = current["token"], current["name"]
@@ -253,6 +281,7 @@ def run(contact, current):
         save(record, current)
         if not any(reply.get(k) for k in ("timeout", "cancel", "disk_limit")):
             docker("start", name, timeout=30)
+            record_start(current)
     output = folder / "log"
     if name not in docker("ps", "-a", "--filter", "label=local.deck-runner.mac=true",
                           "--format", "{{.Names}}").splitlines():

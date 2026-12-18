@@ -10,6 +10,12 @@ Uma recusa, o fim do jogo, a ausência de contato antes da transferência ou uma
 
 O auxiliar mede o Docker em segundo plano para manter contato por SSH durante consultas lentas. Uma falha de medição é distinguida da indisponibilidade do motor por uma consulta de versão. Para o widget local, o auxiliar grava `health.json` em seu diretório privado com horário, estado, memória estimada, contagem de projetos e situação do vínculo. O arquivo `recheck` antecipa a leitura. Nenhum desses arquivos inclui dados da tarefa.
 
+### Avisos locais de tarefas
+
+Após o sucesso de `docker start`, o auxiliar atualiza atomicamente `~/.local/state/deck-runner/worker/recent-starts.json`. O arquivo privado contém os últimos 32 inícios, em ordem de registro. Cada entrada tem apenas `job` (ID hexadecimal de 12 caracteres), `project` (nome cadastrado) e `started` (segundos Unix no Mac). O widget pode ler esse histórico sem consultar o Deck, acessar o Docker ou perder tarefas curtas entre leituras. O nome do projeto pode ficar visível em uma notificação.
+
+Reservas, recusas e reconexões a uma execução existente não geram novos avisos. Uma falha na gravação pode omitir um aviso, mas o auxiliar continua processando a tarefa. O arquivo indica inícios e não comprova o resultado. Acompanhe o término pelo ID original no Deck Runner.
+
 ## Uso
 
 - Em **Na fila**, toque em **Mac ↗** na primeira tarefa do projeto. Confira projeto, comando, árvore e orçamento de memória antes de confirmar. As tarefas seguintes ganham o botão quando chega a vez delas. O título da linha continua abrindo o log.
