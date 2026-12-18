@@ -16,6 +16,50 @@ import scheduler
 import server
 
 
+class MacStartFeedTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(mac_worker, "ROOT", root))
+        (root / "current").mkdir()
+        self.feed = root / "recent-starts.json"
+        self.task = dict(phase="ready", token="private", name="container", job="a"*12,
+                         project="fixture", timeout=30, arch="arm64", digest="hash", image="image")
+
+    def test_only_confirmed_docker_start_and_no_replay_on_recovery(self):
+        with patch.object(mac_worker, "docker", return_value="") as docker:
+            for reason in ("stale", "cancel", "timeout", "disk_limit"):
+                mac_worker.run(lambda op, **kw: {reason: True} if op == "start" else {"stale": True},
+                               self.task.copy())
+            self.assertFalse(self.feed.exists())
+            with patch.object(mac_worker, "docker", side_effect=OSError), self.assertRaises(OSError):
+                mac_worker.run(lambda *a, **kw: {}, self.task.copy())
+            self.assertFalse(self.feed.exists())
+            def contact(op, **kw):
+                return {"stale": op == "sync"}
+            mac_worker.run(contact, self.task)
+            docker.assert_any_call("start", "container", timeout=30)
+            row, = json.loads(self.feed.read_text())
+            self.assertEqual(row, dict(job="a"*12, project="fixture", started=unittest.mock.ANY))
+            self.assertIs(type(row["started"]), int)
+            self.feed.unlink()
+            mac_worker.run(contact, self.task)
+            self.assertFalse(self.feed.exists())
+
+    def test_bounded_deduplicated_feed_recovers_and_ignores_legacy_records(self):
+        mac_worker.record_start({})
+        self.assertFalse(self.feed.exists())
+        self.feed.write_text("invalid")
+        for index in range(36):
+            task = dict(self.task, job=f"{index:012x}")
+            mac_worker.record_start(task)
+            mac_worker.record_start(task)
+        rows = json.loads(self.feed.read_text())
+        self.assertEqual([r["job"] for r in rows], [f"{n:012x}" for n in range(4, 36)])
+        self.assertNotIn("private", self.feed.read_text())
+        with patch.object(mac_worker, "save", side_effect=OSError), contextlib.redirect_stderr(None):
+            mac_worker.record_start(self.task)
+
+
 class MacSlotTest(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
