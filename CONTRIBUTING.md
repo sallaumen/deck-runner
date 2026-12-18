@@ -1,6 +1,6 @@
 # Como contribuir
 
-O runtime usa a biblioteca padrão do Python. O dashboard usa arquivos estáticos. Faça uma alteração por branch e descreva no pull request o comportamento anterior, a mudança e a verificação executada.
+O executor usa a biblioteca padrão do Python. O complemento opcional para o Steam usa aiohttp no Deck. O dashboard usa arquivos estáticos. Faça uma alteração por branch e descreva no pull request o comportamento anterior, a mudança e a verificação executada.
 
 | Arquivo | Responsabilidade |
 |---|---|
@@ -8,6 +8,7 @@ O runtime usa a biblioteca padrão do Python. O dashboard usa arquivos estático
 | `server.py`, `profiles.py` | Fila durável, admissão, limites e interface HTTP local |
 | `run-project.sh`, `Containerfile*` | Preparação de dependências, banco e imagens |
 | `web/` | Interface e marca da estação |
+| `steam_home/` | [Resumo no Modo Jogo, prévia e testes](docs/steam-home.md) |
 | `scripts/` | Instalação nos dois dispositivos e prévia local |
 
 ## Verificações
@@ -15,6 +16,7 @@ O runtime usa a biblioteca padrão do Python. O dashboard usa arquivos estático
 ```sh
 python3 -m unittest discover -v
 node --check web/dashboard.js
+node --check steam_home/home.js
 shellcheck open-panel.sh run-project.sh
 npm ci --prefix qa
 (cd qa && npx playwright install webkit)

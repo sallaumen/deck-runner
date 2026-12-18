@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Deck Runner · Prévia do Modo Jogo</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0; background:#10171f; color:#e6f1f3; font:14px Arial,sans-serif}
+  #header {height:40px; position:relative; background:#0d141a; display:flex; justify-content:space-between}
+  input {width:500px; border:0; background:transparent; padding-left:24px; color:inherit}
+  small {margin:14px 24px; color:#b8cdd5; letter-spacing:1.4px; font-weight:700}
+  #Main {padding:20px; max-width:854px; margin:auto}
+  [role=list] {display:flex; gap:16px}
+  [role=link] {display:block; position:relative; width:132px; height:202px; background:#284255;
+    border-radius:5px; padding:14px; cursor:pointer}
+  [data-id="72"] [role=link] {width:432px; outline:2px solid #a3edf0; outline-offset:3px}
+  .hero {position:relative; height:250px; background:center/cover url("../web/station-scene.webp")}
+  .hero > .caption {position:absolute; left:22px; bottom:18px; font-size:36px; font-weight:700}
+  h2 {margin:0 0 14px}
+  button {padding:10px 14px; background:#263c4d; color:white; border:0; border-radius:6px; cursor:pointer}
+  button:hover,button:focus-visible {background:#355769}
+  nav {display:flex; gap:6px; padding:15px 0; flex-wrap:wrap}
+  p {color:#bbced7; line-height:1.5; margin:0}
+</style>
+<div id="header"><input aria-label="Busca" type="search"><small>DADOS DE EXEMPLO</small></div>
+<div id="Main">
+  <section id="home"><h2>Recentes</h2>
+    <div role="list">
+      <div role="listitem" data-id="72"><div tabindex="0" role="link" onclick="navigate('/library/app/72')">Deck Runner</div></div>
+      <div role="listitem" data-id="91"><div tabindex="0" role="link">Outro atalho</div></div>
+    </div>
+  </section>
+  <section class="hero" hidden>
+    <div class="caption"><div><svg viewBox="0 0 300 50" width="300" height="50"><text y="36" fill="white">Deck Runner</text></svg></div></div>
+  </section>
+  <nav>
+    <button onclick="navigate('/library/home')">Home</button>
+    <button onclick="navigate('/library/app/72')">Ficha</button>
+    <button onclick="show(sample)">Rodando</button>
+    <button onclick="show({...sample,paused:true})">Pausa</button>
+    <button onclick="show({...sample,running:0,queued:0,state:'passed'})">Livre</button>
+    <button onclick="show(null)">Desconectar</button>
+  </nav>
+  <p>Prévia local do Deck Runner com dados fictícios. Selecione a capa para ver o histórico. Use a busca para conferir a navegação sem o resumo.</p>
+</div>
+<script src="../steam_home/home.js"></script>
+<script>
+  const ui = {LocationPathName:"/library/home", BrowserWindow:window};
+  window.SteamUIStore = {WindowStore:{GamepadUIMainWindowInstance:ui}};
+  window.appStore = {allApps:[{appid:72, app_type:1073741824, display_name:"Deck Runner"}]};
+  const sample = {alive:true, paused:false, running:2, slots:5, queued:1, age:145, state:"running",
+    cpu:45, gpu:9, free:8.6, project:"observatorio", history:[
+      "passed","passed","failed","cancelled","passed","passed","passed","passed","failed","passed","passed","passed"
+    ]};
+  let value = sample;
+  const art = {scene:"../web/station-scene.webp",logo:"../web/icon.svg"};
+  function show(data) {
+    value = data;
+    window.__deckRunnerHome?.update(data);
+  }
+  function navigate(path) {
+    ui.LocationPathName = path;
+    document.getElementById("home").hidden = path !== "/library/home";
+    document.querySelector(".hero").hidden = path !== "/library/app/72";
+    show(value);
+  }
+  installDeckRunnerHome(art);
+  show(sample);
+  const heartbeat = setInterval(() => show(value), 2000);
+</script>
+</html>
