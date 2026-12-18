@@ -6,6 +6,7 @@ import json
 import math
 import re
 import signal
+import sys
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -55,7 +56,8 @@ def summary(data, now):
     if not isinstance(project, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", project):
         project = None
     memory = data.get("available_memory")
-    slots = data.get("slots")
+    scheduler = data.get("scheduler") or {}
+    slots = scheduler.get("effective_slots", data.get("slots")) if isinstance(scheduler, dict) else None
     return {
         "alive": data["alive"], "paused": data["paused"],
         "running": len(active), "queued": len(queue),
@@ -105,7 +107,7 @@ async def fetch(session, url):
         return await response.json(content_type=None)
 
 
-async def run_session(session, socket, install, client_error):
+async def run_session(session, socket, install, client_error, observe=None):
     serial = 0
 
     async def evaluate(code):
@@ -128,8 +130,18 @@ async def run_session(session, socket, install, client_error):
     if await call(install) is not True:
         raise ValueError("Wrong Steam context")
     connected = False
+    quota_failed = False
     try:
         while True:
+            if observe:
+                playing = await call(HOME + "?.playing()")
+                try:
+                    observe(playing is True)
+                    quota_failed = False
+                except (OSError, ValueError) as error:
+                    if not quota_failed:
+                        print(f"Limite de jogo indisponível ({type(error).__name__}).", flush=True)
+                    quota_failed = True
             visible = await call(HOME + "?.visible()")
             if visible is True:
                 try:
@@ -161,6 +173,10 @@ async def main():
 
     trace = aiohttp.TraceConfig()
     trace.on_request_redirect.append(refuse_redirect)
+    observe = None
+    if (ROOT / "game-mode").is_file():
+        sys.path.insert(0, str(ROOT))
+        from game import observe
     install = installer()
     delay = 1
     timeout = aiohttp.ClientTimeout(total=2)
@@ -172,13 +188,15 @@ async def main():
                     async with session.ws_connect(url) as socket:
                         started = time.monotonic()
                         try:
-                            await run_session(session, socket, install, aiohttp.ClientError)
+                            await run_session(session, socket, install, aiohttp.ClientError, observe)
                         finally:
                             if time.monotonic() - started > 10:
                                 delay = 1
             except (aiohttp.ClientError, OSError, ValueError, TypeError, TimeoutError) as exc:
                 if delay == 1:
                     print(f"Interface local indisponível ({type(exc).__name__}). Tentando novamente.", flush=True)
+            if observe:
+                observe(False)
             await asyncio.sleep(delay)
             delay = min(delay * 2, 15)
 

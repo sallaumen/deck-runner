@@ -62,6 +62,68 @@ class MacSlotTest(unittest.TestCase):
         self.rpc("start", token=token, image="id", arch="arm64", digest=offer["meta"]["bundle_sha256"])
         return token
 
+    def test_game_offloads_even_when_local_cpu_blocked_and_does_not_repeat(self):
+        self.enqueue()
+        self.assertIsNone(server.claim(gaming=True, local_blocked=True))
+        offer = self.poll()
+        self.assertEqual(offer["job"], self.job)
+        self.assertTrue(server.status()["mac"]["automatic"])
+        self.rpc("reject", token=offer["token"])
+        self.assertEqual(server.claim(gaming=True), self.job)
+        self.assertNotIn("job", self.poll())
+
+    def test_game_falls_back_when_mac_lacks_ram_or_is_stale(self):
+        self.poll(free=1024)
+        self.enqueue()
+        self.assertEqual(server.claim(gaming=True), self.job)
+        self.enqueue("b"*12)
+        self.poll()
+        with patch("relay.time.time", return_value=time.time()+20):
+            self.assertEqual(server.claim(gaming=True), "b"*12)
+
+    def test_end_of_game_releases_unstarted_automatic_offer(self):
+        self.enqueue()
+        self.assertIsNone(server.claim(gaming=True))
+        offer = self.poll()
+        with patch("relay.playing", return_value=False):
+            relay.expire(server.db, server.ROOT)
+        self.assertTrue(self.rpc("start", token=offer["token"])["stale"])
+        self.assertEqual(server.claim(), self.job)
+
+    def test_end_of_game_never_duplicates_started_work(self):
+        self.enqueue()
+        server.claim(gaming=True)
+        offer = self.poll()
+        with patch("relay.playing", return_value=True):
+            self.rpc("start", token=offer["token"], image="id", arch="arm64",
+                     digest=offer["meta"]["bundle_sha256"])
+        with patch("relay.playing", return_value=False):
+            relay.expire(server.db, server.ROOT)
+        self.assertEqual(server.jobrow(self.job)["state"], "running")
+        self.assertIsNone(server.claim())
+
+    def test_game_respects_pause_and_explicit_reservation(self):
+        self.enqueue()
+        server.setting("paused", "1")
+        self.assertIsNone(server.claim(gaming=True))
+        self.assertNotIn("job", self.poll())
+        server.setting("paused", "0")
+        self.select()
+        server.claim(gaming=True)
+        slot = server.status()["mac"]
+        self.assertFalse(slot["automatic"])
+        self.select("undo", revision=slot["revision"])
+        self.assertEqual(server.claim(gaming=True), self.job)
+
+    def test_docker_timeout_does_not_report_an_offline_engine(self):
+        cfg = {"projects": {"sample": {"image": "image-id"}}}
+        for error, code in [("29.0","metrics"), (OSError(), "docker_down"),
+                            (mac_worker.subprocess.TimeoutExpired("docker", 4), "slow")]:
+            with patch.object(mac_worker, "ROOT", server.ROOT), patch.object(
+                    mac_worker, "docker", side_effect=[mac_worker.subprocess.TimeoutExpired("docker", 15), error]
+                    ), patch.object(mac_worker.sys, "platform", "linux"):
+                self.assertEqual(mac_worker.capabilities(cfg)["code"], code)
+
     def test_single_authorization_across_local_and_manual_claims(self):
         self.enqueue()
         def take(i):

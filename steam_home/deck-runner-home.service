@@ -6,6 +6,7 @@ After=graphical-session.target deck-runner.service
 [Service]
 Type=simple
 ExecStart=/usr/bin/python3 -I %h/.local/share/deck-runner/steam-home/bridge.py
+ExecStopPost=/usr/bin/python3 -I %h/.local/share/deck-runner/steam-home/game.py
 Restart=on-failure
 RestartSec=10
 UMask=0077

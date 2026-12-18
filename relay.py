@@ -3,6 +3,7 @@ import base64
 import contextlib
 import json
 import os
+from pathlib import Path
 import secrets
 import shutil
 import time
@@ -14,6 +15,15 @@ CHUNK = 384 * 1024
 MAX_LOG = 50 * MIB
 GRACE = 300
 TERMINAL = {"passed", "failed", "cancelled", "interrupted", "timeout", "disk_limit", "output_limit"}
+
+
+def playing():
+    """Short lease from the opt-in Steam companion. Never persist a game id."""
+    try:
+        stamp = float(Path(f"/run/user/{os.getuid()}/deck-runner-playing").read_text())
+        return 0 <= time.monotonic() - stamp < 12
+    except (OSError, ValueError):
+        return False
 
 
 def read(c, key):
@@ -64,7 +74,7 @@ def available(c, name, now, budget=DEFAULT_MIB):
     return ""
 
 
-def reserve(c, job, meta, now):
+def reserve(c, job, meta, now, *, automatic=False):
     name = meta["project"]
     reason = available(c, name, now, meta.get("budget_mib", DEFAULT_MIB))
     if reason:
@@ -73,8 +83,32 @@ def reserve(c, job, meta, now):
         AND json_extract(meta,'$.project')=? ORDER BY created,id LIMIT 1""", (name,)).fetchone()
     if not first or first[0] != job:
         raise ValueError("Escolha o primeiro da fila deste projeto")
+    # One automatic attempt per job, even after an undo, rejection or expiration.
+    # Also protect manual reservations from being re-created automatically.
+    c.execute("UPDATE jobs SET meta=json_set(meta,'$.mac_offered',1) WHERE id=?", (job,))
     return change(c, dict(phase="reserved", job=job, project=name, expires=now+120,
+                          automatic=automatic,
                           token=secrets.token_hex(24), owner=read(c, "mac_agent")["owner"]))
+
+
+def prefer_mac(c, slot, queue, now):
+    """Called inside the local claim transaction, before local resource checks."""
+    if slot.get("phase") or not queue:
+        return
+    status = view(c, now)
+    if not status["online"] or status["reason"]:
+        return
+    seen = set()
+    for job, meta in queue:
+        name = meta["project"]
+        if name in seen:
+            continue
+        seen.add(name)
+        if meta.get("mac_offered") or available(c, name, now, meta.get("budget_mib", DEFAULT_MIB)):
+            continue
+        project = c.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
+        if project and json.loads(project[0]).get("profile") in ("mix", "python"):
+            return reserve(c, job, meta, now, automatic=True)
 
 
 def on_submit(c, job, meta):
@@ -147,7 +181,9 @@ def expire(db, root):
     now = time.time()
     with contextlib.closing(db()) as c, c:
         slot = read(c, "mac_slot")
-        if not slot.get("phase") or now < slot["expires"]:
+        abandoned = (slot.get("automatic") and slot.get("phase") == "reserved" and
+                     (not playing() or not view(c, now)["online"]))
+        if not abandoned and (not slot.get("phase") or now < slot["expires"]):
             return
         c.execute("BEGIN IMMEDIATE")
         if read(c, "mac_slot") != slot:
@@ -204,7 +240,8 @@ def exchange(db, root, msg):
                 return {}
             if op != "start" or row["state"] != "queued" or row["cancel"]:
                 return {"stale": True}
-            if (not alive(c, now) or read(c, "paused") == 1 or shutil.disk_usage(root).free < storage.ADMIT_AT or
+            if ((slot.get("automatic") and not playing()) or
+                    not alive(c, now) or read(c, "paused") == 1 or shutil.disk_usage(root).free < storage.ADMIT_AT or
                     msg["digest"] != meta["bundle_sha256"]):
                 change(c, message="Início recusado. Pacote mantido no Deck.")
                 return {"stale": True}

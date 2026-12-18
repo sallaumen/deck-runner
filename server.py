@@ -319,11 +319,17 @@ def capacity_bytes(active, pool_mib, available=None):
     return min(pool_mib * MIB - reserved, available - DESKTOP_MIB * MIB - unused)
 
 
-def admission_plan(c, active, queue, slots, project_slots):
+def admission_plan(c, active, queue, slots, project_slots, gaming=False):
     """One decision for claim and status. Keep FIFO within each project."""
     pool = pool_budget(slots)  # Already within the kernel ceiling.
     kernel = kernel_pool_budget()
     hard_pool = pool if kernel is None else kernel
+    if gaming:
+        # Restrict new admissions, never lower memory.max underneath running tests.
+        slots = max(1, slots // 2)
+        half_ram = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // (2 * MIB)
+        hard_pool = min(hard_pool, half_ram)
+        pool = min(pool, hard_pool)
     available = available_memory()
     nominal = capacity_bytes(active, pool, available)
     hard = capacity_bytes(active, hard_pool, available)
@@ -335,7 +341,8 @@ def admission_plan(c, active, queue, slots, project_slots):
     soft = (pool - reserved) * MIB
     sample = scheduler.pressure()
     elastic = headroom is not None and scheduler.permits_elastic(sample)
-    metrics = dict(nominal_pool_mib=pool, hard_pool_mib=hard_pool,
+    metrics = dict(game_mode=gaming, effective_slots=slots,
+                   nominal_pool_mib=pool, hard_pool_mib=hard_pool,
                    hard_reserved_mib=sum(scheduler.budget_mib(m) for m, _ in active),
                    estimated_reserved_mib=reserved, pressure=sample, elastic_allowed=elastic,
                    elastic_capacity_mib=max(0, hard // MIB) if elastic else None)
@@ -497,7 +504,7 @@ def status():
         queue = [(r["id"], json.loads(r["meta"])) for r in sorted(rows, key=lambda r: (r["created"], r["id"]))
                  if r["state"] == "queued" and not (
                      mac.get("phase") == "reserved" and json.loads(r["meta"])["project"] == mac["project"])]
-        _, admission_reason, admission = admission_plan(c, active, queue, slots, project_slots)
+        _, admission_reason, admission = admission_plan(c, active, queue, slots, project_slots, relay.playing())
     jobs = []
     for row in rows:
         j = dict(row)
@@ -636,13 +643,13 @@ def ingest(stream):
         raise
 
 
-def claim():
+def claim(*, gaming=False, local_blocked=False):
     with contextlib.closing(db()) as c, c:
         c.execute("BEGIN IMMEDIATE")
         paused = c.execute("SELECT value FROM settings WHERE key='paused'").fetchone()
         if paused and paused[0] == "1":
             return None
-        if relay.read(c, "cpu_guard") == 1:
+        if shutil.disk_usage(ROOT).free < storage.ADMIT_AT:
             return None
         slot = relay.read(c, "mac_slot")
         active = [
@@ -650,17 +657,19 @@ def claim():
             for r in c.execute("SELECT meta,memory FROM jobs WHERE state='running' AND id<>?", (slot.get("job",""),))
         ]
         slots, project_slots = slot_limits(c)
-        if len(active) >= slots or shutil.disk_usage(ROOT).free < storage.ADMIT_AT:
-            return None
         queue = [
             (row["id"], json.loads(row["meta"]))
             for row in c.execute(
                 "SELECT id,meta FROM jobs WHERE state='queued' ORDER BY created,id"
             )
         ]
+        if gaming:
+            slot = relay.prefer_mac(c, slot, queue, time.time()) or slot
+        if local_blocked or relay.read(c, "cpu_guard") == 1 or len(active) >= slots:
+            return None
         if slot.get("phase") == "reserved":
             queue = [(j, m) for j, m in queue if m["project"] != slot["project"]]
-        decision, _, _ = admission_plan(c, active, queue, slots, project_slots)
+        decision, _, _ = admission_plan(c, active, queue, slots, project_slots, gaming)
         if decision is None:
             return None
         job, m = decision
@@ -1024,7 +1033,9 @@ def worker():
                 setting("cpu_guard", "1" if blocked else "0")
                 last = blocked
             relay.expire(db, ROOT)
-            if not gate() and (job := claim()):
+            gaming = relay.playing()
+            blocked_locally = bool(gate())
+            if (gaming or not blocked_locally) and (job := claim(gaming=gaming, local_blocked=blocked_locally)):
                 try:
                     threading.Thread(target=execute, args=(job,), daemon=True).start()
                 except RuntimeError as exc:

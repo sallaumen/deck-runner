@@ -39,6 +39,24 @@ A integração usa detalhes internos do cliente Steam e pode precisar de ajustes
 
    No Modo Jogo o resumo entra na sessão atual. No Desktop ele aguarda a próxima sessão do Modo Jogo. A instalação normal do executor não atualiza o complemento. Nenhum reinício do Steam ou do Deck é necessário para aplicar o código à sessão compatível.
 
+### Dar prioridade ao jogo
+
+Após atualizar o executor no Deck e, se desejar, [o auxiliar do Mac](mac-worker.md), ative explicitamente a prioridade na raiz do checkout do Deck.
+
+```sh
+python3 steam_home/install.py --game-mode
+```
+
+O complemento observa a lista de aplicativos em execução do Steam, inclusive quando a Home não está visível. Jogos, demos e atalhos não Steam, como emuladores, ativam a política. O próprio atalho **Deck Runner** e ferramentas do Steam ficam de fora. Outros atalhos não Steam também podem ativá-la. A lista e os nomes dos jogos permanecem no Steam.
+
+- **CPU**. O limite conjunto de `decktests.slice` é metade das CPUs lógicas. Em um Deck de oito threads equivale a quatro, mesmo com vários contêineres ativos. Um limite menor já existente é mantido. Ao encerrar o último jogo ou parar o complemento, a cota anterior volta. O limite vale para os testes no grupo, não para todo o sistema, a GPU ou o trabalho de preparação fora dos contêineres.
+- **Novas admissões**. A quantidade de vagas locais cai pela metade, arredondada para baixo e com mínimo de uma. Os orçamentos locais somados ficam limitados a metade da RAM física para admitir novos trabalhos. Os testes já iniciados continuam no mesmo dispositivo, com seus limites originais de memória. A configuração de vagas salva permanece igual.
+- **Preferência pelo Mac**. Se uma vaga autorizada estiver livre, o Deck tenta reservar a primeira tarefa compatível. Reservas manuais existentes têm prioridade. Sem capacidade, o Deck segue usando o orçamento reduzido. A pausa geral continua valendo nos dois lados. Confira os detalhes em [Executar testes no Mac](mac-worker.md).
+
+A detecção acompanha a atualização de aproximadamente dois segundos. Ela depende do complemento ativo no Modo Jogo e do cliente Steam compatível. O sinal local em `/run/user/UID/deck-runner-playing` vence após 12 segundos sem atualização. Em `/api/status`, confira `scheduler.game_mode`, `scheduler.effective_slots` e `pool_cpus`. Com um jogo aberto, confira também `cat /sys/fs/cgroup$(systemctl --user show decktests.slice -p ControlGroup --value)/cpu.max`. No Deck de oito threads a leitura típica é `400000 100000`.
+
+Para desativar só a prioridade, rode `python3 steam_home/install.py --no-game-mode`. Sem uma dessas opções, a atualização preserva a escolha. Por padrão uma instalação nova exibe apenas o resumo.
+
 ### Atalho opcional
 
 A barra funciona sem atalho. A capa e a ficha exigem **um** atalho não Steam com o nome exato **Deck Runner**. Se já existir, mantenha-o. Para criar um, adicione o Google Chrome instalado via Flatpak como jogo não Steam no Desktop e edite as propriedades do atalho. No exemplo abaixo, o Chrome está instalado para o usuário `deck`.
