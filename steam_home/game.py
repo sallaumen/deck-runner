@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import time
+import subprocess
 
 UID = os.getuid()
 RUNTIME = Path(f"/run/user/{UID}")
@@ -16,6 +17,20 @@ def atomic(path, text):
     temp.replace(path)
 
 
+def apply(value):
+    # A direct cpu.max write is reset by systemd when Podman creates a child scope.
+    # Update the manager too, without changing the installed slice file.
+    quota, period = value.split()
+    percent = "" if quota == "max" else f"{int(quota) * 100 / int(period):g}%"
+    try:
+        subprocess.run(["systemctl", "--user", "set-property", "--runtime",
+                        "decktests.slice", "CPUQuota=" + percent],
+                       timeout=3, check=True, stdout=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        # Retain protection on user sessions that do not expose SetUnitProperties.
+        QUOTA.write_text(value)
+
+
 def restore():
     LEASE.unlink(missing_ok=True)
     if not BACKUP.exists():
@@ -23,7 +38,7 @@ def restore():
     original, applied = BACKUP.read_text().splitlines()
     # Leave subsequent manual changes in place.
     if QUOTA.exists() and QUOTA.read_text().strip() == applied:
-        QUOTA.write_text(original)
+        apply(original)
     BACKUP.unlink(missing_ok=True)
 
 
@@ -35,7 +50,7 @@ def limit():
         return
     applied = f"{ceiling} {period}"
     atomic(BACKUP, current + "\n" + applied)
-    QUOTA.write_text(applied)
+    apply(applied)
     if QUOTA.read_text().strip() != applied:
         raise OSError("CPU quota not applied")
 

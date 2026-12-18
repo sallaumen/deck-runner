@@ -182,7 +182,7 @@ def expire(db, root):
     with contextlib.closing(db()) as c, c:
         slot = read(c, "mac_slot")
         abandoned = (slot.get("automatic") and slot.get("phase") == "reserved" and
-                     (not playing() or not view(c, now)["online"]))
+                     (not playing() or (not slot.get("preparing") and not view(c, now)["online"])))
         if not abandoned and (not slot.get("phase") or now < slot["expires"]):
             return
         c.execute("BEGIN IMMEDIATE")
@@ -232,6 +232,10 @@ def exchange(db, root, msg):
             put(c, "mac_agent", dict(agent, seen=now))
         if slot["phase"] == "reserved":
             if op == "fetch":
+                # Preparing a verified snapshot can exceed the 15 s poll heartbeat.
+                # Keep the original two-minute deadline, even across repeated fetches.
+                if slot.get("automatic") and not slot.get("preparing"):
+                    put(c, "mac_slot", dict(slot, preparing=True))
                 with (folder / "snapshot.bundle").open("rb") as f:
                     f.seek(msg["offset"])
                     return {"chunk": base64.b64encode(f.read(CHUNK)).decode()}
