@@ -18,6 +18,9 @@ test("Mac destination is separate from the log and a stale confirmation never mo
       s.jobs=[a,{...b,state:"queued",started:null}];
       await p.setViewportSize({width,height:width*5/8});
       await open();
+      s.mac.assist_enabled=true;
+      await p.evaluate(()=>refresh());
+      assert.equal(await p.locator("#mac-state").textContent(),"Auto");
       await p.locator("[data-view=waiting]").click();
       const button=p.locator("[data-mac]");
       await button.tap();

@@ -146,6 +146,101 @@ class MacSlotTest(unittest.TestCase):
         self.rpc("start", token=token, image="id", arch="arm64", digest=offer["meta"]["bundle_sha256"])
         return token
 
+    def assist(self, free=4096, reason=""):
+        return self.rpc("poll", projects=["fixture"], free_mib=free, assist=True, reason=reason)
+
+    def test_mac_pulls_backlog_without_game_during_local_cpu_guard(self):
+        self.enqueue()
+        self.enqueue("b"*12)
+        server.setting("cpu_guard", "1")
+        self.assertEqual(self.poll(), {})
+        offer = self.assist()
+        self.assertTrue(offer["assist"])
+        self.assertEqual(offer["job"], self.job)
+        self.assertTrue(server.status()["mac"]["assist_enabled"])
+        self.assertEqual(self.assist()["token"], offer["token"])
+        relay.expire(server.db, server.ROOT)
+        self.rpc("fetch", token=offer["token"], offset=0, bulk=True)
+        response = self.rpc("start", token=offer["token"], image="id", arch="arm64",
+                            digest=offer["meta"]["bundle_sha256"])
+        self.assertEqual(response["offset"], 0)
+        self.assertEqual(self.assist(), {})
+        self.assertTrue(self.rpc("finish", token=offer["token"], offset=0, code=2, state="failed")["done"])
+        receipt = json.loads((server.ROOT/"jobs"/self.job/"result.json").read_text())
+        self.assertEqual((receipt["id"], receipt["state"], receipt["meta"]["executor"]),
+                         (self.job, "failed", "mac"))
+
+    def test_single_waiter_gets_deck_grace_then_can_move(self):
+        self.enqueue()
+        self.assertEqual(self.assist(), {})
+        server.update(self.job, created=time.time()-11)
+        self.assertEqual(self.assist()["job"], self.job)
+        self.assertEqual(self.poll(), {})  # operator reverted to manual
+        self.assertEqual(self.assist(), {})
+        self.assertEqual(server.claim(), self.job)
+
+    def test_assist_never_skips_project_head_or_overrides_pause_or_reservation(self):
+        self.enqueue(budget=2560)
+        self.enqueue("b"*12)
+        self.assertEqual(self.assist(free=1280), {})
+        self.assertEqual(self.assist(reason="Ocupado"), {})
+        server.setting("paused", "1")
+        self.assertEqual(self.assist(), {})
+        server.setting("paused", "0")
+        self.select()
+        self.assertFalse(self.assist()["assist"])
+        self.select("undo", revision=server.status()["mac"]["revision"])
+        self.assertEqual(self.assist(), {})
+        self.assertEqual(server.claim(), self.job)
+
+    def test_fetch_preserves_old_chunk_size_and_supports_larger_reads(self):
+        self.enqueue()
+        data = b"z"*(4*relay.CHUNK+9)
+        (server.ROOT/"jobs"/self.job/"snapshot.bundle").write_bytes(data)
+        self.select()
+        token = self.poll()["token"]
+        def get(offset, **kw):
+            return base64.b64decode(self.rpc("fetch", token=token, offset=offset, **kw)["chunk"])
+        self.assertEqual(len(get(0)), relay.CHUNK)
+        self.assertEqual(get(0, bulk=True)+get(4*relay.CHUNK, bulk=True), data)
+
+    def test_worker_retries_only_the_missing_bytes_and_preserves_the_cache_key(self):
+        self.enqueue()
+        self.select()
+        offer = self.poll()
+        offer["project"]["profile"] = "mix"
+        offer["meta"]["command"] = ["mix", "test"]
+        cfg = dict(projects={"fixture":dict(project=offer["project"], image="sha256:"+"a"*64, arch="arm64")})
+        offsets = []
+        def fetch(op, **kwargs):
+            self.assertEqual(op, "fetch")
+            self.assertTrue(kwargs["bulk"])
+            offsets.append(kwargs["offset"])
+            if len(offsets) == 2:
+                raise TimeoutError("response lost")
+            return self.rpc(op, **kwargs)
+        (server.ROOT/"current").mkdir()
+        caps = dict(projects=["fixture"], free_mib=3000)
+        with (patch.object(mac_worker, "ROOT", server.ROOT),
+              patch.object(mac_worker, "capabilities", return_value=caps),
+              patch.object(mac_worker, "verify_bundle", return_value="abc"),
+              patch.object(mac_worker, "docker", return_value="5000000 5000000 avg60=0") as docker):
+            ready = mac_worker.prepare(cfg, fetch, offer)
+        self.assertEqual(ready["digest"], offer["meta"]["bundle_sha256"])
+        self.assertEqual(offsets, [0, 4, 4])
+        create = next(call.args for call in docker.call_args_list if call.args[0]=="create")
+        self.assertIn("--env=MIX_TEST_PARTITION=_deck_mac", create)
+        self.assertTrue(any(item.endswith("-abc-_build:/work/_build") for item in create))
+
+    def test_undo_after_automatic_offer_cannot_restart_or_duplicate(self):
+        self.enqueue()
+        self.enqueue("b"*12)
+        offer = self.assist()
+        self.select("undo", revision=server.status()["mac"]["revision"])
+        self.assertTrue(self.rpc("start", token=offer["token"])["stale"])
+        self.assertEqual(self.assist(), {})
+        self.assertEqual(server.claim(), self.job)
+
     def test_game_offloads_even_when_local_cpu_blocked_and_does_not_repeat(self):
         self.enqueue()
         self.assertIsNone(server.claim(gaming=True, local_blocked=True))
