@@ -2,6 +2,8 @@
 
 Execute os testes de um worktree do Mac em um Steam Deck. O cliente envia um snapshot por SSH, incluindo edições locais. O Deck mantém a fila e o resultado mesmo se o Mac desconectar.
 
+Para integrar várias branches, consulte o [trem de integração](docs/trem.md). Use `./trem.py status` para ver os trens e a fila sem interferir neles.
+
 ## Envie um teste
 
 Em um projeto já cadastrado, execute estes comandos na sessão e na pasta que contêm as mudanças. O exemplo usa o perfil Mix.
