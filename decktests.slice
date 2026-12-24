@@ -3,5 +3,6 @@ Description=Steam Deck test containers
 [Slice]
 CPUQuota=700%
 CPUWeight=50
-MemoryMax=80%
+# 14 GiB for reservations plus 512 MiB of container overhead.
+MemoryMax=14848M
 MemorySwapMax=0

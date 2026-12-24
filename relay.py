@@ -1,6 +1,7 @@
 """One opt-in Mac slot. Every transition is serialized with the local claim."""
 import base64
 import contextlib
+import functools
 import json
 import os
 from pathlib import Path
@@ -17,13 +18,48 @@ GRACE = 300
 TERMINAL = {"passed", "failed", "cancelled", "interrupted", "timeout", "disk_limit", "output_limit"}
 
 
-def playing():
-    """Short lease from the opt-in Steam companion. Never persist a game id."""
+GAME_PRIORITY = Path.home() / ".local/share/deck-runner/steam-home/game-mode"
+PLAYING_LEASE = Path(f"/run/user/{os.getuid()}/deck-runner-playing")
+
+
+@functools.lru_cache(maxsize=1)
+def steam_game_running(interval, proc=Path("/proc")):
+    """Desktop Steam has no Home bridge. Cache only a boolean per two-second tick."""
+    reaper = (Path.home() / ".steam/steam/steamrt64/reaper").resolve()
     try:
-        stamp = float(Path(f"/run/user/{os.getuid()}/deck-runner-playing").read_text())
-        return 0 <= time.monotonic() - stamp < 12
-    except (OSError, ValueError):
+        processes = os.listdir(proc)
+    except OSError:
         return False
+    for pid in processes:
+        if not pid.isdecimal():
+            continue
+        process = proc / pid
+        try:
+            if (process / "exe").readlink() != reaper:
+                continue
+            with (process / "cmdline").open("rb") as stream:
+                args = stream.read(4096).split(b"\0")
+        except OSError:
+            continue  # Unrelated or just exited.
+        if len(args) < 5 or args[1] != b"SteamLaunch" or args[3] != b"--":
+            continue
+        prefix, _, app = args[2].partition(b"=")
+        # Steam shortcuts (including the runner) have the high bit set.
+        if (prefix == b"AppId" and app.isdigit() and len(app) <= 10
+                and 0 < int(app) < 2**31 and b"/steamapps/common/" in args[4]):
+            return True
+    return False
+
+
+def playing():
+    """Prefer the Steam companion lease and also cover desktop Steam launches."""
+    now = time.monotonic()
+    try:
+        if 0 <= now - float(PLAYING_LEASE.read_text()) < 12:
+            return True
+    except (OSError, ValueError):
+        pass
+    return GAME_PRIORITY.is_file() and steam_game_running(int(now // 2))
 
 
 def read(c, key):

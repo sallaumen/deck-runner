@@ -16,6 +16,46 @@ import scheduler
 import server
 
 
+class GameSignalTest(unittest.TestCase):
+    def test_desktop_launch_and_exit_ignore_shortcuts_and_unrelated_processes(self):
+        proc = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        pid = proc / "123"
+        pid.mkdir()
+        command = pid / "cmdline"
+        exe = pid / "exe"
+        exe.symlink_to((Path.home() / ".steam/steam/steamrt64/reaper").resolve())
+        def launch(app):
+            command.write_bytes(b"\0".join([b"reaper", b"SteamLaunch", b"AppId=" + app,
+                                             b"--", b"/disk/steamapps/common/Game/run", b""]))
+        launch(b"3000000000")
+        self.assertFalse(relay.steam_game_running(1, proc))
+        launch(b"123")
+        self.assertTrue(relay.steam_game_running(2, proc))
+        command.unlink()
+        self.assertFalse(relay.steam_game_running(3, proc))
+        launch(b"123")
+        exe.unlink()
+        exe.symlink_to("/bin/other")
+        self.assertFalse(relay.steam_game_running(4, proc))
+
+    def test_desktop_detection_requires_opt_in_and_expired_lease(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with (patch.object(relay, "GAME_PRIORITY", root / "priority"),
+              patch.object(relay, "PLAYING_LEASE", root / "lease"),
+              patch.object(relay, "steam_game_running", return_value=True) as scan,
+              patch.object(relay.time, "monotonic", return_value=100)):
+            self.assertFalse(relay.playing())
+            relay.GAME_PRIORITY.touch()
+            relay.PLAYING_LEASE.write_text("95")
+            self.assertTrue(relay.playing())
+            scan.assert_not_called()
+            relay.PLAYING_LEASE.write_text("88")
+            self.assertTrue(relay.playing())
+            scan.assert_called_once()
+            scan.return_value = False
+            self.assertFalse(relay.playing())
+
+
 class MacStartFeedTest(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
