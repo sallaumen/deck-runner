@@ -32,6 +32,8 @@ podman build -t localhost/deck-runner:mix -f Containerfile .
 python3 scripts/install-deck.py
 ```
 
+A imagem Mix inclui o comando `magick` do ImageMagick 7. O build compila o pacote fonte do Debian Trixie contra as bibliotecas do Bookworm e valida PNG, JPEG e WebP. A primeira compilação de cada projeto em uma imagem nova usa um cache separado. Se o Mac também executa testes, reconstrua a imagem no Docker e atualize a instalação do [auxiliar](mac-worker.md) para aprovar o novo ID.
+
 A imagem Mix também atende ao perfil Python. Para Node, prepare `podman pull docker.io/library/node:22-bookworm-slim`. Para projetos Mix de áudio, rode `podman build --pull=never -t localhost/deck-runner:audio -f Containerfile.audio .`. O build de áudio acrescenta FFmpeg e ffprobe à imagem Mix.
 
 Com o *linger* ativo, o executor inicia no boot e atende a fila em segundo plano. Para ver o painel, abra **Deck Runner** pelo menu de aplicativos do Plasma. A atualização remove a entrada de login criada pelas versões anteriores. Você pode usar **Fechar painel** e reabri-lo pelo menu a qualquer momento.
