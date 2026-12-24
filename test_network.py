@@ -131,6 +131,13 @@ class NetworkFailureTest(unittest.TestCase):
         self.assertEqual(self.jobs(), [result["id"]])
         self.assertEqual(len(self.jobs("cancelled")), 1)
 
+    def test_losing_the_network_while_dropping_a_copy_keeps_the_way_back(self):
+        self.old_executor = True
+        self.faults = {"submit": ["Connection reset by peer", "reply"], "cancel": ["Connection reset by peer"] * 4,
+                       "status": [None, lambda: self.accept(package()[1])]}
+        with self.assertRaisesRegex(client.RunnerError, f"deck-runner wait {REQUEST}"):
+            self.submit()
+
     def test_lost_answers_are_asked_again_without_a_new_job(self):
         job = self.submit()["id"]
         log = server.ROOT / "jobs" / job / "output.log"

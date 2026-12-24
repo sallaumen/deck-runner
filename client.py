@@ -184,14 +184,14 @@ def send(package, request):
     def recover():
         try:
             found = find_request(request)
+            # An executor without request support can finish the first upload after the second one started.
+            for extra in found[1:]:
+                call("cancel", extra["id"])
         except RuntimeError as exc:
             raise RunnerError("submit_unconfirmed", (
                 f"{exc}\nEnvio sem confirmação: não deu para verificar se a tarefa existe no Deck. "
                 f"Quando a rede voltar, retome com deck-runner wait {request} --summary."
             )) from exc
-        # An executor without request support can finish the first upload after the second one started.
-        for extra in found[1:]:
-            call("cancel", extra["id"])
         return found and {"id": found[0]["id"], "state": found[0]["state"],
                           **{key: found[0]["meta"].get(key) for key in ("snapshot_commit", "tree")}}
 
