@@ -71,7 +71,7 @@
     const first = firstQueued(name);
     const reason = offline || !data.alive ? "Sem conexão com o Deck."
       : locked ? "O destino mudou. Volte e confira a fila."
-      : active ? (mac.online ? "Abra o log para acompanhar a saída ao vivo." : "Mac sem sinal. A execução não será duplicada.")
+      : active ? (mac.online ? (mac.assist ? "Enviada automaticamente. Abra o log para acompanhar a saída." : "Abra o log para acompanhar a saída ao vivo.") : "Mac sem sinal. A execução não será duplicada.")
       : undo ? ""
       : blocked || (!name ? "Nenhum projeto cadastrado."
       : !mac.projects.includes(name) || !data.projects.some(p=>p.name===name && p.enabled!==false) ? "Projeto indisponível no Mac."
@@ -157,9 +157,9 @@
     }
     const blocked = unavailable(mac);
     open.dataset.state = offline || !data.alive || !mac.online ? "offline" : mac.phase || (blocked ? "blocked" : "free");
-    const state = {offline:"Sem sinal",blocked:"Bloqueado",free:"Reservar",armed:"Reservado",
+    const state = {offline:"Sem sinal",blocked:"Bloqueado",free:mac.assist_enabled ? "Auto" : "Reservar",armed:"Reservado",
       reserved:"Preparando",running:"Rodando"}[open.dataset.state];
-    const detail = mac.project || blocked || mac.message;
+    const detail = mac.project || blocked || (mac.assist_enabled ? "Busca automática na fila" : mac.message);
     open.title = "MacBook · "+state+(detail ? " · "+detail : "");
     open.setAttribute("aria-label",open.title);
     byId("mac-head").textContent = mac.phase==="running" ? "Mac +1" : "Mac";

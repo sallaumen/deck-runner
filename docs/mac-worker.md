@@ -2,6 +2,14 @@
 
 O Deck recebe o snapshot e devolve o resultado pelo ID original. Uma única vaga auxiliar no Docker do Mac pode executar um teste escolhido pelo usuário. O Mac inicia a conexão SSH. A seleção manual é o padrão. A prioridade opcional de jogos pode reservar automaticamente uma tarefa compatível quando o Steam informa um jogo aberto. Não há descoberta de rede ou servidor de entrada no Mac.
 
+## Ajudar a fila automaticamente
+
+No Mac, rode `~/.local/bin/deck-runner-mac auto` para ativar a busca de tarefas em segundo plano. A preferência persiste após reiniciar o auxiliar. O botão **Mac** mostra **Auto** quando o auxiliar está disponível. Use `~/.local/bin/deck-runner-mac manual` para desligar a busca. A prioridade de jogos é independente. Use `pause` para suspender todas as novas admissões no Mac e `resume` para voltar.
+
+Quando há duas ou mais tarefas em espera, cada consulta do Mac livre pode reservar a primeira tarefa compatível. Com uma só, o Deck tem dez segundos de preferência. A escolha respeita a ordem de cada projeto, as reservas manuais, as pausas, o espaço e as imagens autorizadas. A preparação não ocupa vaga local. Se o Mac recusar, a tarefa continua na fila do Deck e não volta a ser oferecida automaticamente. Um projeto com uma tarefa grande demais na frente não bloqueia outros projetos.
+
+O Mac busca o snapshot em blocos de até 1,5 MiB e pode repetir uma leitura interrompida no mesmo deslocamento. A execução mantém o ID original no Deck. A entrega do resultado inclui falhas de testes. O log indica os segundos gastos com o PostgreSQL e com `mix deps.get`. O diretório `/work` e a partição de teste ficam estáveis dentro da vaga para o Mix reutilizar o código compilado. Cada tarefa recebe uma árvore e um banco novos.
+
 ## Enquanto você joga
 
 Ative [Dar prioridade ao jogo](steam-home.md#dar-prioridade-ao-jogo) no Deck. Só os projetos explicitamente aprovados na instalação do auxiliar e com imagem reconhecida podem participar. Cada tarefa tem no máximo uma tentativa automática. O sistema respeita a primeira tarefa em espera por projeto, a pausa, o espaço livre e o orçamento de RAM. A transação de reserva ocorre antes da admissão local, inclusive durante bloqueios locais de CPU.

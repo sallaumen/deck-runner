@@ -58,4 +58,4 @@ Abra a [prévia local](http://127.0.0.1:4041/?screen=1). Use `--state idle` ou `
 
 Distribuído sob a [licença MIT](LICENSE).
 
-Para desviar uma tarefa ou reservar uma vaga, consulte [Executar no Mac](docs/mac-worker.md). A [prioridade de jogos](docs/steam-home.md#dar-prioridade-ao-jogo) opcional limita a CPU dos testes a 50% e prefere o Mac autorizado enquanto você joga.
+Para ajudar a fila automaticamente, desviar uma tarefa ou reservar uma vaga, consulte [Executar no Mac](docs/mac-worker.md). A [prioridade de jogos](docs/steam-home.md#dar-prioridade-ao-jogo) opcional limita a CPU dos testes a 50% e prefere o Mac autorizado enquanto você joga.

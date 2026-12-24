@@ -13,6 +13,7 @@ from profiles import DEFAULT_MIB, MIB
 import storage
 
 CHUNK = 384 * 1024
+QUEUE_GRACE = 10
 MAX_LOG = 50 * MIB
 GRACE = 300
 TERMINAL = {"passed", "failed", "cancelled", "interrupted", "timeout", "disk_limit", "output_limit"}
@@ -84,7 +85,7 @@ def view(c, now):
         **{k: v for k, v in slot.items() if k not in ("token", "owner")},
         configured=bool(agent), online=0 <= now - agent.get("seen", 0) < 15,
         projects=agent.get("projects", []), free_mib=agent.get("free_mib", 0),
-        reason=agent.get("reason", ""),
+        reason=agent.get("reason", ""), assist_enabled=agent.get("assist", False),
     )
 
 
@@ -110,7 +111,7 @@ def available(c, name, now, budget=DEFAULT_MIB):
     return ""
 
 
-def reserve(c, job, meta, now, *, automatic=False):
+def reserve(c, job, meta, now, *, automatic=False, assist=False):
     name = meta["project"]
     reason = available(c, name, now, meta.get("budget_mib", DEFAULT_MIB))
     if reason:
@@ -123,12 +124,12 @@ def reserve(c, job, meta, now, *, automatic=False):
     # Also protect manual reservations from being re-created automatically.
     c.execute("UPDATE jobs SET meta=json_set(meta,'$.mac_offered',1) WHERE id=?", (job,))
     return change(c, dict(phase="reserved", job=job, project=name, expires=now+120,
-                          automatic=automatic,
+                          automatic=automatic, assist=assist,
                           token=secrets.token_hex(24), owner=read(c, "mac_agent")["owner"]))
 
 
-def prefer_mac(c, slot, queue, now):
-    """Called inside the local claim transaction, before local resource checks."""
+def prefer_mac(c, slot, queue, now, *, assist=False):
+    """Called under the same write transaction as the local claim or Mac poll."""
     if slot.get("phase") or not queue:
         return
     status = view(c, now)
@@ -143,8 +144,27 @@ def prefer_mac(c, slot, queue, now):
         if meta.get("mac_offered") or available(c, name, now, meta.get("budget_mib", DEFAULT_MIB)):
             continue
         project = c.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
-        if project and json.loads(project[0]).get("profile") in ("mix", "python"):
-            return reserve(c, job, meta, now, automatic=True)
+        config = json.loads(project[0]) if project else {}
+        if config.get("enabled", True) and config.get("profile") in ("mix", "python"):
+            return reserve(c, job, meta, now, automatic=True, assist=assist)
+
+
+def assist_queue(c, root, slot, now):
+    """Pull only on a ready worker poll. Never hold a job waiting for the Mac to wake."""
+    if slot.get("phase") or read(c, "paused") == 1 or not alive(c, now):
+        return
+    rows = c.execute("SELECT id,meta,created FROM jobs WHERE state='queued' AND cancel=0 "
+                     "ORDER BY created,id").fetchall()
+    if not rows or (len(rows) == 1 and now - rows[0]["created"] < QUEUE_GRACE):
+        return
+    if shutil.disk_usage(root).free < storage.ADMIT_AT:
+        return
+    queue = [(row["id"], json.loads(row["meta"])) for row in rows]
+    return prefer_mac(c, slot, queue, now, assist=True)
+
+
+def game_reservation(slot):
+    return slot.get("automatic") and not slot.get("assist")
 
 
 def on_submit(c, job, meta):
@@ -218,7 +238,8 @@ def expire(db, root):
     with contextlib.closing(db()) as c, c:
         slot = read(c, "mac_slot")
         abandoned = (slot.get("automatic") and slot.get("phase") == "reserved" and
-                     (not playing() or (not slot.get("preparing") and not view(c, now)["online"])))
+                     ((game_reservation(slot) and not playing()) or
+                      (not slot.get("preparing") and not view(c, now)["online"])))
         if not abandoned and (not slot.get("phase") or now < slot["expires"]):
             return
         c.execute("BEGIN IMMEDIATE")
@@ -245,8 +266,14 @@ def exchange(db, root, msg):
             previous = read(c, "mac_agent")
             if previous and previous["owner"] != owner and now - previous["seen"] < 15:
                 return {"busy": True}
+            assist = msg.get("assist") is True
             put(c, "mac_agent", dict(owner=owner, seen=now, projects=msg["projects"],
-                                     free_mib=msg["free_mib"], reason=msg.get("reason", "")))
+                                     free_mib=msg["free_mib"], reason=msg.get("reason", ""), assist=assist))
+            if assist and not msg.get("reason"):
+                slot = assist_queue(c, root, slot, now) or slot
+            elif slot.get("assist") and slot.get("phase") == "reserved" and slot["owner"] == owner:
+                change(c, message="Mac indisponível. Pacote mantido no Deck.")
+                return {}
             if slot.get("phase") != "reserved" or slot["owner"] != owner or now >= slot["expires"]:
                 return {}
             row = c.execute("""SELECT meta,config FROM jobs JOIN projects
@@ -254,7 +281,7 @@ def exchange(db, root, msg):
                             (slot["job"],)).fetchone()
             if not row:
                 return {}
-            return dict(token=slot["token"], job=slot["job"], meta=json.loads(row["meta"]),
+            return dict(token=slot["token"], job=slot["job"], assist=slot.get("assist", False), meta=json.loads(row["meta"]),
                         project=json.loads(row["config"]))
         if (not slot.get("token") or slot["owner"] != owner or
                 not secrets.compare_digest(slot["token"], msg["token"]) or now >= slot["expires"]):
@@ -274,13 +301,14 @@ def exchange(db, root, msg):
                     put(c, "mac_slot", dict(slot, preparing=True))
                 with (folder / "snapshot.bundle").open("rb") as f:
                     f.seek(msg["offset"])
-                    return {"chunk": base64.b64encode(f.read(CHUNK)).decode()}
+                    size = 4 * CHUNK if msg.get("bulk") is True else CHUNK
+                    return {"chunk": base64.b64encode(f.read(size)).decode()}
             if op == "reject":
                 change(c, message="Preparo recusado pelo Mac. Pacote mantido no Deck.")
                 return {}
             if op != "start" or row["state"] != "queued" or row["cancel"]:
                 return {"stale": True}
-            if ((slot.get("automatic") and not playing()) or
+            if ((game_reservation(slot) and not playing()) or
                     not alive(c, now) or read(c, "paused") == 1 or shutil.disk_usage(root).free < storage.ADMIT_AT or
                     msg["digest"] != meta["bundle_sha256"]):
                 change(c, message="Início recusado. Pacote mantido no Deck.")

@@ -4,6 +4,7 @@ export MIX_ENV=test AGENT_BOARD_ENV_FILE=/nonexistent-deck-runner-env
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD"
 case "$DECK_PROFILE" in
   mix)
+    boot_start=$(date +%s)
     for cluster in /etc/postgresql/*/main; do
       [ -d "$cluster" ] || { echo "Missing PostgreSQL cluster" >&2; exit 1; }
       version=$(basename "$(dirname "$cluster")"); break
@@ -16,7 +17,11 @@ case "$DECK_PROFILE" in
       role_sql="CREATE ROLE $DECK_DB_USER WITH LOGIN CREATEDB PASSWORD '$DECK_DB_USER';"
     fi
     (cd /tmp && runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "$role_sql")
+    deps_start=$(date +%s)
     runuser -u runner -- mix deps.get
+    command_start=$(date +%s)
+    printf 'Deck Runner · PostgreSQL %ss · mix deps.get %ss · início do comando %s UTC\n' \
+        "$((deps_start-boot_start))" "$((command_start-deps_start))" "$(date -u +%T)"
     exec runuser -u runner -- "$@"
     ;;
   python) exec runuser -u runner -- "$@" ;;

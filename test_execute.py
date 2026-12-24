@@ -63,6 +63,19 @@ class ExecuteOutcomeTest(unittest.TestCase):
             server.execute(job)
         return server.jobrow(job)
 
+    def test_mix_reuses_the_container_path_and_lane_across_distinct_snapshots(self):
+        server.register(dict(name="alpha", common="/repos/alpha", profile="mix", db_user="test",
+                             port=5434, update=True))
+        for job in ("aa0000000001", "aa0000000002"):
+            row = self.run_job(job, 'printf "%s\\n" "$@"')
+            self.assertEqual(row["state"], "passed")
+            argv = (server.ROOT/"jobs"/job/"output.log").read_text().splitlines()
+            self.assertIn(str(server.ROOT/"worktrees"/job)+":/work:rw", argv)
+            self.assertIn("MIX_TEST_PARTITION=_deck_0", argv)
+            self.assertEqual(argv[argv.index("-w")+1], "/work")
+            self.assertTrue(any(a.endswith("-0/_build:/work/_build:rw") for a in argv))
+            self.assertTrue(any(a.endswith("-0/deps:/work/deps:rw") for a in argv))
+
     def test_exit_code_decides_passed_or_failed(self):
         passed = self.run_job("a00000000001", "exit 0")
         failed = self.run_job("a00000000002", "exit 3")

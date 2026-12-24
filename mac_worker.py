@@ -108,21 +108,25 @@ class Channel:
             self.process = None
 
     def __call__(self, op, **fields):
-        if not self.process:
+        connecting = not self.process
+        if connecting:
             self.process = subprocess.Popen(
                 ["ssh", *ssh_options(), self.config["host"], "python3", REMOTE, "mac"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         payload = dict(fields, op=op, version=1, owner=self.config["owner"],
                        instance=self.config["instance"])
-        signal.alarm(12)
+        signal.alarm(25 if connecting else 12)
         try:
             print(json.dumps(payload), file=self.process.stdin, flush=True)
-            reply = json.loads(self.process.stdout.readline(600000))
+            limit = 4 * 600000 if op == "fetch" else 600000
+            reply = json.loads(self.process.stdout.readline(limit))
             if "error" in reply:
                 raise OSError(reply["error"])
             return reply
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
             self.close()
+            if isinstance(exc, ValueError):
+                raise OSError("SSH response interrupted") from exc
             raise
         finally:
             signal.alarm(0)
@@ -174,7 +178,11 @@ def prepare(config, contact, offer):
     digest = hashlib.sha256()
     with bundle.open("wb") as output:
         while True:
-            reply = contact("fetch", token=token, offset=output.tell())
+            # A fetch only reads immutable bytes. Repeat once at the same offset.
+            try:
+                reply = contact("fetch", token=token, offset=output.tell(), bulk=True)
+            except OSError:
+                reply = contact("fetch", token=token, offset=output.tell(), bulk=True)
             if reply.get("stale"):
                 raise ValueError("Expired")
             chunk = base64.b64decode(reply["chunk"], validate=True)
@@ -206,7 +214,7 @@ def prepare(config, contact, offer):
                DECK_PROFILE=profile, DECK_DB_USER=project["db_user"],
                DECK_DB_PORT=project["port"], ERL_FLAGS="+S 2:2", TEST_MAX_CASES=2)
     if not project.get("no_test_partition"):
-        env["MIX_TEST_PARTITION"] = "_deck_" + offer["job"]
+        env["MIX_TEST_PARTITION"] = "_deck_mac" if profile == "mix" else "_deck_" + offer["job"]
     mounts = []
     if profile == "mix":
         volume = f"dr-cache-{project['name']}-{image[7:23]}"
@@ -404,7 +412,7 @@ def work(config, contact, probes):
             if time.monotonic()-last > 45 and pending and not paused:
                 caps = blocked("checking", "Conferindo o Mac")
             try:
-                offer = contact("poll", **caps)
+                offer = contact("poll", assist=(ROOT / "auto").is_file() and not paused, **caps)
             except (OSError, ValueError):
                 report_health(caps, False)
                 raise
@@ -419,7 +427,12 @@ def work(config, contact, probes):
                 continue
             folder.mkdir(exist_ok=True)
             save(record, dict(phase="preparing", token=offer["token"], name="dr-mac-"+offer["token"][:24]))
-            save(record, prepare(config, contact, offer))
+            prepared = prepare(config, contact, offer)
+            if (ROOT / "paused").exists() or (offer.get("assist") and not (ROOT / "auto").is_file()):
+                contact("reject", token=offer["token"])
+                discard(folder, prepared["name"])
+                continue
+            save(record, prepared)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
             print(type(exc).__name__, str(exc)[:160] if not isinstance(exc, subprocess.SubprocessError)
                   else "Docker unavailable", file=sys.stderr, flush=True)
@@ -433,7 +446,7 @@ def timed_out(*args):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["serve", "pause", "resume", "status"])
+    parser.add_argument("action", choices=["serve", "pause", "resume", "status", "auto", "manual"])
     args = parser.parse_args()
     config = json.loads((ROOT / "config.json").read_text())
     os.environ.pop("DOCKER_HOST", None)
@@ -442,8 +455,12 @@ def main():
         (ROOT / "paused").touch()
     elif args.action == "resume":
         (ROOT / "paused").unlink(missing_ok=True)
+    elif args.action == "auto":
+        (ROOT / "auto").touch()
+    elif args.action == "manual":
+        (ROOT / "auto").unlink(missing_ok=True)
     elif args.action == "status":
-        print(json.dumps(capabilities(config)))
+        print(json.dumps(dict(capabilities(config), assist=(ROOT / "auto").is_file())))
     else:
         signal.signal(signal.SIGALRM, timed_out)
         with (ROOT / "lock").open("w") as lock:

@@ -882,13 +882,16 @@ def execute(job):
                 / "cache"
                 / (f"{project['name']}-{image_id[:12]}-{lock}-{meta['lane']}")
             )
+            # Mix 1.19 invalidates its manifest on a cwd change. The host keeps
+            # unique worktrees, while each isolated container sees a stable path.
+            destination = "/work" if profile == "mix" else str(work)
             mounts = []
             if profile == "mix":
                 with CACHE_LOCK:
                     for name in ("deps", "_build"):
                         (cache / name).mkdir(parents=True, exist_ok=True)
                         (work / name).mkdir(exist_ok=True)
-                        mounts += ["-v", f"{cache / name}:{work / name}:rw"]
+                        mounts += ["-v", f"{cache / name}:{destination}/{name}:rw"]
                     os.utime(cache, None)
             budget = str(meta.get("budget_mib", DEFAULT_MIB)) + "m"
             argv = [
@@ -908,16 +911,16 @@ def execute(job):
                 "--label",
                 "local.deck-runner=true",
                 "-v",
-                f"{work}:{work}:rw",
+                f"{work}:{destination}:rw",
                 "-v",
                 f"{repo}:{repo}:ro",
                 *mounts,
                 "-w",
-                str(work),
+                destination,
                 *(
                     []
                     if project.get("no_test_partition")
-                    else ["-e", "MIX_TEST_PARTITION=_deck_" + job]
+                    else ["-e", "MIX_TEST_PARTITION=_deck_" + (str(meta["lane"]) if profile == "mix" else job)]
                 ),
                 "-e",
                 "DECK_PROFILE=" + profile,

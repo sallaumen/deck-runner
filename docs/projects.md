@@ -17,7 +17,7 @@ deck-runner add ~/projects/site --profile node
 deck-runner add ~/projects/analise --profile custom --image localhost/analise:test --test '["python3","-m","pytest"]'
 ```
 
-No perfil Mix, cada tarefa recebe um PostgreSQL próprio. Use o usuário e a porta esperados pelo projeto. A senha do banco descartável é igual ao nome do usuário. O perfil define `MIX_TEST_PARTITION` por tarefa. Use `--no-test-partition` quando a suíte depende do nome padrão do banco. Uma imagem Mix alternativa precisa fornecer o mesmo ambiente de inicialização da imagem base.
+No perfil Mix, cada tarefa recebe um PostgreSQL próprio. Use o usuário e a porta esperados pelo projeto. A senha do banco descartável é igual ao nome do usuário. O perfil usa `MIX_TEST_PARTITION` estável por vaga e monta cada árvore em `/work` dentro do container. A base de dados é descartável. Só os diretórios de dependências e compilação persistem entre execuções. Use `--no-test-partition` quando a suíte depende do nome padrão do banco. Uma imagem Mix alternativa precisa fornecer o mesmo ambiente de inicialização da imagem base.
 
 Com o projeto ocioso, repita `add` com a configuração completa e `--update` para alterá-la. `remove NOME` arquiva o cadastro e conserva o histórico. O comando `projects` descobre repositórios no primeiro nível de `~/projects`. O comando `add` também aceita repositórios em subpastas.
 
