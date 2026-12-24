@@ -40,7 +40,7 @@ def require(ok, why):
         raise Stop(why)
 
 
-def command(cwd, *args, timeout=90):
+def command(cwd, *args, timeout=90, env=None):
     # Never forward Git/CLI stderr or credentials into board output.
     result = sp.run(
         args,
@@ -49,7 +49,11 @@ def command(cwd, *args, timeout=90):
         capture_output=True,
         text=True,
         timeout=timeout,
-        env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GH_PROMPT_DISABLED="1"),
+        env=dict(
+            os.environ if env is None else env,
+            GIT_TERMINAL_PROMPT="0",
+            GH_PROMPT_DISABLED="1",
+        ),
     )
     require(result.returncode == 0, f"{args[0]} {args[1]} falhou ({result.returncode})")
     return result.stdout.strip()
@@ -512,21 +516,39 @@ class Train:
             require(self.tips(s["cars"]) == s["base"], "main avançou. Monte novamente")
             self.verify_board(s["cars"], s["base"], s["head"])
 
-    def execute(self, s, stage):
-        if stage[0] == "actions":
-            return self.actions(s)
+    def checkout(self, s):
         work = self.folder / s["id"]
         if not work.exists():
             git(self.repo, "worktree", "add", "--detach", str(work), s["head"])
 
-        def verify():
-            require(
-                git(work, "rev-parse", "HEAD") == s["head"]
-                and not git(work, "status", "--porcelain", "--untracked-files=normal"),
-                "worktree alterada",
-            )
+        require(
+            work.resolve() == work
+            and (work / ".git").is_file()
+            and git(work, "rev-parse", "--show-toplevel") == str(work)
+            and git(work, "rev-parse", "HEAD") == s["head"]
+            and not git(work, "status", "--porcelain", "--untracked-files=normal"),
+            "worktree alterada",
+        )
+        # Clean status alone does not rule out sparse and assume-unchanged files.
+        entries = git(work, "ls-files", "-v", "-z").split("\0")
+        require(all(not e or e.startswith("H ") for e in entries), "checkout parcial")
+        return work
 
-        verify()
+    def push(self, s, *args):
+        # A repository hook may run Mix. Let it check the tested commit, never
+        # the operator's checkout, and never inherit credentials from the shell.
+        work = self.checkout(s)
+        env = clean_env(work, "dev")
+        cache = cache_dir(work)
+        env.update(
+            MIX_BUILD_ROOT=str(cache / "_build"), MIX_DEPS_PATH=str(cache / "deps")
+        )
+        command(work, "git", "push", *args, timeout=1800, env=env)
+
+    def execute(self, s, stage):
+        if stage[0] == "actions":
+            return self.actions(s)
+        work = self.checkout(s)
         result = run_stage(
             work,
             stage,
@@ -534,7 +556,7 @@ class Train:
             / (s["id"] + "-" + stage[0] + "-" + uuid.uuid4().hex[:8] + ".log"),
             base=s["base"],
         )
-        verify()
+        self.checkout(s)
         if result["status"] == "failed":
             touched = {}
             for row in s["cars"]:
@@ -635,9 +657,8 @@ class Train:
             )
         self.current(s)
         git(self.repo, "merge-base", "--is-ancestor", s["base"], s["head"])
-        git(
-            self.repo,
-            "push",
+        self.push(
+            s,
             "--force-with-lease=refs/heads/main:" + s["base"],
             "origin",
             s["head"] + ":refs/heads/main",
@@ -758,7 +779,7 @@ class Train:
             self.green(s)
         self.current(s)
         name = "trem/" + s["id"]
-        git(self.repo, "push", "origin", s["head"] + ":refs/heads/" + name)
+        self.push(s, "origin", s["head"] + ":refs/heads/" + name)
         return command(
             self.repo,
             "gh",

@@ -156,6 +156,35 @@ if [ "$1" = test ]; then echo '12 tests, 0 failures'; fi
         with self.assertRaises(trem.Stop):
             self.t.ship(s["head"])
 
+    def test_partial_checkout_blocks_clean_looking_tree(self):
+        s = self.t.build(self.cars)
+        work = self.t.checkout(s)
+        trem.git(work, "update-index", "--skip-worktree", "a")
+        (work / "a").unlink()
+        self.assertEqual(trem.git(work, "status", "--porcelain"), "")
+        with self.assertRaisesRegex(trem.Stop, "parcial"):
+            self.t.checkout(s)
+
+    def test_pre_push_hook_sees_train_without_shell_credentials(self):
+        s = self.t.build(self.cars)
+        with patch.object(self.t, "execute", return_value={"status": "ok"}):
+            self.t.test()
+        hook = self.repo / ".git/hooks/pre-push"
+        hook.write_text(
+            """#!/bin/sh
+set -eu
+test -z "${LEAK_ME-}"
+test "$MIX_ENV" = dev
+test -e a && test -e b
+test "$(git rev-parse HEAD)" = """
+            + s["head"]
+            + "\n"
+        )
+        hook.chmod(0o700)
+        with patch.dict("os.environ", LEAK_ME="secret"):
+            self.t.ship(s["head"])
+        self.assertEqual(self.git("branch", "--show-current"), "second")
+
     def test_branch_races_push_after_check(self):
         s = self.t.build(self.cars)
         with patch.object(self.t, "execute", return_value={"status": "ok"}):
