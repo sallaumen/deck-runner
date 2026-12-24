@@ -109,21 +109,60 @@ class QueueTest(unittest.TestCase):
             self.assertEqual(json.loads(server.jobrow(f"{5:012x}")["meta"])["lane"], 0)
             self.assertEqual(server.jobrow(f"{4:012x}")["state"], "running")
 
-    def test_pool_tracks_slots_and_respects_kernel_and_desktop_limits(self):
+    def test_pool_respects_installed_slice_ancestors_and_desktop_reserve(self):
         root = Path(self.temp.name)
         parent = root / "parent"
         leaf = parent / "tests"
         leaf.mkdir(parents=True)
         (parent / "memory.max").write_text("max")
+        unit = Path(__file__).with_name("decktests.slice").read_text()
+        limit = int(unit.split("MemoryMax=")[1].split("M")[0])
         with patch.object(server, "CGROUP_ROOT", root), patch.object(server, "DECK_SLICE", leaf):
-            self.assertEqual(server.pool_budget(8), 7680)
-            (leaf / "memory.max").write_text(str(12 * server.GIB))
-            self.assertEqual(server.pool_budget(5), 7680)
-            self.assertEqual(server.pool_budget(8), 10240)
+            def pool():
+                return server.pool_budget(server.kernel_pool_budget())
+
+            self.assertEqual(pool(), 7680)
+            (leaf / "memory.max").write_text(str(limit * server.MIB))
+            self.assertEqual(pool(), 14336)
             (parent / "memory.max").write_text(str(9 * server.GIB))
-            self.assertEqual(server.pool_budget(8), 8704)
+            self.assertEqual(pool(), 8704)
             with patch.object(server, "available_memory", return_value=3 * server.GIB):
-                self.assertEqual(server.capacity_bytes([], server.pool_budget(8)), 1536 * server.MIB)
+                self.assertEqual(server.capacity_bytes([], pool()), 1536 * server.MIB)
+
+    def test_full_pool_game_and_return_with_live_reservations(self):
+        for i, budget in enumerate([5120, 1280, 1280, 1280, 1280]):
+            job = f"{i:012x}"
+            self.add(job, i)
+            server.update(job, meta=json.dumps(dict(project="catalogue" if i < 3 else "second",
+                                                   budget_mib=budget)))
+        with (
+            patch.object(server, "kernel_pool_budget", return_value=14336),
+            patch.object(server, "kernel_headroom", return_value=14 * server.GIB) as headroom,
+            patch.object(server, "available_memory", return_value=12 * server.GIB),
+            patch.object(server.os, "sysconf", side_effect={"SC_PHYS_PAGES": 14797*256,
+                                                           "SC_PAGE_SIZE": 4096}.__getitem__),
+            patch("relay.playing", return_value=False) as playing,
+        ):
+            self.assertEqual(server.status()["pool_mib"], 14336)
+            for _ in range(3):
+                self.assertTrue(server.claim())
+            self.assertEqual(server.status()["scheduler"]["hard_reserved_mib"], 7680)
+            headroom.return_value = 8 * server.GIB
+            self.assertIsNone(server.claim())
+            headroom.return_value = 14 * server.GIB
+            self.assertTrue(server.claim())  # Previously blocked at 7680 MiB.
+            playing.return_value = True
+            status = server.status()
+            self.assertEqual(status["pool_mib"], 7398)
+            self.assertEqual(status["scheduler"]["hard_pool_mib"], 7398)
+            self.assertEqual(status["scheduler"]["hard_reserved_mib"], 8960)
+            self.assertIsNone(server.claim(gaming=True))
+            server.setting("slots", "[12, 3]")
+            self.assertIn("memória", server.status()["reason"])
+            self.assertIsNone(server.claim(gaming=True))  # Two free slots, no RAM.
+            playing.return_value = False
+            self.assertEqual(server.status()["pool_mib"], 14336)
+            self.assertTrue(server.claim())
 
     def test_eight_configured_still_waits_for_real_memory(self):
         server.setting("slots", "[8, 5]")

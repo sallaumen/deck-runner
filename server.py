@@ -39,6 +39,7 @@ from settings import PORT
 from profiles import (
     DEFAULT_MIB,
     DESKTOP_MIB,
+    FALLBACK_POOL_MIB,
     GLOBAL_LIMIT,
     MIB,
     POOL_MIB,
@@ -140,10 +141,9 @@ def cpu_pool_limit():
     return min(limits) if limits else None
 
 
-def pool_budget(slots):
-    ceiling = max(POOL_MIB, slots * DEFAULT_MIB)
-    kernel = kernel_pool_budget()
-    return min(ceiling, POOL_MIB if kernel is None else kernel)
+def pool_budget(kernel):
+    """Changing the number of slots must not change the shared RAM budget."""
+    return FALLBACK_POOL_MIB if kernel is None else min(POOL_MIB, kernel)
 
 
 def db():
@@ -321,8 +321,8 @@ def capacity_bytes(active, pool_mib, available=None):
 
 def admission_plan(c, active, queue, slots, project_slots, gaming=False):
     """One decision for claim and status. Keep FIFO within each project."""
-    pool = pool_budget(slots)  # Already within the kernel ceiling.
     kernel = kernel_pool_budget()
+    pool = pool_budget(kernel)
     hard_pool = pool if kernel is None else kernel
     if gaming:
         # Restrict new admissions, never lower memory.max underneath running tests.
@@ -336,7 +336,9 @@ def admission_plan(c, active, queue, slots, project_slots, gaming=False):
     headroom = kernel_headroom()
     if headroom is not None:
         unused = sum(max(0, scheduler.budget_mib(m) * MIB - used) for m, used in active)
+        # Sibling usage in a constrained ancestor also limits ordinary starts.
         hard = min(hard, headroom - unused)
+        nominal = min(nominal, hard)
     reserved = sum(scheduler.reservation_mib(m, used) for m, used in active)
     soft = (pool - reserved) * MIB
     sample = scheduler.pressure()
