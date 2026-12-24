@@ -28,6 +28,7 @@ def estimate(connection, meta, now=None):
 
     Explicit cancellations are not failed tests. Keep their measured peaks
     as a floor without counting them towards the required successes.
+    Drop unstarted queue cancellations before limiting the sample window.
     Aligned command arguments distinguish focused tests and coverage/lint.
     The estimate is not a change to the user's container memory limit.
     """
@@ -40,6 +41,8 @@ def estimate(connection, meta, now=None):
         WHERE json_extract(meta,'$.project') = ?
           AND json_extract(meta,'$.command') = ?
           AND json_extract(meta,'$.executor') IS NOT 'mac' AND finished >= ?
+          AND NOT (state='cancelled' AND cancel=1 AND started IS NULL
+                   AND peak=0 AND exit_code IS NULL)
         ORDER BY finished DESC, id DESC LIMIT ?
     """, (meta["project"], json.dumps(meta["command"], separators=(",", ":")),
           cutoff, HISTORY_LIMIT)).fetchall()

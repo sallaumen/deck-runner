@@ -83,6 +83,19 @@ class AdaptiveAdmissionTest(unittest.TestCase):
         server.update("cancel", cancel=0, exit_code=143)
         self.assertEqual(self.estimate(meta), 5120)
 
+    def test_cancelling_a_backlog_does_not_evict_measured_runs(self):
+        self.history()
+        meta = self.insert("queued")
+        for i in range(scheduler.HISTORY_LIMIT + 1):
+            job = f"cancel-{i}"
+            self.insert(job, state="cancelled", finished=self.now + 1)
+            server.update(job, cancel=1)
+        self.assertEqual(self.estimate(meta), 2432)
+        server.update("cancel-0", started=self.now, peak=2602*MIB)
+        self.assertEqual(self.estimate(meta), 3584)
+        server.update("cancel-1", exit_code=137)
+        self.assertEqual(self.estimate(meta), 5120)
+
     def full_pool(self):
         self.enterContext(patch.object(server, "pool_budget", return_value=14336))
         self.enterContext(patch.object(server, "kernel_pool_budget", return_value=14336))
