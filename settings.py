@@ -33,7 +33,7 @@ def ssh_options():
         "-o",
         "StrictHostKeyChecking=yes",
         "-o",
-        "ConnectTimeout=6",
+        "ConnectTimeout=15",  # Weak Wi-Fi: a new connection was measured at 5 to 12 seconds.
         "-o",
         "ServerAliveInterval=10",
         "-o",
