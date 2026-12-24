@@ -129,7 +129,8 @@ class QueueTest(unittest.TestCase):
             (parent / "memory.max").write_text(str(9 * server.GIB))
             self.assertEqual(pool(), 8704)
             with patch.object(server, "available_memory", return_value=3 * server.GIB):
-                self.assertEqual(server.capacity_bytes([], pool()), 1536 * server.MIB)
+                _, _, metrics = server.admission_plan(None, [], [], 5, 3)
+                self.assertEqual(metrics["admission_mib"], 1536)
 
     def test_full_pool_game_and_return_with_live_reservations(self):
         for i, budget in enumerate([5120, 1280, 1280, 1280, 1280]):

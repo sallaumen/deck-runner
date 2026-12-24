@@ -70,6 +70,66 @@ class AdaptiveAdmissionTest(unittest.TestCase):
         self.insert("failed", state="failed", peak=5000, finished=self.now)
         self.assertEqual(self.estimate(meta), 5120)
 
+    def test_only_explicit_cancellations_can_be_skipped_and_their_peaks_still_count(self):
+        self.history(peaks=(1200, 1300))
+        meta = self.insert("queued")
+        self.insert("cancel", state="cancelled", finished=self.now, peak=2602)
+        server.update("cancel", cancel=1, exit_code=143)
+        self.assertEqual(self.estimate(meta), 5120)
+        self.insert("third", state="passed", peak=1400, finished=self.now)
+        self.assertEqual(self.estimate(meta), 3584)
+        server.update("cancel", exit_code=137)
+        self.assertEqual(self.estimate(meta), 5120)
+        server.update("cancel", cancel=0, exit_code=143)
+        self.assertEqual(self.estimate(meta), 5120)
+
+    def full_pool(self):
+        self.enterContext(patch.object(server, "pool_budget", return_value=14336))
+        self.enterContext(patch.object(server, "kernel_pool_budget", return_value=14336))
+        self.enterContext(patch.object(server, "available_memory", return_value=8773*MIB))
+        self.headroom.return_value = 12000*MIB
+        self.insert("abcdef123456", state="running", budget=5120, memory=836, reservation_mib=3584, lane=0)
+        self.insert("large", project="billing", state="running", budget=2560, memory=687, lane=0)
+        self.insert("small", project="player", state="running", budget=1280, memory=544, lane=0)
+        self.insert("next", project="other", budget=1280, created=self.now-1)
+        self.insert("later", project="other", budget=1280)
+
+    def test_host_discount_is_shared_and_nominal_capacity_is_reported(self):
+        self.full_pool()
+        metrics = server.status()["scheduler"]
+        self.assertEqual(metrics["hard_reserved_mib"], 8960)
+        self.assertEqual(metrics["estimated_reserved_mib"], 7424)
+        self.assertEqual(metrics["pending_mib"], 6893)
+        self.assertEqual(metrics["admission_mib"], 1368)
+        self.assertEqual(server.claim(), "next")
+        self.assertIsNone(server.claim())
+        metrics = server.status()["scheduler"]
+        self.assertEqual(metrics["admission_mib"], 88)
+        self.assertEqual(metrics["waiting_mib"], 1280)
+        self.assertEqual(metrics["memory_bound"], "host")
+        self.assertEqual(json.loads(server.jobrow("abcdef123456")["meta"])["budget_mib"], 5120)
+
+    def test_host_discount_requires_low_pressure_and_measured_headroom(self):
+        self.full_pool()
+        for sample in (HIGH, dict(cpu_some_avg60=2, memory_full_avg10=1),
+                       dict(cpu_some_avg60=None, memory_full_avg10=0)):
+            self.pressure.return_value = sample
+            self.assertIsNone(server.claim())
+            self.assertIn("Margem elástica", server.status()["reason"])
+        self.pressure.return_value = LOW
+        self.headroom.return_value = None
+        self.assertIsNone(server.claim())
+        self.headroom.return_value = 8000*MIB
+        self.assertIsNone(server.claim())
+        self.assertEqual(server.status()["scheduler"]["memory_bound"], "cgroup")
+        self.headroom.return_value = 12000*MIB
+        with patch.object(server.os, "sysconf", return_value=262144):
+            self.assertIsNone(server.claim(gaming=True))
+        server.update("abcdef123456", memory=4000*MIB)
+        with patch.object(server, "available_memory", return_value=(8773-4000+836)*MIB):
+            self.assertIsNone(server.claim())
+            self.assertNotIn("Margem elástica", server.status()["reason"])
+
     def test_elastic_start_preserves_hard_limits_and_live_pressure(self):
         self.history()
         self.insert("000000000001")

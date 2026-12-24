@@ -298,32 +298,29 @@ def cpu_usage():
         return None  # No /proc/stat outside Linux.
 
 
-def gate():
+def gate(available=None):
     if setting("paused") == "1":
         return "Pausado: tarefas novas aguardam na fila."
     if shutil.disk_usage(ROOT).free < storage.ADMIT_AT:
         return "Espaço baixo. Novos testes exigem 15 GiB livres, com 10 GiB reservados para o Deck."
     if setting("cpu_guard") == "1":
         return "CPU saturada. Aguardando alívio ou envio manual ao Mac."
-    if available_memory() < (DEFAULT_MIB + DESKTOP_MIB) * MIB:
+    if available is None:
+        available = available_memory()
+    if available < (DEFAULT_MIB + DESKTOP_MIB) * MIB:
         return "Aguardando memória livre no Deck."
     return ""
 
 
-def capacity_bytes(active, pool_mib, available=None):
-    reservations = [(scheduler.budget_mib(m) * MIB, used) for m, used in active]
-    reserved = sum(limit for limit, _ in reservations)
-    unused = sum(max(0, limit - used) for limit, used in reservations)
-    if available is None:
-        available = available_memory()
-    return min(pool_mib * MIB - reserved, available - DESKTOP_MIB * MIB - unused)
+def pending_bytes(active):
+    return sum(max(0, scheduler.budget_mib(m) * MIB - used) for m, used in active)
 
 
 def admission_plan(c, active, queue, slots, project_slots, gaming=False):
     """One decision for claim and status. Keep FIFO within each project."""
     kernel = kernel_pool_budget()
     pool = pool_budget(kernel)
-    hard_pool = pool if kernel is None else kernel
+    hard_pool = pool if kernel is None else min(POOL_MIB, kernel)
     if gaming:
         # Restrict new admissions, never lower memory.max underneath running tests.
         slots = max(1, slots // 2)
@@ -331,30 +328,38 @@ def admission_plan(c, active, queue, slots, project_slots, gaming=False):
         hard_pool = min(hard_pool, half_ram)
         pool = min(pool, hard_pool)
     available = available_memory()
-    nominal = capacity_bytes(active, pool, available)
-    hard = capacity_bytes(active, hard_pool, available)
-    headroom = kernel_headroom()
-    if headroom is not None:
-        unused = sum(max(0, scheduler.budget_mib(m) * MIB - used) for m, used in active)
-        # Sibling usage in a constrained ancestor also limits ordinary starts.
-        hard = min(hard, headroom - unused)
-        nominal = min(nominal, hard)
+    caps = sum(scheduler.budget_mib(m) for m, _ in active)
     reserved = sum(scheduler.reservation_mib(m, used) for m, used in active)
-    soft = (pool - reserved) * MIB
+    unused = pending_bytes(active)
+    host = available - DESKTOP_MIB * MIB - unused
+    headroom = kernel_headroom()
+    physical = (hard_pool - caps) * MIB
+    if headroom is not None:
+        physical = min(physical, headroom - unused)
+    nominal = min((pool - caps) * MIB, physical, host)
     sample = scheduler.pressure()
-    elastic = headroom is not None and scheduler.permits_elastic(sample)
+    sensors = kernel is not None and headroom is not None and not gaming
+    elastic = sensors and scheduler.permits_elastic(sample)
+    # Discount only the unused part of proven active budgets. Keep the new
+    # job at full price, and check every kernel ceiling against the full caps.
+    discount = min(caps - reserved, scheduler.MAX_HOST_DISCOUNT_MIB)
+    extra = min(physical, host + discount * MIB)
+    capacity = max(nominal, extra) if elastic else nominal
     metrics = dict(game_mode=gaming, effective_slots=slots,
                    nominal_pool_mib=pool, hard_pool_mib=hard_pool,
-                   hard_reserved_mib=sum(scheduler.budget_mib(m) for m, _ in active),
-                   estimated_reserved_mib=reserved, pressure=sample, elastic_allowed=elastic,
-                   elastic_capacity_mib=max(0, hard // MIB) if elastic else None)
+                   hard_reserved_mib=caps, estimated_reserved_mib=reserved,
+                   pending_mib=unused // MIB, available_bytes=available,
+                   host_discount_mib=discount if elastic else 0,
+                   admission_mib=max(0, capacity // MIB),
+                   pressure=sample, elastic_allowed=elastic,
+                   elastic_capacity_mib=max(0, extra // MIB) if elastic else None)
     if not queue:
         return None, "", metrics
     if len(active) >= slots:
         return None, f"Limite do Deck atingido ({len(active)} em execução, limite de {slots}).", metrics
     counts = Counter(m["project"] for m, _ in active)
     seen = set()
-    eligible = False
+    waiting = []
     for job, meta in sorted(queue, key=lambda item: counts[item[1]["project"]]):
         name = meta["project"]
         if name in seen:
@@ -362,17 +367,20 @@ def admission_plan(c, active, queue, slots, project_slots, gaming=False):
         seen.add(name)
         if counts[name] >= project_slots:
             continue
-        eligible = True
         estimate = scheduler.estimate(c, meta)
         budget = scheduler.budget_mib(meta) * MIB
-        # Preserve the existing admission rule. Elastic admission may spend the
-        # unused kernel headroom, but NEVER overcommit the combined hard caps
-        # against the live host memory or cgroup ceiling.
-        if budget <= nominal or (elastic and budget <= hard and estimate * MIB <= soft):
+        if budget <= nominal or (elastic and budget <= extra and reserved + estimate <= pool):
             return (job, dict(meta, reservation_mib=estimate)), "", metrics
-    reason = ("Aguardando memória para a próxima tarefa." if eligible else
-              f"Os projetos na fila atingiram o limite de {project_slots} por projeto.")
-    if eligible and hard > nominal and not elastic:
+        waiting.append((budget, estimate))
+    if not waiting:
+        return None, f"Os projetos na fila atingiram o limite de {project_slots} por projeto.", metrics
+    need = min(budget for budget, _ in waiting) // MIB
+    metrics["waiting_mib"] = need
+    metrics["memory_bound"] = ("host" if host + metrics["host_discount_mib"] * MIB < physical
+                               else "pool" if physical == (hard_pool - caps) * MIB else "cgroup")
+    reason = (f"Aguardando memória para a próxima tarefa. Cabem {metrics['admission_mib']} MiB"
+              f" e a menor tarefa elegível pede {need} MiB.")
+    if sensors and not elastic and any(b <= extra and reserved + e <= pool for b, e in waiting):
         reason += " Margem elástica indisponível por pressão do sistema ou falta de telemetria."
     return None, reason, metrics
 
@@ -519,7 +527,8 @@ def status():
             )
             j["activity"] = tail[-1][-160:] if tail else ""
         jobs.append(j)
-    reason = gate() or admission_reason
+    available = admission.pop("available_bytes")
+    reason = gate(available) or admission_reason
     pool = admission["nominal_pool_mib"]
     effective_cpu_pool = cpu_pool_limit()
     return dict(
@@ -529,7 +538,7 @@ def status():
         paused=setting("paused") == "1",
         reason=reason,
         alive=alive,
-        available_memory=available_memory(),
+        available_memory=available,
         cpu_percent=cpu_usage(),
         **telemetry.gpu(),
         **telemetry.accelerator_hardware(),

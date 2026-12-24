@@ -996,8 +996,14 @@ function memoryWait({reason, scheduler}) {
   const cpu = restricted && Number.isFinite(pressure?.cpu_some_avg60) && pressure.cpu_some_avg60 >= 25;
   const ram = restricted && Number.isFinite(pressure?.memory_full_avg10) && pressure.memory_full_avg10 >= 1;
   const parts = [];
-  // The executor reserves job caps against its own pool. Free host RAM is a different reading.
-  if (reason.includes('próxima tarefa') && Number.isInteger(pool) && pool > 0 &&
+  const room = scheduler?.admission_mib, need = scheduler?.waiting_mib;
+  const measured = reason.includes('próxima tarefa') && Number.isInteger(room) && room >= 0 &&
+    Number.isInteger(need) && need > 0;
+  if (measured) {
+    const source = {host:'RAM do Deck',pool:'Limite dos testes',cgroup:'Limite do Linux'}[scheduler.memory_bound];
+    parts.push('Cabem ' + room + ' MiB · mínimo ' + need + ' MiB');
+    if (source && !restricted) parts.push(source);
+  } else if (reason.includes('próxima tarefa') && Number.isInteger(pool) && pool > 0 &&
       Number.isInteger(reserved) && reserved >= 0) {
     const gib = pool % 1024 === 0 && reserved % 1024 === 0;
     const unit = gib ? 1024 : 1;

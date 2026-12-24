@@ -76,3 +76,13 @@ test('a reported memory wait separates test reservations from host memory',()=>{
   assert.equal(detail({reason:'Aguardando memória livre no Deck.'}), 'Aguardando memória livre no Deck.');
   assert.doesNotMatch(detail({reason:''}), /reservados/);
 });
+
+test('live admission capacity takes precedence over raw task caps',()=>{
+  const reason='Aguardando memória para a próxima tarefa.';
+  const scheduler={nominal_pool_mib:14336,hard_reserved_mib:8960,admission_mib:62,waiting_mib:1280,memory_bound:'host'};
+  const fact=queueFacts({...status,reason,scheduler},[],[job('1','p')],false).get('1');
+  assert.equal(fact.detail,'Cabem 62 MiB · mínimo 1280 MiB · RAM do Deck');
+  assert.equal(fact.code,'memory');
+  const blocked={...scheduler,admission_mib:0,memory_bound:'cgroup'};
+  assert.match(context.memoryWait({reason,scheduler:blocked}).detail,/Cabem 0 MiB .*Limite do Linux/);
+});
