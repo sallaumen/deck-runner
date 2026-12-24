@@ -569,6 +569,8 @@ def validate_meta(m):
     for field in ("source_commit", "snapshot_commit", "tree"):
         if not re.fullmatch("[a-f0-9]{40}", m.get(field, "")):
             raise ValueError("Invalid source identity")
+    if "request_id" in m and not re.fullmatch("[a-f0-9]{32}", str(m["request_id"])):
+        raise ValueError("Invalid request identity")
     check_command(project["profile"], m.get("command"), project.get("test"))
     if not isinstance(m.get("timeout"), int) or not 30 <= m["timeout"] <= 7200:
         raise ValueError("Timeout must be between 30 and 7200 seconds")
@@ -622,6 +624,14 @@ def ingest(stream):
         meta["bundle_sha256"] = file_digest(folder / "snapshot.bundle")
         with contextlib.closing(db()) as c, c:
             c.execute("BEGIN IMMEDIATE")
+            # The Mac repeats an upload when the reply is lost. The same request keeps its first job.
+            sent = c.execute(
+                "SELECT id,state FROM jobs WHERE json_extract(meta,'$.request_id')=? AND created>?",
+                (meta.get("request_id"), time.time() - 86400),
+            ).fetchone()
+            if sent:
+                shutil.rmtree(folder)
+                return {**sent, "snapshot_commit": meta["snapshot_commit"], "tree": meta["tree"]}
             if not worker_alive(c):
                 raise ValueError("Executor offline; no task submitted")
             validate_meta(meta)

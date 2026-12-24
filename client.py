@@ -3,6 +3,7 @@
 
 import argparse
 import catalog
+import contextlib
 import settings
 import urllib.request
 from profiles import COMMANDS, DEFAULT_MIB, check_command
@@ -12,17 +13,23 @@ import os
 import re
 import ssl
 from pathlib import Path
+import random
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
+import uuid
 
 HOST = settings.host()
 REMOTE = ".local/share/deck-runner/app/server.py"
 SSH = ["ssh", *settings.ssh_options(), HOST]
+ADDRESS = settings.CONFIG / "address"  # Last IPv4 address that answered for a .local name.
+RETRIES = 3
+TRANSIENT = {"ssh_timeout", "ssh_connection", "ssh_dns"}
 FINISHED = {
     "passed",
     "failed",
@@ -63,23 +70,28 @@ def ssh_error(detail):
     if any(fragment in message for fragment in (
         "timed out", "connection refused", "connection reset",
         "broken pipe", "connection closed", "closed by remote host", "no route to host",
-        "network is unreachable", "timeout, server",
+        "network is unreachable", "timeout, server", "host is down", "ssh exit 255",
+        "can't assign requested address",
     )):
         return RunnerError("ssh_connection", detail)
     return RunnerError("ssh_error", detail)
 
 
-def call(action, job=None, stdin=None, raw=False, *, summary=False, tail=0):
+def call_once(action, job=None, stdin=None, raw=False, *, summary=False, tail=0, options=()):
     command = shlex.join(["python3", REMOTE, action] + ([job] if job else []))
     # Per-request hints. Older executors ignore them and return the original payload.
     if summary:
         command = "DECK_RUNNER_JOB_SUMMARY=1 " + command
     if tail > 0:
         command = f"DECK_RUNNER_LOG_TAIL={int(tail)} " + command
+    # A session on the shared connection has no keepalive of its own, so every call needs a limit.
+    limit = 300 if action == "logs" and tail <= 0 else 60
+    if stdin:
+        limit += 30 + os.fstat(stdin.fileno()).st_size // 200_000  # Slowest useful upload: 200 KB/s.
     try:
         p = subprocess.run(
-            SSH + [command], stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            timeout=45 if action in ("status", "job") else None,
+            [SSH[0], *options, *SSH[1:], command],
+            stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=limit,
         )
     except subprocess.TimeoutExpired as exc:
         raise RunnerError("ssh_timeout", f"Tempo esgotado consultando {action} via SSH em {HOST}.") from exc
@@ -94,6 +106,102 @@ def call(action, job=None, stdin=None, raw=False, *, summary=False, tail=0):
         return json.loads(p.stdout)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RunnerError("station_response", f"Resposta JSON inválida do executor ao consultar {action}.") from exc
+
+
+def call(action, job=None, stdin=None, raw=False, *, summary=False, tail=0, recover=None):
+    """Repeat network failures only. `recover` finds what a lost reply left on the station."""
+    options = []
+    for attempt in range(RETRIES + 1):
+        try:
+            result = call_once(action, job, stdin, raw, summary=summary, tail=tail, options=options)
+        except RunnerError as exc:
+            failure = exc
+        else:
+            if attempt and recover:
+                with contextlib.suppress(RuntimeError):
+                    return recover() or result
+            return result
+        if len(options) > 2 and failure.code in ("ssh_host_key", "ssh_auth"):
+            ADDRESS.unlink(missing_ok=True)  # The network gave this address to another machine.
+            failure = RunnerError("ssh_connection", str(failure))
+        if failure.code not in TRANSIENT:
+            raise failure
+        pause = 3 * 2**attempt * random.uniform(0.5, 1.5)
+        if attempt < RETRIES:
+            print(f"{job or action}: {failure.code}. Nova tentativa em {pause:.0f} s ({attempt + 1}/{RETRIES}).",
+                  file=sys.stderr)
+            time.sleep(pause)
+        elif recover:
+            time.sleep(3)  # The station may still be checking the last upload.
+        if recover and (found := recover()):
+            return found
+        if stdin:
+            stdin.seek(0)
+        # The shared connection may be the one that stalled.
+        options = ["-o", "ControlPath=none"]
+        if failure.code == "ssh_dns":
+            options += known_address()
+    raise RunnerError(failure.code, f"{failure}\n{action}: {RETRIES + 1} tentativas sem resposta do Deck.") from failure
+
+
+def known_address():
+    try:
+        address = ADDRESS.read_text()
+    except OSError:
+        return []
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+){3}", address):
+        return []
+    # The host key is still checked against the configured name.
+    return ["-o", f"HostName={address}", "-o", f"HostKeyAlias={HOST.rpartition('@')[2]}"]
+
+
+def remember_address():
+    name = HOST.rpartition("@")[2]
+    with contextlib.suppress(OSError):
+        if name.endswith(".local") and not (ADDRESS.exists() and time.time() - ADDRESS.stat().st_mtime < 3600):
+            found = socket.getaddrinfo(name, 22, socket.AF_INET, socket.SOCK_STREAM)
+            ADDRESS.write_text(found[0][4][0])
+
+
+def find_request(request):
+    jobs = [j for j in call("status")["jobs"] if j["meta"].get("request_id") == request]
+    return sorted(jobs, key=lambda j: j["created"])
+
+
+def resolve_request(job_id):
+    """Accept the request number printed when a submission ended without an answer."""
+    if not re.fullmatch("[a-f0-9]{32}", job_id):
+        return job_id
+    if found := find_request(job_id):
+        return found[0]["id"]
+    raise RunnerError("request_unknown", (
+        f"O Deck não tem tarefa para o pedido {job_id} entre as ativas e as 100 últimas concluídas. "
+        "Envie o teste de novo."
+    ))
+
+
+def send(package, request):
+    def recover():
+        try:
+            found = find_request(request)
+            # An executor without request support can finish the first upload after the second one started.
+            for extra in found[1:]:
+                call("cancel", extra["id"])
+        except RuntimeError as exc:
+            raise RunnerError("submit_unconfirmed", (
+                f"{exc}\nEnvio sem confirmação: não deu para verificar se a tarefa existe no Deck. "
+                f"Quando a rede voltar, retome com deck-runner wait {request} --summary."
+            )) from exc
+        return found and {"id": found[0]["id"], "state": found[0]["state"],
+                          **{key: found[0]["meta"].get(key) for key in ("snapshot_commit", "tree")}}
+
+    try:
+        with package.open("rb") as f:
+            return call("submit", stdin=f, recover=recover)
+    except RunnerError as exc:
+        if exc.code in TRANSIENT:
+            raise RunnerError(exc.code, f"{exc}\nA tarefa não existe no Deck. Envie o teste de novo.") from exc
+        raise
 
 
 def git(repo, *args):
@@ -294,6 +402,7 @@ def snapshot(repo, folder, agent, label, command, timeout, project, budget=DEFAU
         untracked_included_count=len(untracked - set(ignored)),
         omitted_untracked_count=len(ignored),
         created_on_mac=time.time(),
+        request_id=uuid.uuid4().hex,
     )
     (folder / "meta.json").write_text(json.dumps(meta))
     package = folder / "upload.tar"
@@ -468,21 +577,14 @@ def job_summary(job):
 
 def wait_job(job_id, poll, summary=False):
     previous = None
-    failures = 0
     while True:
         try:
             job = call("job", job_id, summary=summary)
             if not isinstance(job, dict) or not isinstance(job.get("state"), str):
                 raise RunnerError("station_response", "Resposta do executor sem o estado da tarefa.")
         except RunnerError as exc:
-            if exc.code not in {"ssh_timeout", "ssh_connection"} or failures >= 3:
-                resume = f"deck-runner wait {shlex.quote(job_id)}" + (" --summary" if summary else "")
-                raise RunnerError(exc.code, f"{exc}\nRetome com {resume}.") from exc
-            failures += 1
-            print(f"{job_id}: {exc.code}. Nova consulta ao mesmo ID ({failures}/3).", file=sys.stderr)
-            time.sleep(min(10, max(1, poll)))
-            continue
-        failures = 0
+            resume = f"deck-runner wait {shlex.quote(job_id)}" + (" --summary" if summary else "")
+            raise RunnerError(exc.code, f"{exc}\nRetome com {resume}.") from exc
         if job["state"] != previous:
             print(f"{job_id}: {job['state']}", file=sys.stderr)
             previous = job["state"]
@@ -560,6 +662,8 @@ def main():
     sub.add_parser("video-status", help="Check Steam Link video and automatic reconnection on this Mac")
     sub.add_parser("open")
     args = parser.parse_args()
+    if args.action in ("job", "logs", "wait", "cancel"):
+        args.id = resolve_request(args.id)
     if args.action == "projects":
         enabled = {p["common"]: p for p in call("status")["projects"]}
         rows = catalog.discover(Path.home() / "projects")
@@ -629,8 +733,7 @@ def main():
                 project["name"],
                 budget,
             )
-            with package.open("rb") as f:
-                result = call("submit", stdin=f)
+            result = send(package, meta["request_id"])
         print(json.dumps(result, ensure_ascii=False))
         if meta["omitted_untracked_count"]:
             print(
@@ -655,7 +758,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        code = main()
+        remember_address()
+        sys.exit(code)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as e:
         print("deck-runner: " + str(e), file=sys.stderr)
         sys.exit(2)
