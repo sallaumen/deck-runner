@@ -20,13 +20,30 @@ Para enviar um teste, rode `deck-runner preflight --repo CAMINHO` na frente afet
 |---|---|
 | `ready` | Envie o teste. `queue_note` pode indicar pausa, memória ou vagas. Guarde o ID e aguarde o término. |
 | `session_socket_denied` | O processo recebeu uma negativa ao abrir o socket. Confira o perfil efetivo da sessão. Uma frente com acesso autorizado ao mesmo checkout pode verificar o caminho e o estado do Git, executar o próprio preflight e enviar por SSH. |
-| `ssh_dns`, `ssh_connection`, `ssh_timeout` | Confira o destino, a resolução do nome e a disponibilidade do Deck na rede. Com um ID já recebido, retome `wait ID`. |
+| `ssh_dns`, `ssh_connection`, `ssh_timeout` | Confira o destino, a resolução do nome e a disponibilidade do Deck na rede. O cliente já tentou quatro vezes. Com um ID já recebido, retome `wait ID`. |
 | `ssh_auth`, `ssh_host_key` | Confira a identidade do usuário e a chave disponível no Mac. Se a chave da estação mudou, compare a impressão digital no Deck antes de atualizar a confiança. |
 | `git_checkout`, `project_registration` | Confira o caminho real da frente e as [regras de cadastro](projects.md#perfis). Um envio da pasta principal pode conter código diferente. |
 | `executor_offline`, `disk_limit` | Consulte o serviço ou o espaço no Deck de acordo com o erro. Repita o preflight após a recuperação. |
 | `ssh_error`, `client_error`, `station_response` | Leia `detail` e execute `doctor --repo CAMINHO` no mesmo ambiente para obter o diagnóstico da estação e do túnel. |
 
-Após receber o ID, retome com `wait ID --summary`. O cliente repete até três consultas consecutivas em falhas transitórias de transporte. Se a comunicação continuar indisponível, o resultado fica em aberto até a próxima consulta.
+Após receber o ID, retome com `wait ID --summary`. O resultado fica no Deck até a próxima consulta.
+
+### Quando a rede falha
+
+Todo comando que fala com o Deck repete sozinho até três vezes quando a falha é de rede (`ssh_dns`, `ssh_connection`, `ssh_timeout`). As esperas crescem (cerca de 3, 6 e 12 segundos) e variam em até 50%, para que várias frentes não voltem juntas. Cada aviso sai em stderr. Chave recusada, projeto não cadastrado, disco cheio e as demais recusas do executor aparecem na primeira tentativa.
+
+| Situação | O que o cliente faz |
+|---|---|
+| A conexão cai antes ou durante o upload | O executor descarta o pacote incompleto. O cliente confere que a tarefa não existe e envia de novo o mesmo snapshot. |
+| O Deck aceita e a resposta se perde | O cliente encontra a tarefa pelo número do pedido (`request_id`) e devolve o ID dela, sem novo upload. |
+| A resposta de `job`, `wait`, `logs` ou `status` se perde | O cliente consulta de novo. O teste não roda outra vez. |
+| O envio esgota as tentativas | A mensagem diz se a tarefa existe. Sem confirmação, ela traz `deck-runner wait PEDIDO --summary`, com o número do pedido no lugar do ID. |
+
+`job`, `wait`, `logs` e `cancel` aceitam o número do pedido. A busca cobre as tarefas ativas e as 100 últimas concluídas. Se o Deck não conhecer o pedido, envie o teste de novo.
+
+O executor reconhece um pedido repetido dentro de 24 horas e devolve a primeira tarefa. Um executor anterior a essa regra guarda o número, mas não o confere. Nesse caso, o cliente procura a tarefa antes de reenviar e cancela a cópia mais nova se o primeiro envio terminar atrasado.
+
+Cada tentativa tem limite de 60 segundos. O log completo (`--tail 0`) tem 300. O envio tem 90 mais um segundo a cada 200 KB. A primeira tentativa usa a conexão do túnel quando ela existe. As seguintes abrem uma conexão própria, porque a compartilhada pode ser a que travou. Se o nome `.local` não resolver, a nova tentativa usa o último IPv4 conhecido, guardado em `~/.config/deck-runner/address`, e continua conferindo a chave do Deck.
 
 **Quando Claude e GPT divergem.** Compare o preflight no mesmo checkout em cada sessão. Uma negativa ao abrir o socket em uma delas e `ready` na outra isolam o problema no caminho da primeira. Com o Codex CLI instalado no Mac, `codex -C /caminho/da/frente` abre uma sessão local nessa pasta. Confirme `git rev-parse HEAD` e `git status --short` antes do envio. Registre a árvore que o Deck aceitou.
 

@@ -492,7 +492,8 @@ class AgentTransportTest(unittest.TestCase):
             ("unexpected SSH failure", "ssh_error"),
         ):
             result = subprocess.CompletedProcess([], 255, b"", stderr.encode())
-            with self.subTest(code=code), patch.object(client.subprocess, "run", return_value=result):
+            with (self.subTest(code=code), patch.object(client.subprocess, "run", return_value=result),
+                  patch.object(client.time, "sleep")):
                 self.out.seek(0)
                 self.out.truncate()
                 self.assertEqual(client.preflight("."), 2)
@@ -525,9 +526,9 @@ class AgentTransportTest(unittest.TestCase):
     def test_wait_recovers_after_transport_loss_and_keeps_same_job(self):
         outage = client.ssh_error("Connection reset by peer")
         sequence = [outage] * 3 + [{"state": "running"}] + [outage] * 3 + [{"state": "passed"}]
-        with patch.object(client, "call", side_effect=sequence) as remote, patch.object(client.time, "sleep"):
+        with patch.object(client, "call_once", side_effect=sequence) as remote, patch.object(client.time, "sleep"):
             self.assertEqual(client.wait_job("job-id", 1), 0)
-            self.assertEqual([c.args for c in remote.call_args_list], [("job", "job-id")] * len(sequence))
+            self.assertEqual([c.args[:2] for c in remote.call_args_list], [("job", "job-id")] * len(sequence))
         self.assertEqual(json.loads(self.out.getvalue())["state"], "passed")
 
     def test_wait_stops_on_exhaustion_or_permanent_denial_with_resume_id(self):
@@ -535,7 +536,7 @@ class AgentTransportTest(unittest.TestCase):
                                 (client.ssh_error("Permission denied (publickey)."), 1)):
             with (
                 self.subTest(code=error.code),
-                patch.object(client, "call", side_effect=error) as remote,
+                patch.object(client, "call_once", side_effect=error) as remote,
                 patch.object(client.time, "sleep") as sleep,
                 self.assertRaisesRegex(client.RunnerError, "wait job-id"),
             ):
