@@ -18,6 +18,8 @@ class AdaptiveAdmissionTest(unittest.TestCase):
     def setUp(self):
         temp = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.object(server, "ROOT", Path(temp)))
+        space = server.shutil.disk_usage(temp)._replace(free=64 * server.GIB)
+        self.enterContext(patch.object(server.shutil, "disk_usage", return_value=space))
         self.enterContext(patch.object(server, "available_memory", return_value=12 * 1024 * MIB))
         self.enterContext(patch.object(server, "pool_budget", return_value=7680))
         self.enterContext(patch.object(server, "kernel_pool_budget", return_value=11264))

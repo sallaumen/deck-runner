@@ -37,6 +37,8 @@ class QueueTest(unittest.TestCase):
             server, "available_memory", return_value=10 * server.GIB
         )
         self.memory.start()
+        # Running the suite on a busy Deck must not sample unrelated containers.
+        self.enterContext(patch.object(server, "kernel_headroom", return_value=None))
 
     def tearDown(self):
         self.memory.stop()
