@@ -12,6 +12,7 @@ HISTORY_LIMIT = 8
 MIN_SAMPLES = 3
 MARGIN_MIB = 256
 QUANTUM_MIB = 128
+MAX_HOST_DISCOUNT_MIB = 1024  # Shared by all active tasks, never per container.
 
 
 def budget_mib(meta):
@@ -25,7 +26,8 @@ def padded_mib(peak):
 def estimate(connection, meta, now=None):
     """Use the maximum recent successful peak for the exact project/command.
 
-    Failed, incomplete or unmeasured runs make the estimate conservative.
+    Explicit cancellations are not failed tests. Keep their measured peaks
+    as a floor without counting them towards the required successes.
     Aligned command arguments distinguish focused tests and coverage/lint.
     The estimate is not a change to the user's container memory limit.
     """
@@ -34,16 +36,24 @@ def estimate(connection, meta, now=None):
         return budget
     cutoff = (time.time() if now is None else now) - HISTORY_DAYS * 86400
     rows = connection.execute("""
-        SELECT state, peak FROM jobs
+        SELECT state, peak, cancel, exit_code FROM jobs
         WHERE json_extract(meta,'$.project') = ?
           AND json_extract(meta,'$.command') = ?
           AND json_extract(meta,'$.executor') IS NOT 'mac' AND finished >= ?
         ORDER BY finished DESC, id DESC LIMIT ?
     """, (meta["project"], json.dumps(meta["command"], separators=(",", ":")),
           cutoff, HISTORY_LIMIT)).fetchall()
-    if len(rows) < MIN_SAMPLES or any(state != "passed" or peak <= 0 for state, peak in rows):
+    successes = 0
+    peak = 0
+    for state, measured, cancelled, code in rows:
+        if state == "passed" and measured > 0:
+            successes += 1
+        elif state != "cancelled" or not cancelled or code == 137:
+            return budget
+        peak = max(peak, measured)
+    if successes < MIN_SAMPLES:
         return budget
-    return min(budget, max(DEFAULT_MIB, padded_mib(max(peak for _, peak in rows))))
+    return min(budget, max(DEFAULT_MIB, padded_mib(peak)))
 
 
 def reservation_mib(meta, used=0):
