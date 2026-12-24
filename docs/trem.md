@@ -1,6 +1,8 @@
 # Trem de integração
 
-Piloto independente no Mac. Mantém a fila e os serviços atuais. Só combine a virada nos dois quadros quando não houver fila, jobs em execução nem trem local em andamento. Não misture as duas versões no mesmo lote.
+A aba **Trens** no topo da estação reúne os envios cujo rótulo começa com “Trem 3”, “Trem 2+3” ou equivalente. Selecione o trem e toque na execução para abrir o log. A lista inclui ativos e histórico recente. Cada combinação de commit e árvore é uma versão distinta. As contagens são da última versão enviada. Um rótulo, mesmo com testes aprovados, não substitui o recibo do gate.
+
+Avise os integradores nos quadros antes da mudança. Finalize cada lote em curso pelo fluxo que o iniciou. Use a V2 para o próximo lote completo. Não misture as duas versões no mesmo lote.
 
 Requer Python 3.11+, Git com `merge-tree --write-tree`, acesso a origin, gh para PRs e Actions, e o ambiente local de cada projeto. Use `./trem.py` ou instale uma cópia como `~/.local/bin/trem`. Os projetos ficam em `~/projects` e os quadros em `~/.local/share/frentes-24dez`. Para outro checkout use `trem colmex --repo CAMINHO status`.
 
@@ -35,3 +37,11 @@ Compare os recibos de duas repetições do mesmo lote e da mesma árvore, primei
 No piloto de 13 branches, a referência fria reprovou com quatro apontamentos em 9min23s. Na versão instalada a mesma árvore reprovou nos mesmos quatro pontos em 2min45s com cache frio e 18s com dependências compiladas. A carga do Mac variou entre execuções. Não há medida de aceleração de um lote verde. O piloto não executou a suíte após a reprovação.
 
 Para mudar de estratégia, compare o ganho potencial com o custo adicional. Dividir 20min36s de testes perfeitamente economizaria no máximo 10min18s com dois executores iguais. Uma espera de 13min51s pode consumir esse ganho. Antes de particionar, prove a união dos testes e da cobertura. Duplicar toda a suíte disputa recursos. Uma bisseção de 13 branches precisa de até quatro sondagens com um único culpado determinístico, hipótese que falha se dois vagões só quebram juntos.
+
+## Publicar a interface
+
+No Deck, a partir de um checkout separado, use `python3 scripts/install-deck.py --panel-only` para atualizar arquivos estáticos compatíveis com o servidor instalado. Não pausa, reinicia ou retoma o executor. Recarregue painéis já abertos. Uma instalação completa tem limite de dois minutos para drenar jobs antes de desistir e restaurar uma fila anteriormente ativa. Execute atualizações completas em sessão persistente no Deck.
+
+No Mac, `python3 scripts/install-train-feed.py` instala um agente opcional de leitura após conferir que a CLI é da mesma versão. A cada 30 segundos, envia pelo SSH já configurado um resumo de inscrições e recibos V2. O painel lê um array JSON em `/assets/train-receipts.js` como dados, sem executar o arquivo. O resumo traz nomes de branches, SHAs, revisões pendentes, etapas, tempos e o primeiro arquivo afetado em caso de erro. Não envia logs, textos do quadro, tokens ou evidências de revisão. Após 90 segundos sem atualização, o recibo fica sem confirmação. Só a CLI confere o remoto para entregar.
+
+Para desativar a sincronização, descarregue apenas o agente `io.github.deck-runner.train-feed` com launchctl e retire seu plist de ~/Library/LaunchAgents. O histórico da fila continua disponível sem a sincronização.

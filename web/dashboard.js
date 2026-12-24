@@ -1942,8 +1942,8 @@ async function refresh() {
     const diskBlocked = diskMargin(data) < 0;
     byId("connection").textContent = !data.alive
       ? "Executor sem resposta"
-      : diskBlocked ? "Envios bloqueados" : "Executor ativo";
-    byId("connection").classList.toggle("online", data.alive && !diskBlocked);
+      : diskBlocked ? "Envios bloqueados" : data.paused ? "Fila pausada" : "Executor ativo";
+    byId("connection").classList.toggle("online", data.alive && !diskBlocked && !data.paused);
   } catch {
     if (statusRequest !== request) return;
     sampleTime = stationTime();

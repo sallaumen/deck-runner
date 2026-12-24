@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/assets/motion.css" />
     <link rel="stylesheet" href="/assets/meters.css" />
     <link rel="stylesheet" href="/assets/station.css" />
+    <link rel="stylesheet" href="/assets/trains.css" />
   </head>
   <body>
     <header>
@@ -20,6 +21,12 @@
           >Deck Runner</strong
         >
       </div>
+      <button id="train-open" type="button" aria-haspopup="dialog" aria-label="Trens de integração" title="Trens de integração">
+        <svg viewBox="0 0 24 20" width="24" height="20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M4 1h12l3 3v10l-3 2H5l-3-2V3zm1 3v5h11V4zm0 7v2h3v-2zm8 0v2h3v-2zM6 16h3l-3 4H3zm6 0h3l3 4h-3zM20 4h3v10h-3z"/>
+        </svg>
+        Trens <b id="train-count">–</b>
+      </button>
       <button id="journal-open" aria-label="Diário da estação" aria-haspopup="dialog" title="Abrir diário da estação">
         <span id="live-note" role="status" aria-atomic="true"></span>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
@@ -375,6 +382,19 @@
       >
       <time id="updated"></time>
     </footer>
+    <dialog id="train-dialog" aria-labelledby="train-title">
+      <div class="tr-head">
+        <h2 id="train-title">Trens de integração</h2>
+        <span id="train-connection" role="status"></span>
+        <button id="train-resume" type="button" hidden>Retomar fila</button>
+        <button id="train-close" type="button" autofocus>Voltar</button>
+      </div>
+      <div class="tr-layout">
+        <nav id="train-nav" aria-label="Selecionar trem"></nav>
+        <section id="train-detail" aria-label="Detalhes do trem" tabindex="0" data-scroll></section>
+      </div>
+      <div id="train-foot"></div>
+    </dialog>
     <dialog id="appearance-dialog" aria-labelledby="appearance-title">
       <h2 id="appearance-title">Identidade da estação</h2>
       <div class="station-identity">
@@ -728,5 +748,6 @@
     <script src="/assets/storage.js"></script>
     <script src="/assets/relay.js"></script>
     <script src="/assets/controller.js"></script>
+    <script src="/assets/trains.js"></script>
   </body>
 </html>

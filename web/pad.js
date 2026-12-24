@@ -1,4 +1,6 @@
 function connectPad(backAction, stepTask) {
+  const frontDialog = () => document.querySelector("#station-dialog[open]") ||
+    document.querySelector("dialog[open]");
   function move(key) {
     const vertical = key === "ArrowUp" || key === "ArrowDown";
     const sign = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
@@ -28,7 +30,7 @@ function connectPad(backAction, stepTask) {
     }
     // Cross wide gaps within the same row before considering nearby controls.
     const root = (!vertical && active.closest("header, .interval-controls")) ||
-      document.querySelector("dialog[open]") || document;
+      frontDialog() || document;
     if (vertical && root.id === "interval-dialog") {
       const rows = [...root.querySelectorAll("#interval-rows button:enabled")];
       if (rows.length) {
@@ -95,7 +97,7 @@ function connectPad(backAction, stepTask) {
     }
   });
   function shoulder(forward) {
-    const dialog = document.querySelector("dialog[open]");
+    const dialog = frontDialog();
     if (dialog) {
       const query = dialog.querySelector("#log-query");
       if ((query?.value || dialog.querySelector('#log-issues[aria-pressed=true]')) && query?.getClientRects().length) {

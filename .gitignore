@@ -15,3 +15,4 @@ qa/node_modules/
 
 !web/pilot.png
 !docs/steam-home.png
+/web/train-receipts.js

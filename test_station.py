@@ -363,7 +363,45 @@ class DisplayTest(unittest.TestCase):
     def test_failed_upgrade_restores_previous_login_entry(self):
         self.check_install(fail=True)
 
-    def check_install(self, fail=False):
+    def test_panel_only_never_pauses_and_preserves_previous_files_on_failure(self):
+        installer, _, ctl, old, _ = self.installer()
+        web = installer.APP / "web"
+        web.mkdir(parents=True)
+        html = web / "dashboard.html"
+        html.write_text("original")
+        old.side_effect = [dict(alive=True), dict(alive=False)]
+        with self.assertRaises(RuntimeError):
+            installer.install_panel()
+        self.assertEqual(html.read_text(), "original")
+        self.assertFalse((web / "trains.js").exists())
+        old.side_effect = None
+        installer.install_panel()
+        self.assertIn("train-open", html.read_text())
+        self.assertTrue(all(c.args == ("status",) for c in old.call_args_list))
+        ctl.assert_not_called()
+
+    def test_ambiguous_pause_reply_and_slow_drain_resume_without_restart(self):
+        installer, _, ctl, old, _ = self.installer()
+        active = dict(paused=False, jobs=[dict(state="running")])
+        old.side_effect = [active, ValueError("reply"), active]
+        with self.assertRaises(ValueError):
+            installer.install()
+        self.assertEqual(old.call_args.args, ("resume",))
+        old.side_effect = None
+        old.return_value = active
+        with patch.object(installer.time, "monotonic", side_effect=[0, 121]), self.assertRaises(RuntimeError):
+            installer.install()
+        self.assertEqual(old.call_args.args, ("resume",))
+        self.assertFalse(any(c.args[0] == "restart" for c in ctl.call_args_list))
+
+    def test_manual_pause_is_preserved_by_both_installers(self):
+        installer, _, _, old, _ = self.installer()
+        old.return_value["paused"] = True
+        installer.install()
+        installer.install_panel()
+        self.assertTrue(all(c.args == ("status",) for c in old.call_args_list))
+
+    def installer(self):
         src = Path(__file__).resolve().parent
         spec = importlib.util.spec_from_file_location("install_deck", src / "scripts/install-deck.py")
         installer = importlib.util.module_from_spec(spec)
@@ -380,6 +418,11 @@ class DisplayTest(unittest.TestCase):
         probe = self.enterContext(patch.object(installer.urllib.request, "urlopen",
             side_effect=lambda *a, **kw: io.BytesIO(json.dumps(station).encode())))
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        return installer, home, ctl, old, probe
+
+    def check_install(self, fail=False):
+        installer, home, ctl, old, probe = self.installer()
+        src, root, units = installer.SRC, installer.ROOT, installer.UNITS
         entry = home / ".config/autostart/deck-runner.desktop"
         entry.parent.mkdir(parents=True)
         legacy = b"[Desktop Entry]\nExec=/usr/bin/systemctl --user start --no-block deck-runner-display.service\n"

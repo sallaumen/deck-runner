@@ -429,7 +429,7 @@
   }
   leave.onclick = confirm.onclick = closePanel;
   const backAction = () => {
-    const open = document.querySelector("dialog[open]");
+    const open = dialog.open ? dialog : document.querySelector("dialog[open]");
     if (open) {
       if (open.getAttribute("aria-busy") !== "true") open.close();
     } else askLeave();
