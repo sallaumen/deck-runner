@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install/update the Linux user service without losing a queue or an active job."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,45 @@ def old(action):
     return json.loads(
         subprocess.check_output([sys.executable, APP / "server.py", action])
     )
+
+
+def install_panel():
+    """Ship only static files, in dependency order, without touching admission."""
+    folder = APP / "web"
+    source = SRC / "web"
+    if not folder.is_dir() or folder.resolve() == source.resolve():
+        raise SystemExit("Use um checkout separado e um Deck já instalado.")
+    if not old("status")["alive"]:
+        raise SystemExit("Executor sem resposta. O painel foi preservado.")
+    assets = [p for p in source.iterdir() if p.is_file()
+              and not p.name.startswith(".") and p.name != "train-receipts.js"]
+    if not any(p.name == "dashboard.html" for p in assets):
+        raise SystemExit("Painel ausente na origem.")
+    changed = {}
+    # A stale or interrupted transfer must not expose references to missing assets.
+    with tempfile.TemporaryDirectory(dir=ROOT, prefix="panel-") as scratch:
+        try:
+            for item in sorted(assets, key=lambda p: (p.suffix == ".html", p.name)):
+                target = folder / item.name
+                if target.exists() and item.read_bytes() == target.read_bytes():
+                    continue
+                staging = Path(scratch) / item.name
+                backup = Path(scratch) / (item.name + ".previous")
+                shutil.copy2(item, staging)
+                if target.exists():
+                    shutil.copy2(target, backup)
+                staging.replace(target)
+                changed[target] = backup
+            if not old("status")["alive"]:
+                raise RuntimeError("Executor sem resposta após a publicação.")
+        except BaseException:
+            for target, backup in reversed(changed.items()):
+                if backup.exists():
+                    backup.replace(target)
+                else:
+                    target.unlink(missing_ok=True)
+            raise
+    print(f"Painel atualizado · {len(changed)} arquivo(s) · fila preservada")
 
 
 def install():
@@ -99,12 +139,16 @@ def install():
             if dest.exists():
                 backup[dest] = Path(scratch) / str(len(backup))
                 shutil.copy2(dest, backup[dest])
-        if already:
-            old("pause")
         touched = []
         try:
             if already:
+                if not paused:
+                    # Pause can persist even when its response fails to decode.
+                    old("pause")
+                deadline = time.monotonic() + 120
                 while any(j["state"] == "running" for j in old("status")["jobs"]):
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Ainda há execuções. Atualização cancelada.")
                     time.sleep(2)
             for dest, source in files.items():
                 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -137,6 +181,9 @@ def install():
             else:
                 raise RuntimeError("O novo executor não respondeu.")
         except BaseException:
+            if not touched:
+                # No rollback restart while existing jobs are draining.
+                raise
             if previous_autostart.exists() or previous_autostart.is_symlink():
                 previous_autostart.replace(autostart)
             for dest in reversed(touched):
@@ -157,4 +204,10 @@ def install():
 
 
 if __name__ == "__main__":
-    install()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--panel-only", action="store_true",
+                        help="Publicar os arquivos do painel sem pausar nem reiniciar")
+    if parser.parse_args().panel_only:
+        install_panel()
+    else:
+        install()
