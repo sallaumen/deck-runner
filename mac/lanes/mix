@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /opt/homebrew/bin/python3 -I "$HOME/.local/lib/deck-runner-lanes/mac_lanes.py" --mix "$@"

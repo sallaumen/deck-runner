@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+rc=0
+lockf -k "$HOME/.local/share/frentes-24dez/bin/locks/local" \
+  "$HOME/.local/bin/frente" --test /bin/bash -ec \
+  'mix compile --no-check-cwd --warnings-as-errors && mix coveralls --warnings-as-errors' || rc=$?
+echo "EXIT=$rc"
+exit "$rc"

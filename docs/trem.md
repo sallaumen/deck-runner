@@ -45,3 +45,18 @@ No Deck, a partir de um checkout separado, use `python3 scripts/install-deck.py 
 No Mac, `python3 scripts/install-train-feed.py` instala um agente opcional de leitura após conferir que a CLI é da mesma versão. A cada 30 segundos, envia pelo SSH já configurado um resumo de inscrições e recibos V2. O painel lê um array JSON em `/assets/train-receipts.js` como dados, sem executar o arquivo. O resumo traz nomes de branches, SHAs, revisões pendentes, etapas, tempos e o primeiro arquivo afetado em caso de erro. Não envia logs, textos do quadro, tokens ou evidências de revisão. Após 90 segundos sem atualização, o recibo fica sem confirmação. Só a CLI confere o remoto para entregar.
 
 Para desativar a sincronização, descarregue apenas o agente `io.github.deck-runner.train-feed` com launchctl e retire seu plist de ~/Library/LaunchAgents. O histórico da fila continua disponível sem a sincronização.
+
+## Concorrência das frentes no Mac
+
+Para testes focados de Colmex e Forrozin prefira o Deck. O worker Docker continua puxando trabalhos conforme a capacidade. Para uma prova nativa use `frente --test mix test caminho` ou `frente -- node --test arquivo`. Consulte `frente status` ou `frente status --json`. Não envolva o próprio `trem` nem outro `frente` no comando. A fila vale para processos de primeiro plano. Um daemon que fecha os descritores herdados pode sair da contagem.
+
+- O lançador explícito limpa o ambiente, define dois schedulers por padrão e repassa a saída e o código do comando. `--test` também define MIX_ENV=test. A ordem é de chegada entre worktrees livres. Subdiretórios de uma mesma worktree compartilham a vaga.
+- O teto de novas admissões vai de uma a três. É uma heurística. A partir de um núcleo de carga média por CPU ou com menos de 35% livres o teto cai para dois. Docker ocupado reduz mais uma vaga, com piso de uma. Carga dupla, menos de 20% livres ou leitura indisponível limitam a uma. O valor positivo de `guarda.max` também limita o teto. A queda do teto deixa trabalhos ativos terminarem.
+- Processos BEAM externos detectados nas worktrees contam mesmo ociosos. Após 30 s eles deixam de bloquear a primeira vaga gerenciada, pois podem ser servidores. A fila não controla comandos externos nem envia sinais. O guarda legado pode continuar intervindo em processos das worktrees.
+- O trem conserva a exclusão entre integradores locais e reserva uma vaga para todo o gate e para diagnósticos. BeatGrid continua no Actions.
+
+### Instalação opcional (Homebrew no Apple Silicon)
+
+Espere os trens locais em curso terminarem antes de atualizar o código de `trem`, pois a versão faz parte do recibo. Copie `mac_lanes.py` para `~/.local/lib/deck-runner-lanes/`, faça um link dele em `~/.local/bin/mac_lanes.py` ao lado do executável `trem` atualizado e instale `mac/lanes/frente` em `~/.local/bin/`. Os dois scripts `forrozin-local-*` substituem os auxiliares homônimos em `~/.local/share/frentes-24dez/bin` quando já houver o diretório de locks.
+
+Para adesão automática instale `mac/lanes/mix` em `~/.local/lib/deck-runner-lanes/bin/` e carregue `mac/lanes/login.zsh` no fim do login zsh. Só shells iniciados nas worktrees listadas recebem esse PATH. O interceptador preserva o ambiente do chamador, portanto continue usando `env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 mix ...`. Ele retira a si mesmo do PATH antes de executar o Mix real. Shells já abertos, caminhos absolutos, servidores e comandos fora de TASKS podem ficar de fora. Para reverter, retire a linha de login, restaure os auxiliares e retire o link ao lado de trem após o gate. As vagas expiram pelo fechamento do descritor do processo.

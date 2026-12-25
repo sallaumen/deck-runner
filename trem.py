@@ -569,6 +569,27 @@ class Train:
             result["touched"] = touched
         return result
 
+    @contextlib.contextmanager
+    def local_gate(self):
+        if self.project == "beatgrid":
+            yield
+            return
+        with locked(self.root / "mac.lock", wait=True):
+            # Standalone installs keep the original train lock. The paired
+            # installation also shares admission with native worktrees.
+            if (Path(__file__).parent / "mac_lanes.py").is_file():
+                import mac_lanes
+
+                lanes = (
+                    mac_lanes.ROOT
+                    if self.root == HOME.resolve()
+                    else self.root / "lanes"
+                )
+                with mac_lanes.lane(self.folder, lanes, "train"):
+                    yield
+            else:
+                yield
+
     def test(self):
         s = self.read()
         self.current(s)
@@ -583,12 +604,7 @@ class Train:
         start = time.monotonic()
         s.update(state="waiting", active="vaga", since=time.time())
         self.write(s)
-        slot = (
-            locked(self.root / "mac.lock", wait=True)
-            if self.project != "beatgrid"
-            else contextlib.nullcontext()
-        )
-        with slot:
+        with self.local_gate():
             self.current(s)
             s["wait"] = round(time.monotonic() - start, 2)
             for stage in steps(self.project):
@@ -761,7 +777,7 @@ class Train:
         )
         require(self.project != "beatgrid", "consulte os jobs no GitHub")
         stage = next(st for st in steps(self.project) if st[0] == s["active"])
-        with locked(self.root / "mac.lock", wait=True):
+        with self.local_gate():
             result = self.execute(s, stage)
         result["diagnosis"] = (
             "intermitente ou ambiente"

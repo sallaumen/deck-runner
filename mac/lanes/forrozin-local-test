@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+exec lockf -k "$HOME/.local/share/frentes-24dez/bin/locks/local" \
+  "$HOME/.local/bin/frente" --test /bin/bash -ec \
+  'mix compile --no-check-cwd && mix test "$@"' _ "$@"
