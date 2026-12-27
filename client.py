@@ -4,6 +4,7 @@
 import argparse
 import catalog
 import contextlib
+import fcntl
 import settings
 import urllib.request
 from profiles import COMMANDS, DEFAULT_MIB, check_command
@@ -28,6 +29,7 @@ HOST = settings.host()
 REMOTE = ".local/share/deck-runner/app/server.py"
 SSH = ["ssh", *settings.ssh_options(), HOST]
 ADDRESS = settings.CONFIG / "address"  # Last IPv4 address that answered for a .local name.
+UPLOAD_TURN = settings.CONFIG / "upload.lock"
 RETRIES = 3
 TRANSIENT = {"ssh_timeout", "ssh_connection", "ssh_dns"}
 FINISHED = {
@@ -180,6 +182,19 @@ def resolve_request(job_id):
     ))
 
 
+@contextlib.contextmanager
+def upload_turn():
+    """Parallel uploads fill the Wi-Fi queue until every SSH session times out and starts again from zero."""
+    UPLOAD_TURN.parent.mkdir(parents=True, exist_ok=True)
+    with UPLOAD_TURN.open("w") as turn:
+        try:
+            fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Outro envio deste Mac está em curso. Aguardando a vez.", file=sys.stderr)
+            fcntl.flock(turn, fcntl.LOCK_EX)
+        yield
+
+
 def send(package, request):
     def recover():
         try:
@@ -196,7 +211,7 @@ def send(package, request):
                           **{key: found[0]["meta"].get(key) for key in ("snapshot_commit", "tree")}}
 
     try:
-        with package.open("rb") as f:
+        with package.open("rb") as f, upload_turn():
             return call("submit", stdin=f, recover=recover)
     except RunnerError as exc:
         if exc.code in TRANSIENT:

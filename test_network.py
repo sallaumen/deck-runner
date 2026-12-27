@@ -9,6 +9,7 @@ import shlex
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -47,6 +48,7 @@ class NetworkFailureTest(unittest.TestCase):
         self.enterContext(patch.object(client.catalog, "common_dir", return_value=Path("/repos/board")))
         self.enterContext(patch.object(client.subprocess, "run", side_effect=self.ssh))
         self.sleep = self.enterContext(patch.object(client.time, "sleep"))
+        self.enterContext(patch.object(client, "UPLOAD_TURN", folder / "upload.lock"))
         self.faults, self.calls, self.argv, self.old_executor = {}, [], [], False
 
     def ssh(self, argv, stdin=None, **_kwargs):
@@ -101,6 +103,25 @@ class NetworkFailureTest(unittest.TestCase):
 
     def submit(self):
         return json.loads(self.cli("submit", "--agent", "agent", "--label", "fixture"))
+
+    def test_agents_on_the_same_mac_upload_one_at_a_time(self):
+        held, started, never = [], threading.Event(), threading.Event()
+
+        def upload(action, stdin=None, **_kwargs):
+            held.append(action)
+            started.set()
+            never.wait(0.3)
+            self.assertEqual(len(held), 1)
+            held.pop()
+            return {"id": "a" * 12, "state": "queued"}
+
+        with (patch.object(client, "call", side_effect=upload), contextlib.redirect_stderr(io.StringIO()) as notice,
+              concurrent.futures.ThreadPoolExecutor(3) as pool):
+            package_path = client.snapshot()[0]
+            sent = [pool.submit(client.send, package_path, REQUEST) for _ in range(3)]
+            self.assertTrue(started.wait(5))
+            self.assertEqual([job.result(10)["state"] for job in sent], ["queued"] * 3)
+        self.assertIn("Aguardando a vez", notice.getvalue())
 
     def test_submit_survives_each_moment_of_a_drop_with_one_job(self):
         for fault, uploads in (("ssh: connect to host h port 22: Operation timed out", 2),
