@@ -83,7 +83,8 @@ def call_once(action, job=None, stdin=None, raw=False, *, summary=False, tail=0,
     command = shlex.join(["python3", REMOTE, action] + ([job] if job else []))
     # Per-request hints. Older executors ignore them and return the original payload.
     if summary:
-        command = "DECK_RUNNER_JOB_SUMMARY=1 " + command
+        flag = "DECK_RUNNER_STATION_ONLY" if action == "status" else "DECK_RUNNER_JOB_SUMMARY"
+        command = f"{flag}=1 " + command
     if tail > 0:
         command = f"DECK_RUNNER_LOG_TAIL={int(tail)} " + command
     # A session on the shared connection has no keepalive of its own, so every call needs a limit.
@@ -456,7 +457,7 @@ def doctor(repo):
     if repo is None:
         print("Diagnóstico da estação. Nenhum worktree selecionado.")
     try:
-        remote = call("status")
+        remote = call("status", summary=True)
         print(f"SSH → {HOST} · respondeu")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         errors.append(f"Consulta da frente via SSH ({HOST}): {exc}")
@@ -480,7 +481,7 @@ def doctor(repo):
 
     checkout_ready = repo is not None and remote is not None and not errors
     try:
-        with urllib.request.urlopen(url, timeout=5) as reply:
+        with urllib.request.urlopen(url + "?view=station", timeout=5) as reply:
             local = json.load(reply)
         if not isinstance(local, dict) or not local.get("instance"):
             errors.append(f"Painel local respondeu sem identificar a estação ({url}).")
@@ -560,7 +561,7 @@ def preflight(repo):
     path = os.path.abspath(os.path.expanduser(repo))
     report = {"host": HOST, "repo": path}
     try:
-        state = call("status")
+        state = call("status", summary=True)
         project = submission_project(state, path)
     except RunnerError as exc:
         report.update(ready=False, code=exc.code, detail=str(exc))
@@ -681,7 +682,7 @@ def main():
     if args.action in ("job", "logs", "wait", "cancel"):
         args.id = resolve_request(args.id)
     if args.action == "projects":
-        enabled = {p["common"]: p for p in call("status")["projects"]}
+        enabled = {p["common"]: p for p in call("status", summary=True)["projects"]}
         rows = catalog.discover(Path.home() / "projects")
         for row in rows:
             reg = enabled.get(str(catalog.common_dir(row["path"])))
@@ -730,7 +731,7 @@ def main():
     if args.action == "preflight":
         return preflight(args.repo)
     if args.action == "submit":
-        state = call("status")
+        state = call("status", summary=True)
         project = submission_project(state, args.repo)
         command = args.command
         if command[:1] == ["--"]:

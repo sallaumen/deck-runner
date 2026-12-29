@@ -15,6 +15,7 @@ import argparse
 import contextlib
 from datetime import datetime, timezone
 import fcntl
+import gzip
 import hashlib
 import http.server
 import json
@@ -485,6 +486,11 @@ def station_appearance(projects):
         if isinstance(icon, str) and icon in STATION_ICONS:
             result[name] = {"icon": icon}
     return result
+
+def station_status():
+    """Probe the same executor without sending commands and metadata for past jobs."""
+    return {k: v for k, v in status().items() if k != "jobs"}
+
 
 def status():
     observed_at = time.time()
@@ -1115,9 +1121,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, body, kind="text/html; charset=utf-8", code=200):
+    def send(self, body, kind="text/html; charset=utf-8", code=200, *, compress=False):
         data = body.encode() if isinstance(body, str) else body
         self.send_response(code)
+        if compress:
+            self.send_header("Vary", "Accept-Encoding")
+            encodings = self.headers.get("Accept-Encoding", "").lower().split(",")
+            if any(item.strip() == "gzip" for item in encodings):
+                data = gzip.compress(data, compresslevel=1)
+                self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
@@ -1197,7 +1209,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self.send("Aguardando o Steam Remote Play", "text/plain; charset=utf-8", 503)
                 return self.send(Path("/proc/sys/kernel/random/boot_id").read_text().strip(), "text/plain")
             if path == "/api/status":
-                return self.send(json.dumps(status()), "application/json")
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                if query.get("view") == ["station"]:
+                    return self.send(json.dumps(station_status()), "application/json")
+                return self.send(json.dumps(status()), "application/json", compress=True)
             if path.startswith("/logs/"):
                 job = path.removeprefix("/logs/")
                 jobrow(job)
@@ -1369,7 +1384,7 @@ def main():
     elif args.action == "submit":
         result = ingest(sys.stdin.buffer)
     elif args.action == "status":
-        result = status()
+        result = station_status() if os.environ.get("DECK_RUNNER_STATION_ONLY") == "1" else status()
     elif args.action == "job":
         result = jobrow(args.id)
         result["meta"] = json.loads(result["meta"])

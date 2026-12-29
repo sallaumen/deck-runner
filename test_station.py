@@ -1,4 +1,5 @@
 import contextlib
+import gzip
 import http.client
 import importlib.util
 import io
@@ -69,6 +70,33 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.request("/api/hardware-history?hours=2")[0], 400)
         for url in ("/accelerators", "/assets/accelerators.js", "/assets/accelerators.css"):
             self.assertEqual(self.request(url)[0], 200)
+
+    def test_status_negotiates_gzip_without_changing_history_or_other_responses(self):
+        state = dict(instance="station", alive=True, jobs=[{"id": str(i)} for i in range(300)])
+        with patch.object(server, "status", return_value=state):
+            _, _, plain = self.request("/api/status")
+            self.assertEqual(json.loads(plain), state)
+            for encoding in ("identity", "br, gzip;q=0", "xgzip"):
+                _, headers, body = self.request("/api/status", headers={"Accept-Encoding": encoding})
+                self.assertNotIn("Content-Encoding", headers)
+                self.assertEqual(body, plain)
+            accept = {"Accept-Encoding": "br, GZip, deflate"}
+            code, headers, body = self.request("/api/status", headers=accept)
+            self.assertEqual(code, 200)
+            self.assertEqual(headers.get("Content-Encoding"), "gzip")
+            self.assertEqual(headers.get("Vary"), "Accept-Encoding")
+            self.assertEqual(int(headers["Content-Length"]), len(body))
+            self.assertLess(len(body), len(plain))
+            self.assertEqual(gzip.decompress(body), plain)
+            self.assertNotIn("Content-Encoding", self.request("/", headers=accept)[1])
+
+    def test_station_probe_omits_jobs_without_changing_regular_status(self):
+        state = dict(instance="station", alive=True, jobs=[{"id": "active"}])
+        with patch.object(server, "status", return_value=state):
+            code, _, body = self.request("/api/status?view=station")
+            self.assertEqual(code, 200)
+            self.assertEqual(json.loads(body), {"instance": "station", "alive": True})
+            self.assertEqual(json.loads(self.request("/api/status")[2])["jobs"], [{"id": "active"}])
 
     def test_assets_and_status_are_served_only_on_expected_host(self):
         for url in [
