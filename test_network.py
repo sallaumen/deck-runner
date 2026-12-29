@@ -123,6 +123,20 @@ class NetworkFailureTest(unittest.TestCase):
             self.assertEqual([job.result(10)["state"] for job in sent], ["queued"] * 3)
         self.assertIn("Aguardando a vez", notice.getvalue())
 
+    def test_first_upload_and_retry_leave_the_dashboard_connection_free(self):
+        self.faults = {"submit": ["upload"]}
+        result = self.submit()
+        self.assertEqual(self.jobs(), [result["id"]])
+        self.assertEqual(self.calls.count("submit"), 2)
+        for action, argv in zip(self.calls, self.argv):
+            control = next(value for value in argv if value.startswith("ControlPath="))
+            if action == "submit":
+                self.assertEqual(control, "ControlPath=none")
+                self.assertIn("StrictHostKeyChecking=yes", argv)
+                self.assertIn("BatchMode=yes", argv)
+            else:
+                self.assertEqual(control, client.SSH[2])
+
     def test_submit_survives_each_moment_of_a_drop_with_one_job(self):
         for fault, uploads in (("ssh: connect to host h port 22: Operation timed out", 2),
                                ("ssh: Could not resolve hostname h", 2), ("ssh: connect to host h: Host is down", 2),
