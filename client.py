@@ -112,7 +112,8 @@ def call_once(action, job=None, stdin=None, raw=False, *, summary=False, tail=0,
 
 def call(action, job=None, stdin=None, raw=False, *, summary=False, tail=0, recover=None):
     """Repeat network failures only. `recover` finds what a lost reply left on the station."""
-    options = []
+    # A snapshot on the tunnel queues dashboard requests behind the same TCP stream.
+    options = ["-o", "ControlPath=none"] if action == "submit" else []
     for attempt in range(RETRIES + 1):
         try:
             result = call_once(action, job, stdin, raw, summary=summary, tail=tail, options=options)
