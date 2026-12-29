@@ -104,6 +104,17 @@ class NetworkFailureTest(unittest.TestCase):
     def submit(self):
         return json.loads(self.cli("submit", "--agent", "agent", "--label", "fixture"))
 
+    def test_station_checks_skip_history_but_recovery_keeps_request_ids(self):
+        job = self.submit()["id"]
+        self.assertIn("DECK_RUNNER_STATION_ONLY=1 ", self.argv[0][-1])
+        with patch.dict(server.os.environ, DECK_RUNNER_STATION_ONLY="1"):
+            station = client.call("status", summary=True)
+        self.assertNotIn("jobs", station)
+        self.assertTrue(station["alive"])
+        self.assertEqual(station["projects"][0]["name"], "catalogue")
+        self.assertEqual(client.resolve_request(REQUEST), job)
+        self.assertNotIn("DECK_RUNNER_STATION_ONLY=", self.argv[-1][-1])
+
     def test_agents_on_the_same_mac_upload_one_at_a_time(self):
         held, started, never = [], threading.Event(), threading.Event()
 

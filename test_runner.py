@@ -427,6 +427,11 @@ class ClientReadinessTest(unittest.TestCase):
             side_effect=lambda *a, **kw: io.BytesIO(json.dumps(self.remote).encode())))
         self.out = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
 
+    def test_doctor_checks_the_station_without_downloading_job_history(self):
+        self.assertEqual(client.doctor(None), 0)
+        self.call.assert_called_once_with("status", summary=True)
+        self.assertTrue(self.panel.call_args.args[0].endswith("/api/status?view=station"))
+
     def test_front_denied_ssh_with_working_panel(self):
         self.call.side_effect = RuntimeError("Operation not permitted")
         with self.assertRaisesRegex(RuntimeError, "SSH.*Operation not permitted"):
@@ -479,7 +484,7 @@ class AgentTransportTest(unittest.TestCase):
             patch.object(client.urllib.request, "urlopen", side_effect=AssertionError("HTTP used")),
         ):
             self.assertEqual(client.preflight("/repo"), 0)
-            remote.assert_called_once_with("status")
+            remote.assert_called_once_with("status", summary=True)
         report = json.loads(self.out.getvalue())
         self.assertTrue(report["ready"])
         self.assertEqual((report["project"], report["queue_note"]), ("app", "Pausado"))

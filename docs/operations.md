@@ -12,6 +12,8 @@
 
 Para enviar um teste, rode `deck-runner preflight --repo CAMINHO` na frente afetada. Para investigar a instalação inteira, use `doctor --repo CAMINHO`. Fora de um projeto, `doctor --station` verifica SSH, executor e túnel do painel. O destino SSH vem de `~/.config/deck-runner/host`; `DECK_RUNNER_HOST` seleciona um destino avulso.
 
+O diagnóstico usa `/api/status?view=station` pelo túnel. A consulta SSH do diagnóstico, do cadastro de projetos e da preparação de envios pede a mesma visão com `DECK_RUNNER_STATION_ONLY=1`. Ela preserva os dados da estação e omite `jobs`. Executores antigos podem devolver também o histórico. O painel continua recebendo a lista de tarefas em `/api/status` e pode negociar gzip com `Accept-Encoding: gzip`. A recuperação de pedidos perdidos usa o histórico completo.
+
 ### Decisão da frente antes do envio
 
 `deck-runner preflight --repo CAMINHO` imprime um objeto JSON e sai com 0 quando o projeto pode tentar enviar um snapshot, ou 2 quando a consulta identifica um bloqueio. O comando consulta a estação por SSH sem criar uma tarefa. A saída de outra conversa, o conteúdo do `config.toml` e o painel podem descrever ambientes diferentes. Faça a consulta na sessão e no checkout que vão executar `submit`.
