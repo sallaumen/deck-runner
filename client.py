@@ -111,10 +111,21 @@ def call_once(action, job=None, stdin=None, raw=False, *, summary=False, tail=0,
         raise RunnerError("station_response", f"Resposta JSON inválida do executor ao consultar {action}.") from exc
 
 
+def first_upload_options():
+    # Keep bulk traffic out of the dashboard TCP stream on every attempt.
+    options = ["-o", "ControlPath=none"]
+    name = HOST.rpartition("@")[2]
+    # macOS can wait five seconds for an absent AAAA record even with a local A answer.
+    if sys.platform == "darwin" and name.lower().endswith(".local"):
+        with contextlib.suppress(OSError):
+            if socket.getaddrinfo(name, 22, socket.AF_INET, socket.SOCK_STREAM):
+                options.append("-4")
+    return options
+
+
 def call(action, job=None, stdin=None, raw=False, *, summary=False, tail=0, recover=None):
     """Repeat network failures only. `recover` finds what a lost reply left on the station."""
-    # A snapshot on the tunnel queues dashboard requests behind the same TCP stream.
-    options = ["-o", "ControlPath=none"] if action == "submit" else []
+    options = first_upload_options() if action == "submit" else []
     for attempt in range(RETRIES + 1):
         try:
             result = call_once(action, job, stdin, raw, summary=summary, tail=tail, options=options)
@@ -125,7 +136,7 @@ def call(action, job=None, stdin=None, raw=False, *, summary=False, tail=0, reco
                 with contextlib.suppress(RuntimeError):
                     return recover() or result
             return result
-        if len(options) > 2 and failure.code in ("ssh_host_key", "ssh_auth"):
+        if failure.code in ("ssh_host_key", "ssh_auth") and any(o.startswith("HostName=") for o in options):
             ADDRESS.unlink(missing_ok=True)  # The network gave this address to another machine.
             failure = RunnerError("ssh_connection", str(failure))
         if failure.code not in TRANSIENT:

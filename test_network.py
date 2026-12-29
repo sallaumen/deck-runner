@@ -49,6 +49,8 @@ class NetworkFailureTest(unittest.TestCase):
         self.enterContext(patch.object(client.subprocess, "run", side_effect=self.ssh))
         self.sleep = self.enterContext(patch.object(client.time, "sleep"))
         self.enterContext(patch.object(client, "UPLOAD_TURN", folder / "upload.lock"))
+        self.enterContext(patch.object(client, "ADDRESS", folder / "address"))
+        self.enterContext(patch.object(client.socket, "getaddrinfo", return_value=[object()]))
         self.faults, self.calls, self.argv, self.old_executor = {}, [], [], False
 
     def ssh(self, argv, stdin=None, **_kwargs):
@@ -147,6 +149,39 @@ class NetworkFailureTest(unittest.TestCase):
                 self.assertIn("BatchMode=yes", argv)
             else:
                 self.assertEqual(control, client.SSH[2])
+
+    def test_mac_local_upload_prefers_available_ipv4_and_retry_uses_automatic_selection(self):
+        with (patch.object(client.sys, "platform", "darwin"),
+              patch.object(client, "HOST", "deck@station.local"),
+              patch.object(client.socket, "getaddrinfo", return_value=[object()]) as lookup):
+            self.faults = {"submit": ["upload"]}
+            self.submit()
+        lookup.assert_called_once_with("station.local", 22, client.socket.AF_INET, client.socket.SOCK_STREAM)
+        first, retry = [v for op, v in zip(self.calls, self.argv) if op == "submit"]
+        self.assertIn("-4", first)
+        self.assertNotIn("-4", retry)
+        self.assertIn("StrictHostKeyChecking=yes", first)
+        self.assertNotIn("-4", self.argv[0])
+
+    def test_ipv4_preference_does_not_retry_a_host_key_rejection(self):
+        with (patch.object(client.sys, "platform", "darwin"),
+              patch.object(client, "HOST", "deck@station.local")):
+            self.faults = {"submit": ["Host key verification failed."]}
+            client.ADDRESS.write_text("192.0.2.7")
+            with self.assertRaises(client.RunnerError) as failure:
+                self.submit()
+            self.assertEqual(failure.exception.code, "ssh_host_key")
+            self.assertEqual(self.calls, ["status", "submit"])
+            self.assertTrue(client.ADDRESS.exists())
+
+    def test_ipv6_only_local_name_and_other_destinations_keep_normal_resolution(self):
+        with (patch.object(client.sys, "platform", "darwin"),
+              patch.object(client.socket, "getaddrinfo", side_effect=OSError) as lookup):
+            for host in ("deck@station.local", "deck@station.example", "deck@192.0.2.7"):
+                with patch.object(client, "HOST", host):
+                    self.submit()
+                    self.assertNotIn("-4", self.argv[-1])
+            self.assertEqual(lookup.call_count, 1)
 
     def test_submit_survives_each_moment_of_a_drop_with_one_job(self):
         for fault, uploads in (("ssh: connect to host h port 22: Operation timed out", 2),
