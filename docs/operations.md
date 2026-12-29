@@ -47,6 +47,8 @@ O executor reconhece um pedido repetido dentro de 24 horas e devolve a primeira 
 
 Cada tentativa tem limite de 60 segundos. O log completo (`--tail 0`) tem 300. O envio tem 90 mais um segundo a cada 200 KB. A trava `~/.config/deck-runner/upload.lock` permite um envio de cada vez no Mac. Quem espera recebe um aviso. Cada tentativa de enviar um snapshot abre uma conexão SSH própria para que os dados do pacote não fiquem à frente das consultas ao painel na mesma conexão TCP. As consultas ainda podem usar o túnel na primeira tentativa e abrem uma conexão própria nas seguintes. Se o nome `.local` não resolver, a nova tentativa usa o último IPv4 conhecido, guardado em `~/.config/deck-runner/address`, e continua conferindo a chave do Deck.
 
+No macOS, o primeiro envio para um nome `.local` com resposta IPv4 usa `ssh -4` para evitar a espera por uma resposta IPv6 ausente. A consulta usa o nome configurado. Uma falha de resolução IPv4 mantém a seleção automática do SSH. As novas tentativas também dispensam a preferência. A verificação de chave permanece obrigatória.
+
 **Quando Claude e GPT divergem.** Compare o preflight no mesmo checkout em cada sessão. Uma negativa ao abrir o socket em uma delas e `ready` na outra isolam o problema no caminho da primeira. Com o Codex CLI instalado no Mac, `codex -C /caminho/da/frente` abre uma sessão local nessa pasta. Confirme `git rev-parse HEAD` e `git status --short` antes do envio. Registre a árvore que o Deck aceitou.
 
 **Quando a frente precisa abrir Phoenix no Mac.** Faça as sondagens na sessão que vai iniciar o servidor e apenas para os serviços que o projeto usa.
