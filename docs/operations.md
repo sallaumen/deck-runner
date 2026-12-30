@@ -43,6 +43,8 @@ Todo comando que fala com o Deck repete sozinho até três vezes quando a falha 
 
 `job`, `wait`, `logs` e `cancel` aceitam o número do pedido. A busca cobre as tarefas ativas e as 100 últimas concluídas. Se o Deck não conhecer o pedido, envie o teste de novo.
 
+Um envio morto no meio deixa sua cópia `deck-snapshot-*` na pasta temporária do Mac. O envio seguinte só a apaga quando o processo dono terminou e uma branch ou tag do projeto original ainda guarda todos os arquivos dela. As demais ficam, inclusive as que têm edições não salvas, as incompletas e as de clientes antigos. Confira o conteúdo antes de apagá-las à mão.
+
 O executor reconhece um pedido repetido dentro de 24 horas e devolve a primeira tarefa. Um executor anterior a essa regra guarda o número, mas não o confere. Nesse caso, o cliente procura a tarefa antes de reenviar e cancela a cópia mais nova se o primeiro envio terminar atrasado.
 
 Cada tentativa tem limite de 60 segundos. O log completo (`--tail 0`) tem 300. O envio tem 90 mais um segundo a cada 200 KB. A trava `~/.config/deck-runner/upload.lock` permite um envio de cada vez no Mac. Quem espera recebe um aviso. Cada tentativa de enviar um snapshot abre uma conexão SSH própria para que os dados do pacote não fiquem à frente das consultas ao painel na mesma conexão TCP. As consultas ainda podem usar o túnel na primeira tentativa e abrem uma conexão própria nas seguintes. Se o nome `.local` não resolver, a nova tentativa usa o último IPv4 conhecido, guardado em `~/.config/deck-runner/address`, e continua conferindo a chave do Deck.

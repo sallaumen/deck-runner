@@ -30,7 +30,7 @@ REMOTE = ".local/share/deck-runner/app/server.py"
 SSH = ["ssh", *settings.ssh_options(), HOST]
 ADDRESS = settings.CONFIG / "address"  # Last IPv4 address that answered for a .local name.
 UPLOAD_TURN = settings.CONFIG / "upload.lock"
-STALE_COPY = 3600  # Seconds. Older clients hold no lock on the copies they are uploading.
+OWNER_LOCK = "submit.lock"  # Older clients leave no such file, so nothing proves that their copies are abandoned.
 RETRIES = 3
 TRANSIENT = {"ssh_timeout", "ssh_connection", "ssh_dns"}
 FINISHED = {
@@ -196,16 +196,29 @@ def resolve_request(job_id):
     ))
 
 
+def disposable(copy):
+    """True only when a branch or tag of the source still holds every file of the copy."""
+    if {p.name for p in copy.iterdir()} != {OWNER_LOCK, "checkout", "snapshot.bundle", "meta.json", "upload.tar"}:
+        return False
+    meta = json.loads((copy / "meta.json").read_text())
+    source, commit, checkout = meta["source_path"], meta["source_commit"], copy / "checkout"
+    return (
+        git(checkout, "rev-parse", "HEAD^{tree}") == git(source, "rev-parse", commit + "^{tree}")
+        and not git(checkout, "status", "--porcelain", "--ignored", "--untracked-files=all")
+        and bool(git(source, "for-each-ref", "--count=1", "--contains", commit,
+                     "refs/heads", "refs/remotes", "refs/tags"))
+    )
+
+
 def remove_abandoned_copies():
-    """Delete the copies of killed submits. The system drops their lock when the process ends."""
+    """Delete the copies of killed submits. Without proof that a copy is dead and disposable, keep it."""
     for old in Path(tempfile.gettempdir()).glob("deck-snapshot-*"):
-        with contextlib.suppress(OSError):
-            if time.time() - old.lstat().st_mtime < STALE_COPY:
-                continue
-            fd = os.open(old, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            fd = os.open(old / OWNER_LOCK, os.O_RDWR | os.O_NOFOLLOW)
             try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                shutil.rmtree(old, ignore_errors=True)
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)  # Free only after the owner process ends.
+                if disposable(old):
+                    shutil.rmtree(old, ignore_errors=True)
             finally:
                 os.close(fd)
 
@@ -214,13 +227,11 @@ def remove_abandoned_copies():
 def submit_copy():
     """Private folder for one submit, locked while its process lives."""
     remove_abandoned_copies()
-    with tempfile.TemporaryDirectory(prefix="deck-snapshot-") as temp:
-        fd = os.open(temp, os.O_RDONLY)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            yield Path(temp)
-        finally:
-            os.close(fd)
+    temp = tempfile.TemporaryDirectory(prefix="deck-snapshot-")
+    # The folder goes first and the lock last, so no other submit touches it in between.
+    with open(Path(temp.name) / OWNER_LOCK, "w") as lock, temp:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield Path(temp.name)
 
 
 @contextlib.contextmanager
