@@ -149,6 +149,19 @@ class MacSlotTest(unittest.TestCase):
     def assist(self, free=4096, reason=""):
         return self.rpc("poll", projects=["fixture"], free_mib=free, assist=True, reason=reason)
 
+    def test_expanded_mix_gates_are_not_offered_to_an_older_mac_worker(self):
+        self.enqueue()
+        meta = json.loads(server.jobrow(self.job)["meta"])
+        meta["command"] = ["npm", "test", "--prefix", "assets"]
+        server.update(self.job, meta=json.dumps(meta))
+        self.enqueue("b"*12)
+        with self.assertRaisesRegex(ValueError, "somente no Deck"):
+            self.select()
+        self.assist()
+        self.assertFalse(server.status()["mac"].get("phase"))
+        self.assertEqual(server.claim(gaming=True), self.job)
+        self.assertFalse(server.status()["mac"].get("phase"))
+
     def test_mac_pulls_backlog_without_game_during_local_cpu_guard(self):
         self.enqueue()
         self.enqueue("b"*12)

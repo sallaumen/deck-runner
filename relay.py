@@ -9,7 +9,7 @@ import secrets
 import shutil
 import time
 
-from profiles import DEFAULT_MIB, MIB
+from profiles import DEFAULT_MIB, MIB, deck_only_job
 import storage
 
 CHUNK = 384 * 1024
@@ -112,6 +112,8 @@ def available(c, name, now, budget=DEFAULT_MIB):
 
 
 def reserve(c, job, meta, now, *, automatic=False, assist=False):
+    if deck_only_job(meta):
+        raise ValueError("Esta validação Mix executa somente no Deck")
     name = meta["project"]
     reason = available(c, name, now, meta.get("budget_mib", DEFAULT_MIB))
     if reason:
@@ -141,7 +143,7 @@ def prefer_mac(c, slot, queue, now, *, assist=False):
         if name in seen:
             continue
         seen.add(name)
-        if meta.get("mac_offered") or available(c, name, now, meta.get("budget_mib", DEFAULT_MIB)):
+        if deck_only_job(meta) or meta.get("mac_offered") or available(c, name, now, meta.get("budget_mib", DEFAULT_MIB)):
             continue
         project = c.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
         config = json.loads(project[0]) if project else {}

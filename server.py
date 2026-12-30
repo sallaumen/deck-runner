@@ -47,6 +47,8 @@ from profiles import (
     POOL_CPUS,
     PROJECT_LIMIT,
     check_command,
+    MIX_GATE_COMMANDS,
+    runtime_profile,
     validate_project,
 )
 
@@ -400,12 +402,40 @@ def tail_log(path, size, *, whole_lines=False):
         return ""
 
 
+MIX_TEST_FOOTER = (r"^(?:\d+ (?:doctests?|properties|property), )*\d+ tests?, \d+ failures?"
+                   r"(?:, \d+ (?:excluded|skipped|invalid|pending))*$")
+COVERAGE_TOTAL = re.compile(r"^\[TOTAL\]\s+(\d+(?:\.\d+)?%)\s*$")
+
+
+def coveralls_footer(lines):
+    """Coverage tables can be larger than the ordinary 32 KiB log tail."""
+    summary = coverage = None
+    for line in lines:
+        line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip("\r\n")
+        if re.fullmatch(MIX_TEST_FOOTER, line):
+            summary, coverage = line, None
+        elif summary and (match := COVERAGE_TOTAL.fullmatch(line)):
+            coverage = match[1]
+    return f"{summary} · coverage {coverage}" if coverage else summary
+
+
+def job_test_summary(command, path):
+    if command[:2] == ["mix", "coveralls"]:
+        try:
+            with path.open(encoding="utf-8", errors="replace") as output:
+                return coveralls_footer(output)
+        except FileNotFoundError:
+            return None
+    return test_footer(command, tail_log(path, 32 * 1024, whole_lines=True))
+
+
 def test_footer(command, output):
     """Last complete, recognizable suite footer. The executor owns the job outcome."""
     output = re.sub(r"\x1b\[[0-9;]*m", "", output).replace("\r\n", "\n").replace("\r", "\n")
+    if command[:2] == ["mix", "coveralls"]:
+        return coveralls_footer(output.splitlines())
     if command[:2] == ["mix", "test"]:
-        pattern = (r"^(?:\d+ (?:doctests?|properties|property), )*\d+ tests?, \d+ failures?"
-                   r"(?:, \d+ (?:excluded|skipped|invalid|pending))*$")
+        pattern = MIX_TEST_FOOTER
     elif command[:3] == ["python3", "-m", "unittest"]:
         pattern = (r"^Ran \d+ tests? in [0-9.]+s\n\n(?:OK|FAILED)"
                    r"(?: \([a-z ]+=\d+(?:, [a-z ]+=\d+)*\))?$")
@@ -554,6 +584,7 @@ def status():
         disk_admit=storage.ADMIT_AT,
         slots=slots,
         project_slots=project_slots,
+        mix_gate_commands=MIX_GATE_COMMANDS,
         max_slots=MAX_SLOTS,
         projects=registry,
         appearance=station_appearance(registry),
@@ -588,7 +619,7 @@ def validate_meta(m):
             raise ValueError("Invalid source identity")
     if "request_id" in m and not re.fullmatch("[a-f0-9]{32}", str(m["request_id"])):
         raise ValueError("Invalid request identity")
-    check_command(project["profile"], m.get("command"), project.get("test"))
+    check_command(project["profile"], m.get("command"), project.get("test"), deck=True)
     if not isinstance(m.get("timeout"), int) or not 30 <= m["timeout"] <= 7200:
         raise ValueError("Timeout must be between 30 and 7200 seconds")
 
@@ -867,7 +898,7 @@ def execute(job):
             )
             lockfile = work / "mix.lock"
             lock = file_digest(lockfile)[:16] if lockfile.exists() else "unlocked"
-            profile = project["profile"]
+            profile = runtime_profile(project["profile"], meta)
             image = (
                 "docker.io/library/node:22-bookworm-slim"
                 if profile == "node"
@@ -1389,8 +1420,8 @@ def main():
         result = jobrow(args.id)
         result["meta"] = json.loads(result["meta"])
         if os.environ.get("DECK_RUNNER_JOB_SUMMARY") == "1" and result["state"] in ("passed", "failed"):
-            output = tail_log(ROOT / "jobs" / args.id / "output.log", 32 * 1024, whole_lines=True)
-            result["test_summary"] = test_footer(result["meta"].get("command", []), output)
+            result["test_summary"] = job_test_summary(
+                result["meta"].get("command", []), ROOT / "jobs" / args.id / "output.log")
     elif args.action == "logs":
         jobrow(args.id)
         p = ROOT / "jobs" / args.id / "output.log"

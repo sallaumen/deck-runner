@@ -58,7 +58,30 @@ def validate_project(p):
         check_command(p["profile"], p["test"], p["test"])
 
 
-def check_command(profile, cmd, prefix=None):
+# Extra gates are deliberately exact, including their validation flags. Older
+# Mac workers use only the original Mix commands.
+MIX_GATE_COMMANDS = [
+    ["mix", "coveralls", "--warnings-as-errors"],
+    ["mix", "dialyzer"],
+    ["npm", "test", "--prefix", "assets"],
+]
+
+
+def mix_gate_command(command):
+    return command in MIX_GATE_COMMANDS
+
+
+def deck_only_job(meta):
+    return mix_gate_command(meta.get("command", []))
+
+
+def runtime_profile(profile, meta):
+    if profile == "mix" and meta.get("command") == MIX_GATE_COMMANDS[2]:
+        return "node"
+    return profile
+
+
+def check_command(profile, cmd, prefix=None, *, deck=False):
     if (
         not isinstance(cmd, list)
         or not cmd
@@ -68,7 +91,7 @@ def check_command(profile, cmd, prefix=None):
     if profile == "custom":
         allowed = bool(prefix) and cmd[: len(prefix)] == prefix
     elif profile == "mix":
-        allowed = (
+        allowed = (deck and mix_gate_command(cmd)) or (
             len(cmd) >= 2
             and cmd[0] == "mix"
             and cmd[1]
