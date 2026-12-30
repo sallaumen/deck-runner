@@ -30,6 +30,7 @@ REMOTE = ".local/share/deck-runner/app/server.py"
 SSH = ["ssh", *settings.ssh_options(), HOST]
 ADDRESS = settings.CONFIG / "address"  # Last IPv4 address that answered for a .local name.
 UPLOAD_TURN = settings.CONFIG / "upload.lock"
+STALE_COPY = 3600  # Seconds. Older clients hold no lock on the copies they are uploading.
 RETRIES = 3
 TRANSIENT = {"ssh_timeout", "ssh_connection", "ssh_dns"}
 FINISHED = {
@@ -193,6 +194,33 @@ def resolve_request(job_id):
         f"O Deck não tem tarefa para o pedido {job_id} entre as ativas e as 100 últimas concluídas. "
         "Envie o teste de novo."
     ))
+
+
+def remove_abandoned_copies():
+    """Delete the copies of killed submits. The system drops their lock when the process ends."""
+    for old in Path(tempfile.gettempdir()).glob("deck-snapshot-*"):
+        with contextlib.suppress(OSError):
+            if time.time() - old.lstat().st_mtime < STALE_COPY:
+                continue
+            fd = os.open(old, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                shutil.rmtree(old, ignore_errors=True)
+            finally:
+                os.close(fd)
+
+
+@contextlib.contextmanager
+def submit_copy():
+    """Private folder for one submit, locked while its process lives."""
+    remove_abandoned_copies()
+    with tempfile.TemporaryDirectory(prefix="deck-snapshot-") as temp:
+        fd = os.open(temp, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield Path(temp)
+        finally:
+            os.close(fd)
 
 
 @contextlib.contextmanager
@@ -755,10 +783,10 @@ def main():
         default_size = "xl" if gate and command[0] == "mix" else "large" if gate else "normal"
         size = args.size or default_size
         budget = {"normal": DEFAULT_MIB, "large": 2560, "xl": 5120}[size]
-        with tempfile.TemporaryDirectory(prefix="deck-snapshot-") as temp:
+        with submit_copy() as temp:
             package, meta = snapshot(
                 args.repo,
-                Path(temp),
+                temp,
                 args.agent,
                 args.label,
                 command,

@@ -1,9 +1,12 @@
 import concurrent.futures
 import contextlib
+import fcntl
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -715,6 +718,45 @@ class LocalCloneRegistrationTest(unittest.TestCase):
 
 
 class SnapshotTest(unittest.TestCase):
+    def test_submit_copy_removes_only_abandoned_copies(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(tempfile, "tempdir", temp):
+            old = time.time() - 2 * client.STALE_COPY
+            dead, live, fresh, other = (
+                Path(temp, name)
+                for name in ("deck-snapshot-dead", "deck-snapshot-live", "deck-snapshot-new", "keep")
+            )
+            for path in (dead, live, fresh, other):
+                path.mkdir()
+                (path / "file").touch()
+            for path in (dead, live, other):
+                os.utime(path, (old, old))
+            holder = os.open(live, os.O_RDONLY)
+            self.addCleanup(os.close, holder)
+            fcntl.flock(holder, fcntl.LOCK_EX)
+            with client.submit_copy() as copy:
+                os.utime(copy, (old, old))
+                with client.submit_copy():
+                    self.assertTrue(copy.is_dir())
+            self.assertEqual({p.name for p in Path(temp).iterdir()}, {live.name, fresh.name, other.name})
+
+    def test_killed_submit_releases_its_copy(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(tempfile, "tempdir", temp):
+            code = "import client, time\nwith client.submit_copy() as c: print(c, flush=True); time.sleep(60)"
+            with subprocess.Popen(
+                [sys.executable, "-c", code],
+                cwd=Path(client.__file__).parent,
+                env={**os.environ, "TMPDIR": temp},
+                stdout=subprocess.PIPE,
+                text=True,
+            ) as run:
+                left = Path(run.stdout.readline().strip())
+                run.kill()
+            self.assertTrue(left.is_dir())
+            old = time.time() - 2 * client.STALE_COPY
+            os.utime(left, (old, old))
+            with client.submit_copy():
+                self.assertFalse(left.exists())
+
     def test_dirty_snapshot_and_source_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
