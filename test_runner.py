@@ -441,6 +441,8 @@ class ClientReadinessTest(unittest.TestCase):
         client.doctor(None)
         self.assertIn(f"Cópias de envio em {temp}: 1.", self.out.getvalue())
         self.assertTrue((temp / "deck-snapshot-left").is_dir())
+        with patch.object(tempfile, "gettempdir", side_effect=FileNotFoundError):
+            self.assertEqual(client.doctor(None), 0)
 
     def test_front_denied_ssh_with_working_panel(self):
         self.call.side_effect = RuntimeError("Operation not permitted")
