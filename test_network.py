@@ -37,6 +37,8 @@ def package(request=REQUEST):
 class NetworkFailureTest(unittest.TestCase):
     def setUp(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # A submit deletes abandoned copies, so it must never see the real temporary folder.
+        self.enterContext(patch.object(tempfile, "tempdir", str(folder)))
         self.enterContext(patch.object(server, "ROOT", folder / "station"))
         space = server.shutil.disk_usage(folder)._replace(free=64 * server.GIB)
         self.enterContext(patch.object(server.shutil, "disk_usage", return_value=space))

@@ -79,6 +79,9 @@ class ProfileGateTest(unittest.TestCase):
         self.assertIsNone(server.job_test_summary(GATES[0], root / "absent.log"))
 
     def test_gate_client_sizes_and_exact_arguments(self):
+        # A submit deletes abandoned copies, so it must never see the real temporary folder.
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(tempfile, "tempdir", folder))
         for command in GATES:
             with (
                 self.subTest(command=command),
