@@ -33,7 +33,7 @@ mv "$model.part" "$model"
 
 ## Usar a partir do Mac
 
-A partir deste repositório, use um diretório de saída que já exista. O nome em `-m` identifica o modelo instalado na estação. A transferência contém apenas o áudio da solicitação. Cada chamada cria seu diretório privado no Deck e grava o JSON no destino local somente após a conclusão. Uma queda do SSH ou o encerramento do processo no Mac interrompe a inferência depois que a estação detecta a desconexão. A chamada também tem limite de uma hora na estação.
+A partir deste repositório, use um diretório de saída que já exista. O nome em `-m` identifica o modelo instalado na estação. A transferência contém apenas o áudio da solicitação. Cada chamada cria seu diretório privado no Deck e grava o JSON no destino local somente após a conclusão. Uma queda do SSH ou o encerramento do processo no Mac interrompe a inferência depois que a estação detecta a desconexão. A chamada também tem limite de uma hora na estação, que inclui o envio do áudio e a espera pela GPU.
 
 ```sh
 ./whisper_deck.py -m ggml-large-v3-turbo-q5_0.bin -l pt \

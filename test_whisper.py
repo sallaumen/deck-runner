@@ -89,7 +89,7 @@ class WhisperStationTest(unittest.TestCase):
             self.assertNotEqual(worker.wait(timeout=8), 0)
         finally:
             worker.kill()
-        self.assertIn(b"unexpected data after audio upload", worker.stderr.read())
+        self.assertIn(b"unexpected data after upload", worker.stderr.read())
 
     def test_waiting_gpu_request_disconnect_does_not_start_second_model(self):
         import fcntl
@@ -146,4 +146,19 @@ class WhisperStationTest(unittest.TestCase):
         worker.stderr.close()
         with self.assertRaises(ProcessLookupError):
             os.kill(int(mark.read_text()), 0)
+        self.assertFalse(list(self.cache.glob("job-*")))
+
+    def test_stalled_upload_ends_as_timeout(self):
+        worker = subprocess.Popen([sys.executable, "-c", "import whisper_station as s; s.TIMEOUT = .5; s.main()"],
+                                  cwd=ROOT, env=self.env, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.addCleanup(worker.stdin.close)
+        worker.stdin.write(json.dumps({"bytes": 100}).encode() + b"\nhalf")
+        worker.stdin.flush()
+        try:
+            self.assertNotEqual(worker.wait(timeout=5), 0)
+        finally:
+            worker.kill()
+            worker.wait()
+        receipt, = (self.home / ".local/share/deck-runner/accelerators").glob("*.json")
+        self.assertEqual(json.loads(receipt.read_text())["state"], "timeout")
         self.assertFalse(list(self.cache.glob("job-*")))
