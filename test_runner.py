@@ -2,7 +2,9 @@ import concurrent.futures
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -420,6 +422,8 @@ class QueueTest(unittest.TestCase):
 
 class ClientReadinessTest(unittest.TestCase):
     def setUp(self):
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(tempfile, "tempdir", str(self.temp)))
         self.remote = dict(instance="deck", alive=True, disk_free=20, disk_admit=15,
                            reason="", projects=[dict(name="catalogue", common="/repo/.git")])
         self.call = self.enterContext(patch.object(client, "call", return_value=self.remote))
@@ -431,6 +435,17 @@ class ClientReadinessTest(unittest.TestCase):
         self.assertEqual(client.doctor(None), 0)
         self.call.assert_called_once_with("status", summary=True)
         self.assertTrue(self.panel.call_args.args[0].endswith("/api/status?view=station"))
+
+    def test_doctor_reports_leftover_copies_without_touching_them(self):
+        (self.temp / "deck-snapshot-note.txt").touch()
+        client.doctor(None)
+        self.assertNotIn("Cópias de envio", self.out.getvalue())
+        (self.temp / "deck-snapshot-left").mkdir()
+        client.doctor(None)
+        self.assertIn(f"Cópias de envio em {self.temp}: 1.", self.out.getvalue())
+        self.assertTrue((self.temp / "deck-snapshot-left").is_dir())
+        with patch.object(tempfile, "gettempdir", side_effect=FileNotFoundError):
+            self.assertEqual(client.doctor(None), 0)
 
     def test_front_denied_ssh_with_working_panel(self):
         self.call.side_effect = RuntimeError("Operation not permitted")
@@ -715,6 +730,44 @@ class LocalCloneRegistrationTest(unittest.TestCase):
 
 
 class SnapshotTest(unittest.TestCase):
+    def test_submit_never_deletes_the_copy_of_another_submit(self):
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(tempfile, "tempdir", str(temp)))
+        repo = temp / "repo"
+        repo.mkdir()
+        (repo / "file").write_text("committed")
+        client.git(repo, "init", "-q")
+        client.git(repo, "add", ".")
+        client.git(repo, "-c", "user.name=Test", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false",
+                   "commit", "-qm", "base")
+        clean, edited, unknown = left = [temp / ("deck-snapshot-" + name) for name in ("clean", "edited", "unknown")]
+
+        def killed_here(package, _request):
+            for copy in (clean, edited):
+                shutil.copytree(package.parent, copy, symlinks=True)
+            return {"id": "job"}
+
+        def files():
+            return {p: p.read_bytes() for copy in left for p in copy.rglob("*") if p.is_file()}
+
+        with (patch.object(client, "call", return_value={}),
+              patch.object(client, "submission_project", return_value={"name": "app", "profile": "mix"}),
+              patch.object(client, "send", side_effect=killed_here) as send,
+              patch.object(client.sys, "argv", ["deck-runner", "submit", "--repo", str(repo), "--agent", "agent",
+                                                "--label", "copy", "--", "mix", "test"]),
+              contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(client.main(), 0)
+            (edited / "checkout" / "file").write_text("only version")
+            unknown.mkdir()
+            (unknown / "upload.tar").write_text("from an older client")
+            for copy in left:
+                os.utime(copy, (0, 0))
+            before = files()
+            send.side_effect = [{"id": "job"}]
+            self.assertEqual(client.main(), 0)
+        self.assertEqual(files(), before)
+        self.assertEqual(sorted(temp.glob("deck-snapshot-*")), left)  # Its own copies are gone.
+
     def test_dirty_snapshot_and_source_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
