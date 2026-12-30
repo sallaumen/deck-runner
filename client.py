@@ -30,7 +30,6 @@ REMOTE = ".local/share/deck-runner/app/server.py"
 SSH = ["ssh", *settings.ssh_options(), HOST]
 ADDRESS = settings.CONFIG / "address"  # Last IPv4 address that answered for a .local name.
 UPLOAD_TURN = settings.CONFIG / "upload.lock"
-OWNER_LOCK = "submit.lock"  # Older clients leave no such file, so nothing proves that their copies are abandoned.
 RETRIES = 3
 TRANSIENT = {"ssh_timeout", "ssh_connection", "ssh_dns"}
 FINISHED = {
@@ -194,44 +193,6 @@ def resolve_request(job_id):
         f"O Deck não tem tarefa para o pedido {job_id} entre as ativas e as 100 últimas concluídas. "
         "Envie o teste de novo."
     ))
-
-
-def disposable(copy):
-    """True only when a branch or tag of the source still holds every file of the copy."""
-    if {p.name for p in copy.iterdir()} != {OWNER_LOCK, "checkout", "snapshot.bundle", "meta.json", "upload.tar"}:
-        return False
-    meta = json.loads((copy / "meta.json").read_text())
-    source, commit, checkout = meta["source_path"], meta["source_commit"], copy / "checkout"
-    return (
-        git(checkout, "rev-parse", "HEAD^{tree}") == git(source, "rev-parse", commit + "^{tree}")
-        and not git(checkout, "status", "--porcelain", "--ignored", "--untracked-files=all")
-        and bool(git(source, "for-each-ref", "--count=1", "--contains", commit,
-                     "refs/heads", "refs/remotes", "refs/tags"))
-    )
-
-
-def remove_abandoned_copies():
-    """Delete the copies of killed submits. Without proof that a copy is dead and disposable, keep it."""
-    for old in Path(tempfile.gettempdir()).glob("deck-snapshot-*"):
-        with contextlib.suppress(OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-            fd = os.open(old / OWNER_LOCK, os.O_RDWR | os.O_NOFOLLOW)
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)  # Free only after the owner process ends.
-                if disposable(old):
-                    shutil.rmtree(old, ignore_errors=True)
-            finally:
-                os.close(fd)
-
-
-@contextlib.contextmanager
-def submit_copy():
-    """Private folder for one submit, locked while its process lives."""
-    remove_abandoned_copies()
-    temp = tempfile.TemporaryDirectory(prefix="deck-snapshot-")
-    # The folder goes first and the lock last, so no other submit touches it in between.
-    with open(Path(temp.name) / OWNER_LOCK, "w") as lock, temp:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield Path(temp.name)
 
 
 @contextlib.contextmanager
@@ -506,6 +467,10 @@ def doctor(repo):
     errors = []
     if repo is None:
         print("Diagnóstico da estação. Nenhum worktree selecionado.")
+    # Only report them: a copy can belong to a running submit or hold the last version of unsaved edits.
+    folder = Path(tempfile.gettempdir())
+    if copies := len(list(folder.glob("deck-snapshot-*"))):
+        print(f"Cópias de envio em {folder}: {copies}. Podem estar em uso ou ter edições não salvas.")
     try:
         remote = call("status", summary=True)
         print(f"SSH → {HOST} · respondeu")
@@ -794,10 +759,10 @@ def main():
         default_size = "xl" if gate and command[0] == "mix" else "large" if gate else "normal"
         size = args.size or default_size
         budget = {"normal": DEFAULT_MIB, "large": 2560, "xl": 5120}[size]
-        with submit_copy() as temp:
+        with tempfile.TemporaryDirectory(prefix="deck-snapshot-") as temp:
             package, meta = snapshot(
                 args.repo,
-                temp,
+                Path(temp),
                 args.agent,
                 args.label,
                 command,

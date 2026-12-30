@@ -4,6 +4,7 @@ import concurrent.futures
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -37,8 +38,6 @@ def package(request=REQUEST):
 class NetworkFailureTest(unittest.TestCase):
     def setUp(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        # A submit deletes abandoned copies, so it must never see the real temporary folder.
-        self.enterContext(patch.object(tempfile, "tempdir", str(folder)))
         self.enterContext(patch.object(server, "ROOT", folder / "station"))
         space = server.shutil.disk_usage(folder)._replace(free=64 * server.GIB)
         self.enterContext(patch.object(server.shutil, "disk_usage", return_value=space))
@@ -107,6 +106,20 @@ class NetworkFailureTest(unittest.TestCase):
 
     def submit(self):
         return json.loads(self.cli("submit", "--agent", "agent", "--label", "fixture"))
+
+    def test_submit_never_deletes_the_copy_of_another_submit(self):
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(tempfile, "tempdir", str(temp)))
+        for name in ("unsaved-edits", "older-client-uploading"):
+            copy = temp / ("deck-snapshot-" + name)
+            copy.mkdir()
+            (copy / "only-version").write_text(name)
+            os.utime(copy, (0, 0))
+        self.submit()
+        self.assertEqual({p.parent.name: p.read_text() for p in temp.glob("*/*")}, {
+            "deck-snapshot-unsaved-edits": "unsaved-edits",
+            "deck-snapshot-older-client-uploading": "older-client-uploading",
+        })
 
     def test_station_checks_skip_history_but_recovery_keeps_request_ids(self):
         job = self.submit()["id"]

@@ -2,11 +2,8 @@ import concurrent.futures
 import contextlib
 import io
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
 import time
@@ -435,6 +432,16 @@ class ClientReadinessTest(unittest.TestCase):
         self.call.assert_called_once_with("status", summary=True)
         self.assertTrue(self.panel.call_args.args[0].endswith("/api/status?view=station"))
 
+    def test_doctor_reports_leftover_copies_without_touching_them(self):
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(tempfile, "tempdir", str(temp)))
+        client.doctor(None)
+        self.assertNotIn("Cópias de envio", self.out.getvalue())
+        (temp / "deck-snapshot-left").mkdir()
+        client.doctor(None)
+        self.assertIn(f"Cópias de envio em {temp}: 1.", self.out.getvalue())
+        self.assertTrue((temp / "deck-snapshot-left").is_dir())
+
     def test_front_denied_ssh_with_working_panel(self):
         self.call.side_effect = RuntimeError("Operation not permitted")
         with self.assertRaisesRegex(RuntimeError, "SSH.*Operation not permitted"):
@@ -718,114 +725,6 @@ class LocalCloneRegistrationTest(unittest.TestCase):
 
 
 class SnapshotTest(unittest.TestCase):
-    def abandoned_copy(self, name, change=None):
-        """A finished snapshot of a fictional project, as a submit killed during the upload leaves it."""
-        repo = self.temp / ("source-" + name)
-        repo.mkdir()
-        client.git(repo, "init", "-q", "-b", "main")
-        (repo / "code").write_text("saved")
-        client.git(repo, "add", ".")
-        identity = ("-c", "user.name=Test", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false")
-        client.git(repo, *identity, "commit", "-qm", "base")
-        if change:
-            change(repo)
-        copy = self.temp / ("deck-snapshot-" + name)
-        copy.mkdir()
-        (copy / client.OWNER_LOCK).touch()
-        client.snapshot(repo, copy, "agent", name, ["true"], 60, "fictional")
-        return repo, copy
-
-    def private_temp(self):
-        # A submit deletes disposable copies, so it must never see the real temporary folder.
-        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.enterContext(patch.object(tempfile, "tempdir", str(self.temp)))
-
-    def assert_kept(self, copy):
-        def files():
-            return {p: p.read_bytes() for p in copy.rglob("*") if p.is_file() and ".git" not in p.parts}
-
-        before = files()
-        os.utime(copy, (0, 0))
-        with client.submit_copy():
-            pass
-        self.assertTrue(copy.is_dir())
-        self.assertEqual(files(), before)
-
-    def test_abandoned_copy_of_a_saved_commit_is_removed(self):
-        self.private_temp()
-        repo, copy = self.abandoned_copy("clean")
-        with client.submit_copy():
-            self.assertFalse(copy.exists())
-        self.assertEqual((repo / "code").read_text(), "saved")
-
-    def test_copy_that_may_be_unique_is_kept(self):
-        self.private_temp()
-        with self.subTest("unsaved edit"):
-            _, copy = self.abandoned_copy("dirty", lambda repo: (repo / "code").write_text("unsaved"))
-            self.assert_kept(copy)
-        with self.subTest("unsaved edit whose source is gone"):
-            repo, copy = self.abandoned_copy("orphan", lambda repo: (repo / "new").write_text("unsaved"))
-            shutil.rmtree(repo)
-            self.assert_kept(copy)
-        with self.subTest("saved commit whose source is gone"):
-            repo, copy = self.abandoned_copy("gone")
-            shutil.rmtree(repo)
-            self.assert_kept(copy)
-        with self.subTest("commit that no branch holds"):
-            repo, copy = self.abandoned_copy("loose")
-            client.git(repo, "checkout", "-q", "--detach")
-            client.git(repo, "branch", "-qD", "main")
-            self.assert_kept(copy)
-        with self.subTest("file changed inside the copy"):
-            _, copy = self.abandoned_copy("edited")
-            (copy / "checkout" / "code").write_text("rescued by hand")
-            self.assert_kept(copy)
-        with self.subTest("file ignored inside the copy"):
-            _, copy = self.abandoned_copy("ignored")
-            (copy / "checkout" / ".git" / "info" / "exclude").write_text("notes\n")
-            (copy / "checkout" / "notes").write_text("rescued by hand")
-            self.assert_kept(copy)
-        with self.subTest("unknown file beside the copy"):
-            _, copy = self.abandoned_copy("extra")
-            (copy / "notes").write_text("rescued by hand")
-            self.assert_kept(copy)
-        with self.subTest("killed before the snapshot was complete"):
-            _, copy = self.abandoned_copy("partial")
-            (copy / "meta.json").unlink()
-            self.assert_kept(copy)
-        with self.subTest("unreadable description"):
-            _, copy = self.abandoned_copy("broken")
-            (copy / "meta.json").write_text("[")
-            self.assert_kept(copy)
-
-    def test_copy_of_an_older_client_is_kept_at_any_age(self):
-        self.private_temp()
-        _, copy = self.abandoned_copy("older")
-        (copy / client.OWNER_LOCK).unlink()
-        self.assert_kept(copy)
-
-    def test_running_submit_keeps_its_copy_until_it_is_killed(self):
-        self.private_temp()
-        code = "import client, time\nwith client.submit_copy() as c: print(c, flush=True); time.sleep(60)"
-        with subprocess.Popen(
-            [sys.executable, "-c", code],
-            cwd=Path(client.__file__).parent,
-            env={**os.environ, "TMPDIR": str(self.temp)},
-            stdout=subprocess.PIPE,
-            text=True,
-        ) as run:
-            try:
-                copy = Path(run.stdout.readline().strip())
-                _, finished = self.abandoned_copy("finished")
-                for name in ("checkout", "snapshot.bundle", "meta.json", "upload.tar"):
-                    (finished / name).rename(copy / name)
-                self.assert_kept(copy)
-            finally:
-                run.kill()
-        self.assertTrue(copy.is_dir())
-        with client.submit_copy():
-            self.assertFalse(copy.exists())
-
     def test_dirty_snapshot_and_source_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
