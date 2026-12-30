@@ -104,7 +104,7 @@ Path(sys.argv[-1]).write_bytes(b"gpu result")
             self.assertNotEqual(worker.wait(timeout=8), 0)
         finally:
             worker.kill()
-        self.assertIn(b"unexpected data after video upload", worker.stderr.read())
+        self.assertIn(b"unexpected data after upload", worker.stderr.read())
 
     def test_waiting_encode_disconnect_does_not_start_second_process(self):
         import fcntl
@@ -139,4 +139,41 @@ Path(sys.argv[-1]).write_bytes(b"gpu result")
                 worker.stdout.close()
                 worker.stderr.close()
         self.assertFalse(marker.exists())
+        self.assert_clean()
+
+    def test_stalled_upload_ends_as_timeout(self):
+        worker = subprocess.Popen([sys.executable, "-c", "import video_station as s; s.TIMEOUT = .5; s.main()"],
+                                  cwd=ROOT, env=self.env, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.addCleanup(worker.stdin.close)
+        worker.stdin.write(json.dumps({"bytes": 100}).encode() + b"\nhalf")
+        worker.stdin.flush()
+        try:
+            self.assertNotEqual(worker.wait(timeout=5), 0)
+        finally:
+            worker.kill()
+            worker.wait()
+        receipt, = (self.home / ".local/share/deck-runner/accelerators").glob("*.json")
+        self.assertEqual(json.loads(receipt.read_text())["state"], "timeout")
+        self.assert_clean()
+
+    def test_slow_download_does_not_hold_the_video_engine(self):
+        # Larger than any pipe buffer, so the first worker blocks until its client reads.
+        result = b"x" * (4 << 20)
+        self.fake("ffmpeg", "import sys\nfrom pathlib import Path\n"
+                            f"Path(sys.argv[-1]).write_bytes(b'x' * {len(result)})")
+        slow = subprocess.Popen([sys.executable, str(ROOT / "video_station.py")], env=self.env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(slow.stdout.close)
+        self.addCleanup(slow.stdin.close)
+        try:
+            slow.stdin.write(b'{"bytes": 1}\nx')
+            slow.stdin.flush()
+            self.assertEqual(slow.stdout.read(1), b"x")
+            self.assertEqual(self.invoke().returncode, 0)
+            self.assertIsNone(slow.poll())
+            self.assertEqual(slow.stdout.read(), result[1:])
+            self.assertEqual(slow.wait(timeout=3), 0)
+        finally:
+            slow.kill()
+            slow.wait()
         self.assert_clean()
