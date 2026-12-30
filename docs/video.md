@@ -12,7 +12,7 @@
 ./video_deck.py '/caminho/original.mov' '/caminho/resultado.mp4'
 ```
 
-O arquivo original (até 1 GiB) é enviado por SSH para um diretório privado temporário no Deck. A entrada precisa ser um vídeo decodificável. O FFmpeg usa `h264_vaapi`, limita as threads de decodificação e executa com prioridade de CPU reduzida. Redimensionamento e áudio ainda podem usar CPU; a codificação usa a unidade de vídeo dedicada, que não é a mesma coisa que inferência Vulkan. A trava local do Deck serializa encodes de vídeo; ela é independente da trava do Whisper. A telemetria de GPU 3D pode não refletir toda a atividade do motor de vídeo.
+O arquivo original (até 1 GiB) é enviado por SSH para um diretório privado temporário no Deck. A entrada precisa ser um vídeo decodificável. O FFmpeg usa `h264_vaapi`, limita as threads de decodificação e executa com prioridade de CPU reduzida. Redimensionamento e áudio ainda podem usar CPU; a codificação usa a unidade de vídeo dedicada, que não é a mesma coisa que inferência Vulkan. A trava local do Deck serializa encodes de vídeo e é liberada antes da devolução do MP4, para que uma rede lenta não segure o próximo; ela é independente da trava do Whisper. A telemetria de GPU 3D pode não refletir toda a atividade do motor de vídeo.
 
 O orçamento de vídeo é 2 Mbit/s e o áudio usa AAC a 128 kbit/s, quando presente. A saída tem `faststart`. O Mac verifica o codec, formato, dimensões e duração antes de substituir atomicamente o destino. Em erro (inclusive driver indisponível, falha de rede ou formato incompatível), o comando retorna código não zero e preserva o destino anterior; não troca silenciosamente para `libx264`. A aplicação chamadora pode decidir se tenta sua implementação CPU já existente.
 

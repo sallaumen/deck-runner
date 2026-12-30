@@ -1,11 +1,15 @@
-"""Private, crash-tolerant receipts for opt-in accelerator workloads."""
+"""Private, crash-tolerant receipts and the shared worker cycle for opt-in accelerators."""
 
 import contextlib
+import fcntl
 import json
 import math
 import os
 from pathlib import Path
 import re
+import select
+import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -16,6 +20,7 @@ PUBLIC = ("id", "engine", "workload", "state", "created", "updated", "waiting_at
 ACTIVE = ("uploading", "waiting", "running", "returning")
 TERMINAL = ("passed", "failed", "cancelled", "timeout", "interrupted")
 RETENTION = 7 * 86400
+TIMEOUT = 3600
 
 
 def root():
@@ -172,6 +177,59 @@ def wait_for_headroom(receipt, check_lease, deadline, read=available_memory):
             receipt.phase("waiting", waiting_reason="shared_memory")
             waiting = True
         check_lease()
+
+
+def receive(stream, path, length, deadline):
+    """A client that goes silent mid-upload must not outlive the deadline."""
+    with path.open("wb") as out:
+        while length:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([stream], [], [], left)[0]:
+                raise TimeoutError("accelerator upload timed out")
+            block = stream.read(min(length, 1 << 20))
+            if not block:
+                raise EOFError("incomplete accelerator upload")
+            out.write(block)
+            length -= len(block)
+
+
+def check_lease(stream, deadline):
+    """The client keeps stdin open and silent for as long as it wants the result."""
+    if time.monotonic() >= deadline:
+        raise TimeoutError("station accelerator timed out")
+    if select.select([stream], [], [], .2)[0]:
+        if not os.read(stream.fileno(), 1):
+            raise InterruptedError("accelerator client disconnected")
+        raise ValueError("unexpected data after upload")
+
+
+def run_exclusive(receipt, lock_path, command, stream, deadline):
+    """Hold the engine only while the command runs, never while its result travels."""
+    def lease():
+        check_lease(stream, deadline)
+
+    with lock_path.open("a+b") as lock:
+        receipt.phase("waiting", waiting_reason="engine")
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                lease()
+        wait_for_headroom(receipt, lease, deadline)
+        receipt.phase("running")
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   start_new_session=True)
+        try:
+            # sshd can leave this worker running after its client exits; the lease ends it.
+            while process.poll() is None:
+                lease()
+            if process.returncode:
+                raise RuntimeError(f"{receipt.row['workload']} failed (exit {process.returncode})")
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
 
 
 @contextlib.contextmanager
