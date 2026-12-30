@@ -4,6 +4,20 @@ export MIX_ENV=test AGENT_BOARD_ENV_FILE=/nonexistent-deck-runner-env
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD"
 case "$DECK_PROFILE" in
   mix)
+    if [ "${1-}" = mix ] && [ "${2-}" = dialyzer ]; then
+      # Keep the same dev environment as a normal mix dialyzer. Reuse core PLTs
+      # along with the image/lock/lane-specific _build cache, never across lanes.
+      export MIX_ENV=dev
+      dialyzer_home="$PWD/_build/.deck-runner-dialyzer"
+      if [ ! -f "$dialyzer_home/.seeded" ]; then
+        runuser -u runner -- mkdir -p "$dialyzer_home"
+        runuser -u runner -- cp -a "$MIX_HOME/." "$dialyzer_home/"
+        runuser -u runner -- touch "$dialyzer_home/.seeded"
+      fi
+      export MIX_HOME="$dialyzer_home"
+      runuser -u runner -- mix deps.get
+      exec runuser -u runner -- "$@"
+    fi
     boot_start=$(date +%s)
     for cluster in /etc/postgresql/*/main; do
       [ -d "$cluster" ] || { echo "Missing PostgreSQL cluster" >&2; exit 1; }
@@ -26,7 +40,16 @@ case "$DECK_PROFILE" in
     ;;
   python) exec runuser -u runner -- "$@" ;;
   node)
-    if [ -f package-lock.json ]; then npm ci --no-audit --no-fund;
+    if [ "${DECK_MIX_ASSETS_GATE:-0}" = 1 ] &&
+        [ "$#" -eq 4 ] && [ "$1" = npm ] && [ "$2" = test ] &&
+        [ "$3" = --prefix ] && [ "$4" = assets ]; then
+      # A Mix repository's frontend gate uses the same lock as local npm ci.
+      test -f assets/package.json && test -f assets/package-lock.json || {
+        echo "Missing assets/package.json or assets/package-lock.json" >&2
+        exit 2
+      }
+      npm ci --prefix assets --no-audit --no-fund
+    elif [ -f package-lock.json ]; then npm ci --no-audit --no-fund;
     elif [ -f package.json ]; then npm install --no-audit --no-fund; fi
     exec "$@"
     ;;

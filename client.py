@@ -7,7 +7,7 @@ import contextlib
 import fcntl
 import settings
 import urllib.request
-from profiles import COMMANDS, DEFAULT_MIB, check_command
+from profiles import COMMANDS, DEFAULT_MIB, check_command, mix_gate_command
 import hashlib
 import json
 import os
@@ -654,7 +654,7 @@ def main():
     add.add_argument("--port", type=int, default=5432)
     add.add_argument("--db-user", default="postgres")
     submit = sub.add_parser("submit", help="Envie o snapshot e receba o ID e a árvore")
-    submit.add_argument("--size", choices=["normal", "large", "xl"], default="normal")
+    submit.add_argument("--size", choices=["normal", "large", "xl"])
     submit.add_argument("--repo", default=".")
     submit.add_argument(
         "--agent", required=True, help="Agent and chat/task identity shown on dashboard"
@@ -748,8 +748,13 @@ def main():
         if command[:1] == ["--"]:
             command = command[1:]
         command = command or project.get("test") or COMMANDS[project["profile"]]
-        check_command(project["profile"], command, project.get("test"))
-        budget = {"normal": DEFAULT_MIB, "large": 2560, "xl": 5120}[args.size]
+        check_command(project["profile"], command, project.get("test"), deck=True)
+        gate = project["profile"] == "mix" and mix_gate_command(command)
+        if gate and command not in (state.get("mix_gate_commands") or []):
+            raise RunnerError("mix_gate_unavailable", "Atualize o executor do Deck antes de enviar esta validação Mix.")
+        default_size = "xl" if gate and command[0] == "mix" else "large" if gate else "normal"
+        size = args.size or default_size
+        budget = {"normal": DEFAULT_MIB, "large": 2560, "xl": 5120}[size]
         with tempfile.TemporaryDirectory(prefix="deck-snapshot-") as temp:
             package, meta = snapshot(
                 args.repo,

@@ -49,11 +49,11 @@ class ExecuteOutcomeTest(unittest.TestCase):
 
         self.commit, self.tree = rev("HEAD"), rev("HEAD^{tree}")
 
-    def run_job(self, job, fake_run, *, timeout=60, cancel=0, tree=None, fake_rm=":"):
+    def run_job(self, job, fake_run, *, timeout=60, cancel=0, tree=None, fake_rm=":", command=None, lane=0):
         folder = server.ROOT / "jobs" / job
         folder.mkdir(parents=True)
         (folder / "snapshot.bundle").write_bytes(self.bundle.read_bytes())
-        meta = dict(project="alpha", command=["python3", "-m", "unittest"], timeout=timeout, lane=0,
+        meta = dict(project="alpha", command=command or ["python3", "-m", "unittest"], timeout=timeout, lane=lane,
                     owner="test", label="outcome", source_commit=self.commit,
                     snapshot_commit=self.commit, tree=tree or self.tree)
         with contextlib.closing(server.db()) as c, c:
@@ -75,6 +75,58 @@ class ExecuteOutcomeTest(unittest.TestCase):
             self.assertEqual(argv[argv.index("-w")+1], "/work")
             self.assertTrue(any(a.endswith("-0/_build:/work/_build:rw") for a in argv))
             self.assertTrue(any(a.endswith("-0/deps:/work/deps:rw") for a in argv))
+
+    def test_mix_assets_gate_uses_node_runtime_without_mix_cache(self):
+        server.register(dict(name="alpha", common="/repos/alpha", profile="mix",
+                             db_user="test", port=5434, update=True))
+        command = ["npm", "test", "--prefix", "assets"]
+        job = "a90000000001"
+        row = self.run_job(job, 'printf "%s\\n" "$@"', command=command)
+        self.assertEqual(row["state"], "passed")
+        args = (server.ROOT / "jobs" / job / "output.log").read_text().splitlines()
+        self.assertIn("DECK_PROFILE=node", args)
+        self.assertIn("DECK_MIX_ASSETS_GATE=1", args)
+        self.assertIn("--user=1000", args)
+        self.assertFalse(any(a.endswith("/deps:rw") or a.endswith("/_build:rw") for a in args))
+        self.assertEqual(args[args.index("/deck-test")+1:args.index("/deck-test")+5], command)
+        self.assertEqual(json.loads(row["meta"])["command"], command)
+
+    def test_node_job_with_assets_prefix_keeps_original_runtime_environment(self):
+        server.register(dict(name="alpha", common="/repos/alpha", profile="node",
+                             db_user="test", port=5434, update=True))
+        command = ["npm", "test", "--prefix", "assets"]
+        job = "a90000000005"
+        row = self.run_job(job, 'printf "%s\\n" "$@"', command=command)
+        self.assertEqual(row["state"], "passed")
+        args = (server.ROOT / "jobs" / job / "output.log").read_text().splitlines()
+        self.assertIn("DECK_PROFILE=node", args)
+        self.assertNotIn("DECK_MIX_ASSETS_GATE=1", args)
+
+    def test_coveralls_has_a_fresh_container_partition_and_lane_cache(self):
+        server.register(dict(name="alpha", common="/repos/alpha", profile="mix",
+                             db_user="test", port=5434, update=True))
+        command = ["mix", "coveralls", "--warnings-as-errors"]
+        for lane, job in enumerate(("a90000000002", "a90000000003")):
+            row = self.run_job(job, 'printf "%s\\n" "$@"', command=command, lane=lane)
+            self.assertEqual(row["state"], "passed")
+            args = (server.ROOT / "jobs" / job / "output.log").read_text().splitlines()
+            for flag in ("DECK_PROFILE=mix", "DECK_DB_USER=test", "DECK_DB_PORT=5434",
+                         f"MIX_TEST_PARTITION=_deck_{lane}", "--user=0", "deck-job-"+job):
+                self.assertIn(flag, args)
+            self.assertIn(str(server.ROOT/"worktrees"/job)+":/work:rw", args)
+            self.assertTrue(any(a.endswith(f"-{lane}/_build:/work/_build:rw") for a in args))
+            self.assertTrue(any(a.endswith(f"-{lane}/deps:/work/deps:rw") for a in args))
+            self.assertEqual(args[args.index("/deck-test")+1:args.index("/deck-test")+4], command)
+            self.assertEqual(json.loads(row["meta"])["command"], command)
+            # Database storage stays in the disposable container, not a host volume.
+            self.assertFalse(any(":/var/lib/postgresql" in a for a in args))
+
+        failed = self.run_job("a90000000004",
+                              'printf "18 tests, 0 failures\\n[TOTAL] 91.2%%\\n"; exit 3',
+                              command=command)
+        self.assertEqual((failed["state"], failed["exit_code"]), ("failed", 3))
+        self.assertEqual(server.job_test_summary(command, server.ROOT / "jobs" / "a90000000004" / "output.log"),
+                         "18 tests, 0 failures · coverage 91.2%")
 
     def test_exit_code_decides_passed_or_failed(self):
         passed = self.run_job("a00000000001", "exit 0")
