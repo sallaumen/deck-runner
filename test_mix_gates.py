@@ -139,11 +139,19 @@ class GateBootstrapTest(unittest.TestCase):
     def test_assets_gate_requires_lock_and_propagates_exact_test_exit(self):
         (self.work / "assets").mkdir()
         (self.work / "assets/package.json").write_text("{}")
-        missing = self.run_gate("node", GATES[2])
+        missing = self.run_gate("node", GATES[2], DECK_MIX_ASSETS_GATE="1")
         self.assertEqual(missing.returncode, 2)
         self.assertFalse(self.record.exists())
         (self.work / "assets/package-lock.json").write_text("{}")
-        result = self.run_gate("node", GATES[2], FAKE_TEST_CODE="3")
+        result = self.run_gate("node", GATES[2], DECK_MIX_ASSETS_GATE="1", FAKE_TEST_CODE="3")
         self.assertEqual(result.returncode, 3)
         self.assertEqual(self.record.read_text().splitlines(),
                          ["ci --prefix assets --no-audit --no-fund", "test --prefix assets"])
+
+
+    def test_existing_node_workspace_keeps_root_dependency_install(self):
+        (self.work / "package-lock.json").write_text("{}")
+        result = self.run_gate("node", GATES[2], DECK_MIX_ASSETS_GATE="0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.record.read_text().splitlines(),
+                         ["ci --no-audit --no-fund", "test --prefix assets"])

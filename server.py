@@ -961,6 +961,8 @@ def execute(job):
                 ),
                 "-e",
                 "DECK_PROFILE=" + profile,
+                *(["-e", "DECK_MIX_ASSETS_GATE=1"]
+                  if project["profile"] == "mix" and profile == "node" else []),
                 "-e",
                 "DECK_DB_USER=" + project["db_user"],
                 "-e",

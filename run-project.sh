@@ -40,7 +40,8 @@ case "$DECK_PROFILE" in
     ;;
   python) exec runuser -u runner -- "$@" ;;
   node)
-    if [ "$#" -eq 4 ] && [ "$1" = npm ] && [ "$2" = test ] &&
+    if [ "${DECK_MIX_ASSETS_GATE:-0}" = 1 ] &&
+        [ "$#" -eq 4 ] && [ "$1" = npm ] && [ "$2" = test ] &&
         [ "$3" = --prefix ] && [ "$4" = assets ]; then
       # A Mix repository's frontend gate uses the same lock as local npm ci.
       test -f assets/package.json && test -f assets/package-lock.json || {

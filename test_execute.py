@@ -85,10 +85,22 @@ class ExecuteOutcomeTest(unittest.TestCase):
         self.assertEqual(row["state"], "passed")
         args = (server.ROOT / "jobs" / job / "output.log").read_text().splitlines()
         self.assertIn("DECK_PROFILE=node", args)
+        self.assertIn("DECK_MIX_ASSETS_GATE=1", args)
         self.assertIn("--user=1000", args)
         self.assertFalse(any(a.endswith("/deps:rw") or a.endswith("/_build:rw") for a in args))
         self.assertEqual(args[args.index("/deck-test")+1:args.index("/deck-test")+5], command)
         self.assertEqual(json.loads(row["meta"])["command"], command)
+
+    def test_node_job_with_assets_prefix_keeps_original_runtime_environment(self):
+        server.register(dict(name="alpha", common="/repos/alpha", profile="node",
+                             db_user="test", port=5434, update=True))
+        command = ["npm", "test", "--prefix", "assets"]
+        job = "a90000000005"
+        row = self.run_job(job, 'printf "%s\\n" "$@"', command=command)
+        self.assertEqual(row["state"], "passed")
+        args = (server.ROOT / "jobs" / job / "output.log").read_text().splitlines()
+        self.assertIn("DECK_PROFILE=node", args)
+        self.assertNotIn("DECK_MIX_ASSETS_GATE=1", args)
 
     def test_coveralls_has_a_fresh_container_partition_and_lane_cache(self):
         server.register(dict(name="alpha", common="/repos/alpha", profile="mix",
