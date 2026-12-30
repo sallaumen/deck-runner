@@ -71,8 +71,8 @@ def mix_gate_command(command):
     return command in MIX_GATE_COMMANDS
 
 
-def deck_only_job(meta):
-    return mix_gate_command(meta.get("command", []))
+def deck_only_job(profile, meta):
+    return profile == "mix" and mix_gate_command(meta.get("command", []))
 
 
 def runtime_profile(profile, meta):

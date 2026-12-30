@@ -23,7 +23,9 @@ class ProfileGateTest(unittest.TestCase):
         for command in GATES:
             with self.subTest(command=command):
                 profiles.check_command("mix", command, deck=True)
-                self.assertTrue(profiles.deck_only_job({"command": command}))
+                self.assertTrue(profiles.deck_only_job("mix", {"command": command}))
+                for other in ("node", "python", "custom", None):
+                    self.assertFalse(profiles.deck_only_job(other, {"command": command}))
                 with self.assertRaises(ValueError):
                     profiles.check_command("mix", command)
         for command in (
