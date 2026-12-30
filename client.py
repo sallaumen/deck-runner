@@ -470,7 +470,7 @@ def doctor(repo):
     # Only report them: a copy can belong to a running submit or hold the last version of unsaved edits.
     with contextlib.suppress(OSError):
         folder = Path(tempfile.gettempdir())
-        if copies := len(list(folder.glob("deck-snapshot-*"))):
+        if copies := len(list(folder.glob("deck-snapshot-*/"))):
             print(f"Cópias de envio em {folder}: {copies}. Podem estar em uso ou ter edições não salvas.")
     try:
         remote = call("status", summary=True)

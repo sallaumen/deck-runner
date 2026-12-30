@@ -422,6 +422,8 @@ class QueueTest(unittest.TestCase):
 
 class ClientReadinessTest(unittest.TestCase):
     def setUp(self):
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(tempfile, "tempdir", str(self.temp)))
         self.remote = dict(instance="deck", alive=True, disk_free=20, disk_admit=15,
                            reason="", projects=[dict(name="catalogue", common="/repo/.git")])
         self.call = self.enterContext(patch.object(client, "call", return_value=self.remote))
@@ -435,14 +437,13 @@ class ClientReadinessTest(unittest.TestCase):
         self.assertTrue(self.panel.call_args.args[0].endswith("/api/status?view=station"))
 
     def test_doctor_reports_leftover_copies_without_touching_them(self):
-        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.object(tempfile, "tempdir", str(temp)))
+        (self.temp / "deck-snapshot-note.txt").touch()
         client.doctor(None)
         self.assertNotIn("Cópias de envio", self.out.getvalue())
-        (temp / "deck-snapshot-left").mkdir()
+        (self.temp / "deck-snapshot-left").mkdir()
         client.doctor(None)
-        self.assertIn(f"Cópias de envio em {temp}: 1.", self.out.getvalue())
-        self.assertTrue((temp / "deck-snapshot-left").is_dir())
+        self.assertIn(f"Cópias de envio em {self.temp}: 1.", self.out.getvalue())
+        self.assertTrue((self.temp / "deck-snapshot-left").is_dir())
         with patch.object(tempfile, "gettempdir", side_effect=FileNotFoundError):
             self.assertEqual(client.doctor(None), 0)
 
